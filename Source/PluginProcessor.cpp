@@ -42,7 +42,7 @@ VocalGzzioProcessor::VocalGzzioProcessor()
     if (gz::isTestDataIsolated())
     {
         legacyVersionId.store  (0,    std::memory_order_relaxed);
-        legacyVersionEra.store (600,  std::memory_order_relaxed);
+        legacyVersionEra.store (610,  std::memory_order_relaxed);
         legacyEcoGate.store    (true, std::memory_order_relaxed);
     }
    #endif
@@ -8877,19 +8877,19 @@ void VocalGzzioProcessor::applyStateXml (const juce::XmlElement& xml)
 
             if (auto* lv = xml.getChildByName ("LEGACY_VER"))
             {
-                static constexpr int kEraMap[24] = { 600, 590, 580, 570, 560, 550, 541, 540, 530, 520, 510, 500, 490, 480, 460, 440, 433, 400, 310, 240, 200, 170, 130, 100 };
+                static constexpr int kEraMap[25] = { 610, 600, 590, 580, 570, 560, 550, 541, 540, 530, 520, 510, 500, 490, 480, 460, 440, 433, 400, 310, 240, 200, 170, 130, 100 };
                 const int rawId     = lv->getIntAttribute ("id",  0);
-                int       loadedEra = juce::jlimit (100, 600, lv->getIntAttribute ("era", 600));
-                int       loadedId  = juce::jlimit (0, 23, rawId);
+                int       loadedEra = juce::jlimit (100, 610, lv->getIntAttribute ("era", 610));
+                int       loadedId  = juce::jlimit (0, 24, rawId);
                 if (rawId <= 0)
                 {
                     loadedId  = 0;
-                    loadedEra = 600; // 最新版(id=0)が選ばれていた場合は v6.0.0 (era=600) へ自然昇格
+                    loadedEra = 610; // 最新版(id=0)が選ばれていた場合は v6.1.0 (era=610) へ自然昇格
                 }
                 else if (lv->hasAttribute ("era"))
                 {
-                    // 旧構成で保存されたプロジェクトも era 番号から現在の24世代IDへ正確にマッピングする
-                    for (int i = 1; i < 24; ++i)
+                    // 旧構成で保存されたプロジェクトも era 番号から現在の25世代IDへ正確にマッピングする
+                    for (int i = 1; i < 25; ++i)
                     {
                         if (kEraMap[i] == loadedEra)
                         {
@@ -8909,7 +8909,7 @@ void VocalGzzioProcessor::applyStateXml (const juce::XmlElement& xml)
             else if (gz::isTestDataIsolated())
             {
                 legacyVersionId.store  (0,    std::memory_order_relaxed);
-                legacyVersionEra.store (600,  std::memory_order_relaxed);
+                legacyVersionEra.store (610,  std::memory_order_relaxed);
                 legacyEcoGate.store    (true, std::memory_order_relaxed);
             }
 

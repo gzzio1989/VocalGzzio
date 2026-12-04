@@ -74,6 +74,149 @@ inline constexpr FinishPresetDef kFinishPresets[] =
 };
 inline constexpr int kNumFinishPresets = (int) (sizeof (kFinishPresets) / sizeof (kFinishPresets[0]));
 
+// ==============================================================================
+// v6.1.0: 歌ってみた・弾き語り・歌枠 5大リファレンスMIXプリセット（1クリック完全再現）
+//   - メイン画面のクイックMIXバーおよびプリセットパレット（★名盤MIX・仕上がりタブ）から即座に呼び出し可能
+//   - EQ・2段コンプ・ボーカルライダー・動的共振抑制・空間残響・ダッキング・Argon倍音4軸に加え、
+//     透明3度ハモリ重唱（05）まで一括コーディネートする実戦仕様レシピ
+// ==============================================================================
+struct ReferenceMixPresetDef
+{
+    const char* shortNameJa;
+    const char* shortNameEn;
+    const char* name;
+    const char* nameEn;
+    const char* desc;
+    const char* descEn;
+    float lowcut, mud, harsh, presence, air, warmth;
+    float peaks, level, attack, release, deess, sustain, consonants;
+    int   reverbType;
+    float reverb, size, duck;
+    float ride, res, ring, breath, emo, lift, prox;
+    float velvet, focus, silk, halo;
+    bool  crush;
+    bool  harmonyOn;
+    float harmonyMix;
+    int   jpopPolish; // 0=OFF, 1=Modern Bright, 2=Silk Ballad
+};
+
+inline constexpr ReferenceMixPresetDef kRefMixPresets[] =
+{
+    { "01 疾走ロック", "01 Rock Core",
+      "MIX 01｜疾走ロック・一本芯ストレート（高抜けギターロック）",
+      "MIX 01 | Straight Rock Core (High-Cut Guitar Rock)",
+      "歪みギターの壁の中でもダブラー重ねに頼らず、太い一本芯の地声と3kHz〜12kHzの鋭い抜けで最前列を貫くロックボーカルMIX（DANNY系リファレンス）。",
+      "Cuts straight through dense distorted guitars with pure single-voice focus, tight low-mids, and crisp 3-12 kHz presence without phase-smearing doublers.",
+      118.0f, -4.6f, -0.8f, 4.8f, 3.6f, 14.0f,
+      44.0f, 48.0f, 8.0f, 102.0f, 38.0f, 14.0f, 32.0f,
+      2, 13.0f, 34.0f, 44.0f,
+      38.0f, 26.0f, 32.0f, 10.0f, 20.0f, 24.0f, 32.0f,
+      24.0f, 68.0f, 56.0f, 18.0f, true, false, 0.0f, 1 },
+
+    { "02 近接弾き語り", "02 Close Acoustic",
+      "MIX 02｜超近接アコギ弾き語り・生ライブ感（胴鳴り分離＆目の前定位）",
+      "MIX 02 | Up-Close Acoustic Live (Guitar Pocket & Intimacy)",
+      "アコギの220Hz胴鳴りとぶつからない声ポケットを整理し、目の前30cmで歌っているような生々しい息遣いと抑揚を残す弾き語りMIX（幻想アンダーグラウンド系リファレンス）。",
+      "Carves clean space around 220 Hz acoustic guitar body resonance while preserving natural dynamics and 30cm up-close live intimacy.",
+      96.0f, -2.8f, -2.2f, 1.8f, 2.6f, 16.0f,
+      24.0f, 30.0f, 15.0f, 168.0f, 32.0f, 14.0f, 22.0f,
+      1, 12.0f, 28.0f, 36.0f,
+      28.0f, 28.0f, 18.0f, 14.0f, 18.0f, 12.0f, 38.0f,
+      42.0f, 54.0f, 60.0f, 20.0f, true, false, 0.0f, 2 },
+
+    { "03 透明バラード", "03 Crystal Ballad",
+      "MIX 03｜透明クリスタル・ブレスバラード（吐息浮上＆語尾ホール余韻）",
+      "MIX 03 | Crystal Breath Ballad (Whisper Lift & Hall Tail)",
+      "消え入りそうな吐息やピアニッシモを上向きコンプで繊細に掬い上げ、歌唱中はダッキングで澄み渡り語尾から美しいホール残響が咲く透明バラードMIX（聴こえていますか系リファレンス）。",
+      "Gently lifts delicate whispers and breath detail while ducking lush concert-hall reverb during phrases so tails bloom with crystalline clarity.",
+      92.0f, -2.6f, -2.0f, 2.0f, 4.2f, 12.0f,
+      26.0f, 36.0f, 14.0f, 185.0f, 36.0f, 26.0f, 20.0f,
+      3, 28.0f, 68.0f, 44.0f,
+      42.0f, 30.0f, 24.0f, 36.0f, 28.0f, 22.0f, 26.0f,
+      44.0f, 48.0f, 82.0f, 48.0f, true, false, 0.0f, 2 },
+
+    { "04 優しさ歌枠", "04 Mellow Stream",
+      "MIX 04｜メロウ・ウォーム歌枠（高音刺さりゼロ・包容力ベルベット）",
+      "MIX 04 | Mellow Warm Stream (Zero Harshness & Velvet Body)",
+      "3〜4kHzの耳に刺さる硬さとサ行を動的レゾナンス抑制で丸く包み込み、中低域のベルベットな温もりで何時間聴いても疲れない優しい歌枠MIX（ビエラ系リファレンス）。",
+      "Smooths upper-mid glare and sharp sibilance via dynamic resonance control, wrapping your voice in warm, fatigue-free velvet body for long singing streams.",
+      88.0f, -1.8f, -3.0f, 1.0f, 2.2f, 24.0f,
+      30.0f, 38.0f, 13.0f, 175.0f, 44.0f, 24.0f, 18.0f,
+      2, 17.0f, 42.0f, 36.0f,
+      38.0f, 48.0f, 18.0f, 18.0f, 22.0f, 14.0f, 30.0f,
+      66.0f, 46.0f, 58.0f, 28.0f, true, false, 0.0f, 2 },
+
+    { "05 夏空＋ハモリ", "05 Summer Harmony",
+      "MIX 05｜夏空ハイトーン＆透明3度ハモリ重唱（サビ開放＆自然コーラス）",
+      "MIX 05 | Summer High-Tone & Clear 3rd Harmony",
+      "サビのハイトーンが爽快に突き抜ける開放感と、ケロケロ変質・うなりのない透明な3度上ハモリ（自動追従24%）が最初から心地よく重なるエモーショナルMIX（Fire◎Flower系リファレンス）。",
+      "Pairs soaring high-note clarity and open hall air with natural, formant-preserved 3rd-above vocal harmony (24% blend) ready out of the box.",
+      108.0f, -3.6f, -1.4f, 3.6f, 3.8f, 16.0f,
+      38.0f, 44.0f, 9.0f, 120.0f, 36.0f, 22.0f, 28.0f,
+      3, 20.0f, 54.0f, 42.0f,
+      44.0f, 32.0f, 34.0f, 16.0f, 26.0f, 28.0f, 28.0f,
+      38.0f, 66.0f, 72.0f, 38.0f, true, true, 24.0f, 1 }
+};
+inline constexpr int kNumRefMixPresets = (int) (sizeof (kRefMixPresets) / sizeof (kRefMixPresets[0]));
+
+template <typename SetParameter>
+bool applyRefMixPreset (int index, SetParameter&& setParameter)
+{
+    if (index < 0 || index >= kNumRefMixPresets) return false;
+    const auto& p = kRefMixPresets[index];
+    for (const char* id : { "mod_totonoe", "mod_soroe", "mod_sagyo", "mod_neiro", "mod_hirogari", "mod_henshin" })
+        setParameter (id, 1.0f);
+    for (const char* id : { "robo_mix", "mega_amt", "cho_amt", "seq_on",
+                            "ord_eq", "ord_space", "jn_solo", "pick_amt" })
+        setParameter (id, 0.0f);
+    setParameter ("mix", 100.0f);
+    setParameter ("ord_deess", 1.0f);
+    setParameter ("ds_on", 1.0f);
+    setParameter ("lowcut", p.lowcut);
+    setParameter ("mud", p.mud);
+    setParameter ("harsh", p.harsh);
+    setParameter ("presence", p.presence);
+    setParameter ("air", p.air);
+    setParameter ("drive", p.warmth);
+    setParameter ("warmth", p.warmth);
+    setParameter ("comp1", p.peaks);
+    setParameter ("comp2", p.level);
+    setParameter ("attack", p.attack);
+    setParameter ("release", p.release);
+    setParameter ("deess", p.deess);
+    setParameter ("sustain", p.sustain);
+    setParameter ("cons_amt", p.consonants);
+    setParameter ("ride_amt", p.ride);
+    setParameter ("res_amt",  p.res);
+    setParameter ("ring",     p.ring);
+    setParameter ("br_amt",   p.breath);
+    setParameter ("emo_amt",  p.emo);
+    setParameter ("lift_amt", p.lift);
+    setParameter ("prox_amt", p.prox);
+    setParameter ("width",    0.0f);
+    setParameter ("doubler",  0.0f);
+    setParameter ("dbl_on",   0.0f);
+    setParameter ("crush_on", p.crush ? 1.0f : 0.0f);
+    setParameter ("argon_velvet", p.velvet);
+    setParameter ("argon_focus",  p.focus);
+    setParameter ("argon_silk",   p.silk);
+    setParameter ("argon_halo",   p.halo);
+    setParameter ("rev_type", (float) p.reverbType);
+    setParameter ("revon", p.reverb > 0.0f ? 1.0f : 0.0f);
+    setParameter ("revmix", p.reverb);
+    setParameter ("revsize", p.size);
+    setParameter ("dly_on", 0.0f);
+    setParameter ("delay", 0.0f);
+    setParameter ("duck", p.duck);
+    setParameter ("jn_on", p.harmonyOn ? 1.0f : 0.0f);
+    if (p.harmonyOn)
+    {
+        setParameter ("jn_harm", 1.0f); // 3度上透明ハモリ
+        setParameter ("jn_mix", p.harmonyMix);
+    }
+    return true;
+}
+
 // setParameter(const char* id, float unnormalisedValue) をUIと検査で共用。
 // 入力音量・ノイズ測定・用途・音程設定・出力音量を保持する。
 // 一方、音色/音量/空間の設定は毎回確定し、直前の補助設定に依存させない。

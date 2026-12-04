@@ -6400,9 +6400,13 @@ public:
         int         ovLayout;       // overviewLayoutMode (0..3)
         int         knobStyle;      // GzzioLnF::s_knobStyle
     };
-    static constexpr int kLegacyVersionCount = 24;
+    static constexpr int kLegacyVersionCount = 25;
     static const LegacyVersionSpec& getLegacyVersionSpec (int id) noexcept;
     void applyLegacyVersion (int versionId, bool keepEcoGate = true);
+    void applyReferenceMixPresetByIndex (int refIdx, bool showToast = true);
+    int  getActiveRefMixIndex() const noexcept { return vividActiveRefMix; }
+    void showVividToast (const juce::String& msg, juce::Colour col = juce::Colour (0xfff97316));
+    void triggerVividRipple (juce::Point<int> pt, juce::Colour col = juce::Colour (0xff38bdf8));
     void openLegacyVersionPopup (juce::Rectangle<int> anchorScreenBounds);
     void openSizePopupForTest() { if (sizePopBtn.onClick) sizePopBtn.onClick(); }
     void openCheckupPopupForTest() { if (checkupButton.onClick) checkupButton.onClick(); }
@@ -6535,7 +6539,7 @@ private:
     OverviewBackdropKey overviewBackdropKey;
     juce::Image         overviewBackdropCache;
 
-    // ---- v6.0.0 VIVID OBSIDIAN × TACTILE CONTROLLER & FOUR SEASONS PANORAMIC HERO DECK (overviewLayoutMode == 4) ----
+    // ---- v6.1.0 VIVID TACTILE STUDIO × REFERENCE MIX × FOUR SEASONS PANORAMIC DECK (overviewLayoutMode == 4) ----
     juce::Rectangle<int> vividReturnPillRect;
     juce::Rectangle<int> vividBrandVerRect;
     std::array<juce::Rectangle<int>, 5> vividWorldPillRects;
@@ -6543,6 +6547,10 @@ private:
     juce::Rectangle<int> vividAutoSetupRect;
     juce::Rectangle<int> vividOpenCarbonRect;
     juce::Rectangle<int> vividOpenDetailRect;
+    juce::Rectangle<int> vividPaletteBtnRect;
+    std::array<juce::Rectangle<int>, 5> vividRefMixPillRects;
+    juce::Rectangle<int> vividKeyPillRect;
+    juce::Rectangle<int> vividWaveCapsuleRect;
     juce::Rectangle<int> vividLearnNoiseRect;
     std::array<juce::Rectangle<int>, 5> vividControlHitRects;
     juce::Rectangle<int> vividCoolWarmTrackRect;
@@ -6553,6 +6561,27 @@ private:
     std::array<juce::Rectangle<int>, 7> vividActionBtnRects;
     float vividCoolWarmPos { 0.50f };
     int   vividActiveScene { 0 }; // 0=うた, 1=弾き語り
+    int   vividActiveRefMix { -1 }; // 0..4 = MIX 01..05
+    float vividRefMixSlideX { -1.0f };
+    std::array<float, 4> vividToggleAnim { { 1.0f, 0.0f, 0.0f, 0.0f } };
+    std::array<float, 24> vividWaveHist { {
+        0.16f, 0.28f, 0.44f, 0.60f, 0.42f, 0.24f, 0.48f, 0.68f,
+        0.52f, 0.30f, 0.20f, 0.38f, 0.62f, 0.46f, 0.25f, 0.34f,
+        0.50f, 0.40f, 0.26f, 0.18f, 0.32f, 0.45f, 0.30f, 0.20f
+    } };
+    int   vividWaveWritePos { 0 };
+    juce::String vividToastText;
+    juce::Colour vividToastCol { 0xfff97316 };
+    juce::uint32 vividToastStartMs { 0 };
+    juce::Point<float> vividRipplePt;
+    juce::Colour vividRippleCol { 0xff38bdf8 };
+    juce::uint32 vividRippleStartMs { 0 };
+    int   vividPressedBtnId { -1 };
+    juce::uint32 vividShakeStartMs { 0 };
+    bool  vividPrevAutoRunning { false };
+    bool  vividPrevNoiseLearning { false };
+    juce::uint32 vividAutoStartMs { 0 }, vividAutoDoneMs { 0 };
+    juce::uint32 vividLearnStartMs { 0 }, vividLearnDoneMs { 0 };
     int   vividDragging { -1 };
     float vividDragStartVal { 0.0f };
     juce::Point<int> vividDragStartPt;

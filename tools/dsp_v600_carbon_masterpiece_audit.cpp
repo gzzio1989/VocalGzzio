@@ -12,6 +12,7 @@
 
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "PresetDefs.h"
 #include <cmath>
 #include <cstdio>
 #include <vector>
@@ -73,28 +74,42 @@ int main()
     std::printf ("=== VocalGzzio v6.0.0 Carbon Edition Masterpiece Audit ===\n");
 
     // =========================================================================
-    // 1. バージョン 6.0.0・全24世代タイムマシン・状態保存/復元
+    // 1. バージョン 6.1.0・全25世代タイムマシン・5大リファレンスMIX・状態保存/復元
     // =========================================================================
     {
-        check (juce::String (JucePlugin_VersionString) == "6.0.0",
-               "v6.0.0 JucePlugin_VersionString is strictly 6.0.0");
-        check (VocalGzzioContent::kLegacyVersionCount == 24,
-               "v6.0.0 Legacy Version Time Machine has 24 generations (v1.0.0..v6.0.0)");
-        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (0).verTag) == "v6.0.0"
-               && VocalGzzioContent::getLegacyVersionSpec (0).era == 600,
-               "v6.0.0 Slot 0 is v6.0.0 Carbon Edition (era=600)");
-        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (1).verTag) == "v5.9.0"
-               && VocalGzzioContent::getLegacyVersionSpec (1).era == 590,
-               "v6.0.0 Slot 1 preserves v5.9.0 (era=590)");
-        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (23).verTag) == "v1.0.0"
-               && VocalGzzioContent::getLegacyVersionSpec (23).era == 100,
-               "v6.0.0 Slot 23 preserves original v1.0.0 (era=100)");
+        check (juce::String (JucePlugin_VersionString) == "6.1.0",
+               "v6.1.0 JucePlugin_VersionString is strictly 6.1.0");
+        check (VocalGzzioContent::kLegacyVersionCount == 25,
+               "v6.1.0 Legacy Version Time Machine has 25 generations (v1.0.0..v6.1.0)");
+        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (0).verTag) == "v6.1.0"
+               && VocalGzzioContent::getLegacyVersionSpec (0).era == 610,
+               "v6.1.0 Slot 0 is v6.1.0 Vivid Tactile Studio (era=610)");
+        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (1).verTag) == "v6.0.0"
+               && VocalGzzioContent::getLegacyVersionSpec (1).era == 600,
+               "v6.1.0 Slot 1 preserves v6.0.0 Carbon Edition (era=600)");
+        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (2).verTag) == "v5.9.0"
+               && VocalGzzioContent::getLegacyVersionSpec (2).era == 590,
+               "v6.1.0 Slot 2 preserves v5.9.0 (era=590)");
+        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (24).verTag) == "v1.0.0"
+               && VocalGzzioContent::getLegacyVersionSpec (24).era == 100,
+               "v6.1.0 Slot 24 preserves original v1.0.0 (era=100)");
+        check (gzzio::kNumRefMixPresets == 5,
+               "v6.1.0 Exposes all 5 dedicated Reference Vocal MIX presets (MIX 01..05)");
 
         VocalGzzioProcessor p1, p2;
         p1.prepareToPlay (48000.0, 256);
         p2.prepareToPlay (48000.0, 256);
-        check (p1.getLegacyVersionId() == 0 && p1.getLegacyVersionEra() == 600 && p1.getCarbonEngineOn(),
-               "v6.0.0 Processor starts on era=600 with Carbon Engine enabled");
+        check (p1.getLegacyVersionId() == 0 && p1.getLegacyVersionEra() == 610 && p1.getCarbonEngineOn(),
+               "v6.1.0 Processor starts on era=610 with Carbon Engine enabled");
+
+        // Verify all 5 Reference MIX presets apply cleanly and MIX 05 enables transparent 3rd harmony
+        for (int rmIdx = 0; rmIdx < gzzio::kNumRefMixPresets; ++rmIdx)
+        {
+            const bool ok = gzzio::applyRefMixPreset (rmIdx, [&] (const char* id, float val) { setParam (p1, id, val); });
+            check (ok, "v6.1.0 applyRefMixPreset succeeds for each of the 5 Reference MIXes");
+        }
+        check (p1.apvts.getRawParameterValue ("jn_on")->load() > 0.5f,
+               "v6.1.0 MIX 05 (Summer High-Tone & Clear Harmony) enables transparent 3rd harmony automatically");
 
         p1.setCarbonEngineOn (false);
         p1.setMasteringPrismMode (4);
@@ -102,9 +117,9 @@ int main()
         juce::MemoryBlock blob;
         p1.getStateInformation (blob);
         p2.setStateInformation (blob.getData(), (int) blob.getSize());
-        check (! p2.getCarbonEngineOn() && p2.getLegacyVersionEra() == 600
+        check (! p2.getCarbonEngineOn() && p2.getLegacyVersionEra() == 610
                && p2.getMasteringPrismMode() == 4 && p2.getJpopPolishMode() == 2,
-               "v6.0.0 carbonEngineOn & era=600 round-trip cleanly through VST3 state XML");
+               "v6.1.0 carbonEngineOn & era=610 round-trip cleanly through VST3 state XML");
         p1.releaseResources();
         p2.releaseResources();
     }
@@ -119,7 +134,7 @@ int main()
             VocalGzzioProcessor proc;
             proc.prepareToPlay (sr, 256);
             drainSelfTest (proc, 256);
-            proc.setLegacyVersionState (era == 600 ? 0 : 1, era);
+            proc.setLegacyVersionState (era >= 600 ? 1 : 2, era);
             proc.setCarbonEngineOn (era >= 600);
 
             for (int m = 0; m < gz::ModuleChain::Count; ++m)

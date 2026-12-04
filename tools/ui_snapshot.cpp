@@ -108,6 +108,10 @@ int main (int argc, char** argv)
             content.syncArgonOrbFromParams();
             content.syncQuickAssistButtons();
         }
+        if (argc > 15 && std::atoi (argv[15]) > 0)
+        {
+            content.applyReferenceMixPresetByIndex (std::atoi (argv[15]) - 1, argc > 16 && std::atoi (argv[16]) != 0);
+        }
         content.resized();
         if (argc > 13 && std::atoi (argv[13]) != 0)
         {
@@ -124,6 +128,11 @@ int main (int argc, char** argv)
             else if (popMode == 4)
             {
                 content.openCheckupPopupForTest();
+                content.resized();
+            }
+            else if (popMode == 5)
+            {
+                content.openPresetPalette (0, { 28, 66, 158, 38 }, true);
                 content.resized();
             }
             else

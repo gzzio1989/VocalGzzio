@@ -1593,27 +1593,40 @@ int main()
                                "v5.5.0 setMiniBarMode(false) restores exact normal UI window dimensions");
                     }
 
-                    // (E) Full 24-Generation Legacy Version Recall (v1.0.0 .. v6.0.0)
-                    check (VocalGzzioContent::kLegacyVersionCount == 24,
-                           "v6.0.0 Legacy Version Time Machine exposes all 24 generations (v1.0.0 - v6.0.0)");
-                    const char* expectedTags[12] = { "v6.0.0", "v5.9.0", "v5.8.0", "v5.7.0", "v5.6.0", "v5.5.0", "v5.4.1", "v5.4.0", "v5.3.0", "v5.2.0", "v5.1.0", "v5.0.0" };
-                    const int   expectedEras[12] = { 600,      590,      580,      570,      560,      550,      541,      540,      530,      520,      510,      500 };
-                    for (int gi = 0; gi < 12; ++gi)
+                    // (E) Full 25-Generation Legacy Version Recall (v1.0.0 .. v6.1.0) & 5 Reference MIX Quick Bar
+                    check (VocalGzzioContent::kLegacyVersionCount == 25,
+                           "v6.1.0 Legacy Version Time Machine exposes all 25 generations (v1.0.0 - v6.1.0)");
+                    const char* expectedTags[13] = { "v6.1.0", "v6.0.0", "v5.9.0", "v5.8.0", "v5.7.0", "v5.6.0", "v5.5.0", "v5.4.1", "v5.4.0", "v5.3.0", "v5.2.0", "v5.1.0", "v5.0.0" };
+                    const int   expectedEras[13] = { 610,      600,      590,      580,      570,      560,      550,      541,      540,      530,      520,      510,      500 };
+                    for (int gi = 0; gi < 13; ++gi)
                     {
                         const auto& sp = VocalGzzioContent::getLegacyVersionSpec (gi);
                         check (juce::String (sp.verTag) == expectedTags[gi] && sp.era == expectedEras[gi],
-                               "v6.0.0 v6.0/v5.x back-number slot matches expected version tag and DSP era");
+                               "v6.1.0 v6.x/v5.x back-number slot matches expected version tag and DSP era");
                     }
-                    check (juce::String (VocalGzzioContent::getLegacyVersionSpec (23).verTag) == "v1.0.0"
-                           && VocalGzzioContent::getLegacyVersionSpec (23).era == 100,
-                           "v6.0.0 Legacy slot 23 preserves original v1.0.0 (era 100)");
+                    check (juce::String (VocalGzzioContent::getLegacyVersionSpec (24).verTag) == "v1.0.0"
+                           && VocalGzzioContent::getLegacyVersionSpec (24).era == 100,
+                           "v6.1.0 Legacy slot 24 preserves original v1.0.0 (era 100)");
 
-                    for (int testLegId : { 1, 2, 3, 4, 6, 8, 9, 23, 0 })
+                    // Verify Vivid Tactile Studio (layout 4) exposes Key Pill and applies all 5 Reference MIX presets
+                    view.setOverview (true);
+                    view.setOverviewLayoutMode (4, true);
+                    check (! view.getOverviewKeyPillBoundsForTest().isEmpty(),
+                           "v6.1.0 Vivid Tactile Studio main screen exposes 1-click Song Key selector pill");
+                    for (int rm = 0; rm < gzzio::kNumRefMixPresets; ++rm)
+                    {
+                        view.applyReferenceMixPresetByIndex (rm, true);
+                        check (view.getActiveRefMixIndex() == rm,
+                               "v6.1.0 Clicking/applying Reference MIX 01..05 activates exact MIX recipe");
+                    }
+                    view.setOverviewLayoutMode (0, false);
+
+                    for (int testLegId : { 1, 2, 3, 4, 6, 8, 9, 24, 0 })
                     {
                         view.applyLegacyVersion (testLegId, true);
                         check (processor->getLegacyVersionId() == testLegId
                                && processor->getLegacyVersionEra() == VocalGzzioContent::getLegacyVersionSpec (testLegId).era,
-                               "v6.0.0 applyLegacyVersion activates exact era state including v5.9.0/v5.8.0/v1.0.0/v6.0.0");
+                               "v6.1.0 applyLegacyVersion activates exact era state including v6.1.0/v6.0.0/v5.9.0/v1.0.0");
                         for (auto* c : view.getChildren())
                         {
                             if (! c->isVisible()) continue;
