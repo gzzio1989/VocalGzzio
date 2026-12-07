@@ -537,7 +537,14 @@ bool VocalGzzioContent::handleOverviewMouseDown (juce::Point<int> pt)
 
     if (! vividReturnPillRect.isEmpty() && vividReturnPillRect.expanded (2, 3).contains (pt))
     {
-        setOverviewLayoutMode (4, true);
+        if (processor.getLegacyVersionId() > 0)
+            applyLegacyVersion (0, true);
+        else
+        {
+            if (themeMode != 0 && themeMode != 2)
+                setThemeMode (0);
+            setOverviewLayoutMode (4, true);
+        }
         return true;
     }
 
@@ -574,8 +581,8 @@ bool VocalGzzioContent::handleOverviewMouseDown (juce::Point<int> pt)
         if (processor.getLegacyVersionId() > 0)
         {
             openLegacyVersionPopup (localAreaToGlobal (latBadgeArea));
-            overviewHint = language->T ("【歴代バージョン呼び出し（世代タイムマシン）】初代v1.0.0〜最新v6.0.0までの全24世代を選択して画面配置・配色・DSP構成を瞬時に再現します。",
-                                        "[LEGACY VERSION TIME MACHINE] Select and recall any of the 24 generations from v1.0.0 to v6.0.0 with era-specific zero-CPU sleep gating.");
+            overviewHint = language->T ("【歴代バージョン呼び出し（バックナンバー全25世代）】初代v1.0.0〜最新v6.1.1までの全25世代を選択して画面配置・配色・DSP構成を瞬時に再現します。",
+                                        "[LEGACY VERSION TIME MACHINE] Select and recall any of the 25 generations from v1.0.0 to v6.1.1 with era-specific zero-CPU sleep gating.");
             return true;
         }
         processor.toggleDawLiveEcoMode();
@@ -607,8 +614,8 @@ bool VocalGzzioContent::handleOverviewMouseDown (juce::Point<int> pt)
     if (topBrandVerRect.contains (pt))
     {
         openLegacyVersionPopup (localAreaToGlobal (juce::Rectangle<int> (68, 32, 160, 24)));
-        overviewHint = language->T ("【歴代バージョン呼び出し（世代タイムマシン）】初代v1.0.0〜最新v6.0.0までの全24世代（v5.0.0〜v5.9.0を含む）を選択して画面配置・配色・DSP構成を瞬時に再現します。",
-                                    "[LEGACY VERSION TIME MACHINE] Select and recall any of the 24 generations from v1.0.0 to v6.0.0 (including v5.0.0-v5.9.0) with era-specific zero-CPU sleep gating.");
+        overviewHint = language->T ("【歴代バージョン呼び出し（バックナンバー全25世代）】初代v1.0.0〜最新v6.1.1までの全25世代（v5.0.0〜v6.0.0を含む）を選択して画面配置・配色・DSP構成を瞬時に再現します。",
+                                    "[LEGACY VERSION TIME MACHINE] Select and recall any of the 25 generations from v1.0.0 to v6.1.1 (including v5.0.0-v6.0.0) with era-specific zero-CPU sleep gating.");
         return true;
     }
 
@@ -1430,6 +1437,16 @@ void VocalGzzioContent::setOverview (bool on)
     if (onUiStateChange) onUiStateChange ("ui_overview", on ? 1 : 0);
     refreshOverviewText();
     applyModeVisibility();
+    if (isOverview())
+    {
+        updateOverviewVisibility();
+        resizedOverview();
+    }
+    else
+    {
+        resized();
+    }
+    repaint();
 }
 
 void VocalGzzioContent::restoreOverviewVisibility()
@@ -1504,7 +1521,7 @@ void VocalGzzioContent::updateOverviewVisibility()
     }
 
     // 🕰️ v4.0.0 / v4.3.3 初代・3ステップ総合画面再現 (v4.2.0_overview.png / v4.3.3_overview.png 完全一致)
-    const int eraNow = processor.getLegacyEcoGate() ? processor.getLegacyVersionEra() : 600;
+    const int eraNow = processor.getLegacyEcoGate() ? processor.getLegacyVersionEra() : 610;
     const bool isClassicV4 = (eraNow <= 433 && ! showAllKnobs);
     outVolK.slider.setVisible (! isClassicV4);
     outVolK.label .setVisible (! isClassicV4);
@@ -1628,8 +1645,8 @@ juce::String VocalGzzioContent::overviewHelpAt (juce::Point<int> pt) const
         return language->T ("【⚡ DAWリアルタイム負荷＆音途切れ診断・超低負荷モード】VocalGzzio単体のDSP負荷（%）とDAW/ASIO側のバッファ途切れをリアルタイム監視します。クリックするとREAPER等での録音・複数トラック同時アーム時に最適な「⚡DAWライブ超低負荷モード」をワンタッチ切替します。",
                             "[DAW REAL-TIME CPU & DROPOUT MONITOR / LIVE ECO] Monitors VocalGzzio DSP peak load (%) vs DAW/ASIO host buffer dropouts. Click to toggle DAW Live Ultra-Low-CPU Mode for multi-track low-buffer recording.");
     if (juce::Rectangle<int> (20, 10, 212, 50).contains (pt))
-        return language->T ("【歴代バージョン呼び出し（世代タイムマシン）＆追加遅延表示】クリックすると初代v1.0.0〜最新v6.0.0までの全24世代をいつでも呼び出せます。旧世代選択時はその時代より後のDSPを自動スリープさせてCPU負荷を劇的に下げます。",
-                            "[LEGACY VERSION TIME MACHINE & LATENCY] Click to recall any of the 24 generations from v1.0.0 to v6.0.0. Selecting an earlier era automatically puts newer DSP stages to sleep at 0 CPU.");
+        return language->T ("【歴代バージョン呼び出し（バックナンバー全25世代）＆追加遅延表示】クリックすると初代v1.0.0〜最新v6.1.1までの全25世代をいつでも呼び出せます。旧世代選択時はその時代より後のDSPを自動スリープさせてCPU負荷を劇的に下げます。",
+                            "[LEGACY VERSION TIME MACHINE & LATENCY] Click to recall any of the 25 generations from v1.0.0 to v6.1.1. Selecting an earlier era automatically puts newer DSP stages to sleep at 0 CPU.");
     if (talkPillRect.contains (pt))
         return language->T ("【歌枠⇄雑談MC 瞬間切替】クリックすると歌設定（残響・エコー・ハモリ・広がり）を一切壊さず一時ミュートし、曲間のトークでもお風呂場にならないクリアなMC声へワンタッチで切り替えます。",
                             "[Singing / MC Talk Toggle] Non-destructively mutes reverb, echo, harmony, and stereo width for clean between-song MC talk while preserving 100% of your singing settings for instant return.");
@@ -1781,7 +1798,10 @@ void VocalGzzioContent::refreshOverviewText()
 {
     overviewHint.clear();
     finishPresetBox.setTooltip (language->T ("目的から仕上がりを選びます。音色・音量の整え方・残響が一緒に変わります。入力音量と出力音量、ノイズ学習、音程の設定は保持します。", "Choose a complete tone, dynamics and ambience recipe. Input/output gain, noise learning and pitch settings are preserved."));
-    learnButton.setButtonText (language->T ("ノイズを測る", "Learn noise"));
+    const int eraTxt = processor.getLegacyEcoGate() ? processor.getLegacyVersionEra() : 610;
+    learnButton.setButtonText ((! isOverview() && eraTxt <= 240 && ! showAllKnobs)
+                                   ? juce::String ("LEARN")
+                                   : language->T ("ノイズを測る", "Learn noise"));
     relearnBtn.setButtonText (language->dn_relearn_label());
     dnClearButton.setButtonText (isOverview() ? language->T ("学習を消す", "Clear noise") : language->dnlearn_done());
     const int selected = finishPresetBox.getSelectedId();
@@ -1846,7 +1866,7 @@ void VocalGzzioContent::refreshOverviewText()
             label (delayK, "やまびこの量", "Delay mix"); label (widthK, "左右の広がり", "Stereo width");
         }
     }
-    else
+    else if (eraTxt > 130 || showAllKnobs)
     {
         label (inGainK, "入力音量", "Input"); label (makeupK, "出力音量", "Output"); label (outVolK, "最終音量", "OUT VOL");
         label (denoiseK, "ノイズ除去", "DENOISE"); label (gate, "ゲート", "GATE");
@@ -2724,8 +2744,8 @@ void VocalGzzioContent::paintOverviewStaticBackdrop (juce::Graphics& g)
 {
     GzzioLnF::setUseKawaiiFont (knobInnerArtOn && pastelTheme() && (accessMode == 0 || accessMode == 2));
 
-    // 軽量モード(liteMode)または◉くっきり大文字(1)・●マット具体表記(3)時は背景の細かい模様を止め、★かんたん3ステップ(2)では選択テーマの世界観背景をそのまま描く
-    if (liteMode || accessMode == 3)
+    // 軽量モード(effectiveLiteMode: 最新世代のみ適用・歴代バージョン再現中は当時の背景美術を忠実再現)または◉くっきり大文字(1)・●マット具体表記(3)時は背景の細かい模様を止める
+    if (effectiveLiteMode() || accessMode == 3)
     {
         g.fillAll (Palette::bgTop);
     }
@@ -3436,8 +3456,9 @@ void VocalGzzioContent::paintOverview (juce::Graphics& dstG)
         }
     }
 
+    const bool effLite = effectiveLiteMode();
     // 標準スタジオモード(!knobInnerArtOn)では濁りのないソリッド・マットカード(0.98f)、装飾アートON時のみ風景半透明ガラス調
-    const float cardAlpha = (! knobInnerArtOn || liteMode || accessMode == 1 || accessMode == 3) ? 0.98f
+    const float cardAlpha = (! knobInnerArtOn || effLite || accessMode == 1 || accessMode == 3) ? 0.98f
                           : (themeMode == 0) ? 0.88f
                           : oceanStarTheme() ? 0.38f
                           : liverTheme() ? 0.96f
@@ -3511,7 +3532,7 @@ void VocalGzzioContent::paintOverview (juce::Graphics& dstG)
     {
         if (! g.clipRegionIntersects (r.expanded (8))) return;
         const auto rf = r.toFloat();
-        if (liteMode || accessMode == 1 || accessMode == 3)
+        if (effLite || accessMode == 1 || accessMode == 3)
         {
             g.setColour (Palette::panel);
             g.fillRoundedRectangle (rf, 14.0f);
@@ -6061,7 +6082,7 @@ void VocalGzzioContent::paintOverview (juce::Graphics& dstG)
     }
 
     // ---- ✦ 風景・季節コレクション専用：中段「水平線・星空パノラマウィンドウ (Open Sky & Sea Horizon Vista)」 ----
-    if (oceanStarTheme() && accessMode == 0 && overviewLayoutMode == 0 && ! liteMode)
+    if (oceanStarTheme() && accessMode == 0 && overviewLayoutMode == 0 && ! effLite)
     {
         const auto leftVista  = juce::Rectangle<float> ((float) tuner.getX(),          (float) (tuner.getBottom() + 5),
                                                         (float) tuner.getWidth(),      (float) (overviewCards[0].getY() - tuner.getBottom() - 10));
@@ -6494,7 +6515,7 @@ void VocalGzzioContent::paintOverview (juce::Graphics& dstG)
     };
 
     // ★ セクションカード間を結ぶ「オプティカル信号フロー・ライトパイプ」（装飾アートON時のみ表示）
-    if (staticPass && knobInnerArtOn && ! liteMode && accessMode != 3)
+    if (staticPass && knobInnerArtOn && ! effLite && accessMode != 3)
     {
         auto drawBridge = [&] (const juce::Rectangle<int>& cL, const juce::Rectangle<int>& cR, juce::Colour colL, juce::Colour colR)
         {
@@ -6684,7 +6705,7 @@ void VocalGzzioContent::paintOverview (juce::Graphics& dstG)
 
         // ★ 3ウイング配置 / 天球・水鏡ホライズン配置 (overviewLayoutMode == 0): ペルソナ別にノブ台座＆軌道を装飾
         //   さらに「効いているツマミ」の台座だけオーラ発光し、「待機中(0% / 0dB / -80dB)」の台座は静かに沈む！
-        if ((overviewLayoutMode == 0 || (accessMode > 0 && overviewLayoutMode != 2)) && ! liteMode)
+        if ((overviewLayoutMode == 0 || (accessMode > 0 && overviewLayoutMode != 2)) && ! effLite)
         {
             if (accessMode == 1 || accessMode == 3 || (accessMode == 2 && ! oceanStarTheme()))
             {
@@ -7013,7 +7034,7 @@ void VocalGzzioContent::paintOverview (juce::Graphics& dstG)
         }
 
         // ♥ V-LIVER STAGE 配置では装飾アートON時のみ背後に貴金属の五線譜とカメオ装飾＋効いているノブのオーラハローを添える
-        if (knobInnerArtOn && overviewLayoutMode == 1 && ! liteMode && (accessMode == 0 || accessMode == 2))
+        if (knobInnerArtOn && overviewLayoutMode == 1 && ! effLite && (accessMode == 0 || accessMode == 2))
         {
             g.setColour ((isLiverStyle ? Palette::metalMid : accents[i]).withAlpha (0.22f));
             const int staffY = r.getY() + 190;
@@ -7042,7 +7063,7 @@ void VocalGzzioContent::paintOverview (juce::Graphics& dstG)
                     drawSparkle4 (nx + 24.0f, (float) staffY + 42.0f, 4.8f, Palette::metalMid.withAlpha (kOn ? 0.80f : 0.45f));
             }
         }
-        else if (knobInnerArtOn && overviewLayoutMode >= 2 && ! liteMode && (accessMode == 0 || accessMode == 2))
+        else if (knobInnerArtOn && overviewLayoutMode >= 2 && ! effLite && (accessMode == 0 || accessMode == 2))
         {
             for (int n = 0; n < 4; ++n)
             {
@@ -7061,7 +7082,7 @@ void VocalGzzioContent::paintOverview (juce::Graphics& dstG)
     }
 
     // パステル・ライバーテーマではぷにぐじマスコットとジュースサーバーも総合画面に優しく添える（装飾アートON時のみ）
-    if (! liteMode && knobInnerArtOn)
+    if (! effLite && knobInnerArtOn)
     {
         if (staticPass && pastelTheme() && kawaiiMascot.isValid())
         {
@@ -7362,7 +7383,7 @@ void VocalGzzioContent::paintOverview (juce::Graphics& dstG)
     const OverviewBackdropKey wantKey {
         getWidth(), getHeight(), themeMode, overviewLayoutMode, accessMode,
         processor.getLegacyVersionId(), themePainter.getActiveSeasonIndex(),
-        liteMode, language->english, knobInnerArtOn,
+        effectiveLiteMode(), language->english, knobInnerArtOn,
         overviewSectionPower[0].getToggleState(),
         overviewSectionPower[1].getToggleState(),
         overviewSectionPower[2].getToggleState()
@@ -7450,7 +7471,7 @@ void VocalGzzioContent::resizedVividHeroOverview()
     if (themeMode == 2)
     {
         // 日本の四季4選 パノラマUI配置（上部62%は全面絵画を一切遮らず開放し、右縦出力タワー＋下部季節調和コンソールを配置）
-        vividBrandVerRect = { 28, 16, 210, 38 };
+        vividBrandVerRect   = { 24, 14, 290, 40 };
         vividPaletteBtnRect = { 496, 18, 144, 34 };
         vividKeyPillRect    = { 646, 18, 126, 34 };
         overviewKeyPillRect = vividKeyPillRect;
@@ -7511,7 +7532,7 @@ void VocalGzzioContent::resizedVividHeroOverview()
     {
         // ★ VIVID TACTILE STUDIO × 5大リファレンスMIX × コントローラー 旗艦コンソール配置（1582 x 892）
         // 1段目ヘッダー（y = 14..58, 16pxグリッド基準）
-        vividBrandVerRect = { 28, 16, 236, 42 };
+        vividBrandVerRect = { 24, 14, 246, 44 };
 
         int wx = 274;
         const int pillWs[5] = { 96, 84, 86, 86, 88 };
@@ -7783,8 +7804,20 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
         // =========================================================================
         g.setColour (juce::Colours::black.withAlpha (0.55f));
         g.setFont (GzzioLnF::uiFont (27.0f, true));
-        g.drawText ("VocalGzzio", juce::Rectangle<int> (32, 17, 170, 36), juce::Justification::centredLeft, false);
-        drawCrispText ("VocalGzzio", { 30, 15, 170, 36 }, 27.0f, juce::Colours::white, true, juce::Justification::centredLeft);
+        g.drawText ("VocalGzzio", juce::Rectangle<int> (32, 17, 162, 36), juce::Justification::centredLeft, false);
+        drawCrispText ("VocalGzzio", { 30, 15, 162, 36 }, 27.0f, juce::Colours::white, true, juce::Justification::centredLeft);
+        {
+            const int legId = processor.getLegacyVersionId();
+            const auto& vSpec = getLegacyVersionSpec (legId);
+            const juce::Rectangle<float> sVerPill (196.0f, 19.0f, 108.0f, 30.0f);
+            g.setColour (juce::Colour (0xca0e131d));
+            g.fillRoundedRectangle (sVerPill, 8.0f);
+            g.setColour (juce::Colour (0xff7dd3fc).withAlpha (0.85f));
+            g.drawRoundedRectangle (sVerPill.reduced (0.5f), 8.0f, 1.2f);
+            const juce::String sVerTxt = juce::String (legId > 0 ? vSpec.verTag : ("v" + juce::String (JucePlugin_VersionString)))
+                                       + language->T (" 歴代 ▼", " Eras ▼");
+            drawCrispText (sVerTxt, sVerPill.toNearestInt().reduced (5, 0), 12.5f, juce::Colours::white, true);
+        }
 
         // 四季画面上部の MIXレシピ一覧ピル ＆ 曲キーピル
         for (int topBtn = 0; topBtn < 2; ++topBtn)
@@ -8005,13 +8038,17 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
         g.setColour (juce::Colour (0xff0f131b));
         g.fillEllipse (gemC.x - 4.2f, gemC.y - 4.2f, 8.4f, 8.4f);
 
-        drawCrispText ("VocalGzzio", { 64, 19, 138, 34 }, 25.0f, juce::Colour (0xfff1f5f9), true, juce::Justification::centredLeft);
-        const juce::Rectangle<float> vPill (202.0f, 25.0f, 64.0f, 22.0f);
+        drawCrispText ("VocalGzzio", { 64, 19, 134, 34 }, 25.0f, juce::Colour (0xfff1f5f9), true, juce::Justification::centredLeft);
+        const int legId = processor.getLegacyVersionId();
+        const auto& vSpec = getLegacyVersionSpec (legId);
+        const juce::Rectangle<float> vPill (200.0f, 24.0f, 68.0f, 24.0f);
         g.setColour (juce::Colour (0xff182030));
         g.fillRoundedRectangle (vPill, 6.0f);
-        g.setColour (juce::Colour (0xff38bdf8).withAlpha (0.65f));
-        g.drawRoundedRectangle (vPill.reduced (0.5f), 6.0f, 1.0f);
-        drawCrispText (juce::String::fromUTF8 ("v6.1.0 ▼"), vPill.toNearestInt(), 12.0f, juce::Colour (0xffbae6fd), true);
+        g.setColour (juce::Colour (0xff38bdf8).withAlpha (0.78f));
+        g.drawRoundedRectangle (vPill.reduced (0.5f), 6.0f, 1.1f);
+        const juce::String vTagStr = juce::String (legId > 0 ? vSpec.verTag : ("v" + juce::String (JucePlugin_VersionString)))
+                                   + juce::String::fromUTF8 (" ▼");
+        drawCrispText (vTagStr, vPill.toNearestInt().reduced (3, 0), 12.0f, juce::Colour (0xffbae6fd), true);
     }
 
     // 1段目 中央ワールド＆四季切替ピル ＋ 右上ナビボタン
@@ -8356,7 +8393,7 @@ bool VocalGzzioContent::handleVividHeroMouseDown (juce::Point<int> pt)
     };
 
     // 1. ブランド・歴代タイムマシン
-    if (! vividBrandVerRect.isEmpty() && vividBrandVerRect.contains (pt))
+    if (! vividBrandVerRect.isEmpty() && vividBrandVerRect.expanded (4, 4).contains (pt))
     {
         triggerVividRipple (pt, juce::Colour (0xff38bdf8));
         openLegacyVersionPopup (localAreaToGlobal (vividBrandVerRect));

@@ -77,13 +77,14 @@ int main()
     // 1. バージョン 6.1.0・全25世代タイムマシン・5大リファレンスMIX・状態保存/復元
     // =========================================================================
     {
-        check (juce::String (JucePlugin_VersionString) == "6.1.0",
-               "v6.1.0 JucePlugin_VersionString is strictly 6.1.0");
+        check (juce::String (JucePlugin_VersionString) == "6.1.1",
+               "v6.1.1 JucePlugin_VersionString is strictly 6.1.1");
         check (VocalGzzioContent::kLegacyVersionCount == 25,
-               "v6.1.0 Legacy Version Time Machine has 25 generations (v1.0.0..v6.1.0)");
-        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (0).verTag) == "v6.1.0"
-               && VocalGzzioContent::getLegacyVersionSpec (0).era == 610,
-               "v6.1.0 Slot 0 is v6.1.0 Vivid Tactile Studio (era=610)");
+               "v6.1.1 Legacy Version Time Machine has 25 generations (v1.0.0..v6.1.1)");
+        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (0).verTag) == "v6.1.1"
+               && VocalGzzioContent::getLegacyVersionSpec (0).era == 610
+               && VocalGzzioContent::getLegacyVersionSpec (0).ovLayout == 4,
+               "v6.1.1 Slot 0 is v6.1.1 Vivid Tactile Studio (era=610, ovLayout=4)");
         check (juce::String (VocalGzzioContent::getLegacyVersionSpec (1).verTag) == "v6.0.0"
                && VocalGzzioContent::getLegacyVersionSpec (1).era == 600,
                "v6.1.0 Slot 1 preserves v6.0.0 Carbon Edition (era=600)");

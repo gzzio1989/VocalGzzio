@@ -6309,6 +6309,7 @@ public:
     int  getOverviewLayoutMode() const noexcept { return overviewLayoutMode; }
     void setLiteMode (bool on);
     bool isLiteMode() const noexcept { return liteMode; }
+    bool effectiveLiteMode() const noexcept { return liteMode && processor.getLegacyVersionId() == 0; }
     void setKnobInnerArtOn (bool on);
     bool isKnobInnerArtOn() const noexcept { return knobInnerArtOn; }
     void setAutoUpdateCheckOn (bool on);
@@ -6343,7 +6344,7 @@ public:
     bool liverTheme()     const { return Palette::isCoutureTheme (themeMode); }
     bool oceanStarTheme() const { return Palette::isOceanStarTheme (themeMode); }
     bool pastelTheme()    const { return themeMode == 1 || themeMode == 8 || liverTheme(); }
-    bool juiceTheme()     const { return knobInnerArtOn && ! liteMode && (accessMode == 0 || accessMode == 2) && (themeMode == 1 || themeMode == 8); }
+    bool juiceTheme()     const { return knobInnerArtOn && ! effectiveLiteMode() && (accessMode == 0 || accessMode == 2) && (themeMode == 1 || themeMode == 8); }
     bool nightTheme()     const { return themeMode == 8 || themeMode == 11 || oceanStarTheme(); }   // ゆるふわ・よる / ノワール・ロリータ / 星空・海・黄昏
     void  setAdvanced (bool a) { advancedMode = a; applyModeVisibility(); if (onUiStateChange) onUiStateChange ("ui_advanced", a ? 1 : 0); }
     VocalTuner& getTuner() { return tuner; }
@@ -6413,6 +6414,7 @@ public:
     void setDenoiseClearVisibleForTest (bool v) { dnClearButton.setVisible (v); resized(); }
     juce::Rectangle<int> getMicSafuPillBoundsForTest() const noexcept { return micSafuPillRect; }
     juce::Rectangle<int> getOverviewKeyPillBoundsForTest() const noexcept { return overviewKeyPillRect; }
+    juce::String getGateLabelTextForTest() const { return gate.label.getText(); }
     void requestMiniBarMode (bool enable);
     void syncQuickAssistButtons() noexcept;
     std::shared_ptr<tip::Language> getLanguage() const noexcept { return language; }
@@ -6439,7 +6441,8 @@ private:
     void openOverviewKeyPopup (juce::Rectangle<int> anchorScreenBounds);
     void browseCustomSeSlot (int slotIndex);
     void openCustomSeSlotMenu (int slotIndex, juce::Rectangle<int> anchorScreenBounds);
-    juce::Rectangle<int> detailVerBadgeRect; // 詳細・かんたん画面ヘッダの歴代バージョン切替バッジ領域
+    juce::Rectangle<int> detailVerBadgeRect;     // 詳細・かんたん画面ヘッダの歴代バージョン切替バッジ領域
+    juce::Rectangle<int> detailReturnLatestRect; // 旧世代(v1.0.0等)からの1クリック最新復帰ピル領域
     int  lastAppliedLegacyVer { 0 };
     bool lastAppliedLegacyEco { true };
     bool overviewEnabled { true };
