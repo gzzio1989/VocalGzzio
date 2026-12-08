@@ -1,23 +1,23 @@
-# VocalGzzio 6.1.1 — 歌枠・「歌ってみた」実機ボーカルスタジオ（Windows 10/11 & macOS Universal）
+# VocalGzzio 6.2.0 — 歌声ライブ音響ステージ × 名盤MIX 5選 ボーカルスタジオ（Windows 10/11 & macOS Universal）
 
 [![BOOTH 製品版 2,500円 / 無料体験版 0円](https://img.shields.io/badge/BOOTH-製品版_2,500円_%2F_無料体験版_0円-f97316?style=for-the-badge)](https://gzzio.booth.pm/items/8764003)
-[![Windows Trial v6.1.1](https://img.shields.io/badge/Windows_10%2F11-無料体験版_v6.1.1-0ea5e9?style=for-the-badge)](https://github.com/gzzio1989/VocalGzzio/releases/download/v6.1.1/VocalGzzio_v6.1.1_Windows_Trial.zip)
-[![macOS Universal Trial v6.1.1](https://img.shields.io/badge/macOS_Universal-無料体験版_v6.1.1-10b981?style=for-the-badge)](https://github.com/gzzio1989/VocalGzzio/releases/download/v6.1.1/VocalGzzio_v6.1.1_Mac_Trial.zip)
+[![Windows Trial v6.2.0](https://img.shields.io/badge/Windows_10%2F11-無料体験版_v6.2.0-00d8ff?style=for-the-badge)](https://github.com/gzzio1989/VocalGzzio/releases/download/v6.2.0/VocalGzzio_v6.2.0_Windows_Trial.zip)
+[![macOS Universal Trial v6.2.0](https://img.shields.io/badge/macOS_Universal-無料体験版_v6.2.0-10e89e?style=for-the-badge)](https://github.com/gzzio1989/VocalGzzio/releases/download/v6.2.0/VocalGzzio_v6.2.0_Mac_Trial.zip)
 [![特設サイト & 実演動画](https://img.shields.io/badge/Official_Site-実演聴き比べ動画_%26_解説-6366f1?style=for-the-badge)](https://gzzio1989.github.io/apps/vocalgzzio/)
 
-![VocalGzzio v6.1.1 Vivid Tactile Studio 総合画面](https://gzzio1989.github.io/apps/vocalgzzio/assets/vivid-overview-v6.1.1.png?v=v611)
+![VocalGzzio v6.2.0 Obsidian Acoustic Console 総合画面](https://gzzio1989.github.io/apps/vocalgzzio/assets/vivid-overview-v6.2.0.png?v=v620)
 
-歌・弾き語り・VTuber歌枠配信・メタバース通話（OBS / YouTube / Twitch / VRChat / cluster / Discord / SYNCROOM）からDAW宅録（VST3 / AU / 単体起動アプリ）まで、これ1本で完結する **Windows 10/11 ＆ macOS Universal（Apple Silicon + Intel）両対応ボーカルスイート** です。
+歌・弾き語り・VTuber歌枠配信・メタバース通話（OBS / YouTube / Twitch / VRChat / cluster / Discord / SYNCROOM）からDAW宅録（VST3 / AU / 単体起動アプリ）まで、これ1本で完結する **Windows 10/11 ＆ macOS Universal（Apple Silicon + Intel）両対応フラッグシップ・ボーカルスイート** です。
 
-> **最新アップデート VocalGzzio v6.1.1 公開中（2026年12月）**
-> - **🎸「歌ってみた・弾き語り」リファレンス名盤MIX 5選（`MIX 01〜05`）搭載**：メイン画面2段目の1クリック切替バーおよび全プリセットパレット（計83種）に **「01 疾走ロック」「02 近接弾き語り」「03 透明バラード」「04 優しさ歌枠」「05 夏空＋透明3度ハモリ」** を専用収録。
-> - **🎛️ 迷わない1画面オペレーション（Vivid Tactile Studio）**：メイン画面2段目に **`[全プリセット (83) ▼]`・`[MIX 01〜05]`・`[曲キー ▼]`・`[24本リアルタイム音声入力波形＋音割れシェイク警告]`** を直結配置。25px大型数値・0/-6/-12/-24 dB実測目盛り・物理スライドトグル・トースト通知を搭載。
-> - **🎮 PS / Switch / Xbox ワイヤレスコントローラー歌唱生演奏**：手元のゲームパッドで歌いながらR2ボーカルワウ、十字キー→刻みリピートディレイ、十字キー↑幻想アンビエント、□瞬間咳ミュート、十字キー↓／右スティックでのMIX 01〜05即切替が可能。
-> - **🕰️ 歴代全25世代バックナンバー呼び出し（`v1.0.0`〜`v6.1.1`）完全刷新**：初代クリーム1列（`v1.0.0`）・ゆるふわ機械式ギア（`v1.7.0`）・クチュールステージ（`v4.4.0`）・天球水鏡（`v5.5.0`）・Carbon（`v6.0.0`）など全25世代を実機ライブプレビュー付きで1クリック再現（未搭載DSPの0-CPUスリープ＆最新Vivid画面への1クリック復帰対応）。
-> - **🌸 日本の四季パノラマUI 4選（歌唱中のGPU負荷 0%）**：春霞・桜／紺碧・夏海／錦秋・紅葉／銀嶺・雪化粧をワンクリック切替。
-> - 製品版（**2,500円・税込買い切り／Win版＋Mac版同梱／購入済みの方はBOOTH購入履歴から0円無償アップデート可**）および無料体験版（**0円**）は [BOOTH商品ページ](https://gzzio.booth.pm/items/8764003) または [GitHub Releases（無料体験版）](https://github.com/gzzio1989/VocalGzzio/releases/tag/v6.1.1) から入手できます。
+> **最新アップデート VocalGzzio v6.2.0 公開中（2026年12月）**
+> - **🌌 新設計フラッグシップUI『Obsidian Acoustic Console』＆『歌声ライブ音響ステージ』**：中央にリアルタイム52帯域倍音スペクトラム・複合EQ/空間ハロー彫刻カーブ・4アンカーノード直接ドラッグ・音程モニター・ITU-R BS.1770-4 LUFS / True Peak dBTP / GR計器を統合した大型OLED音響ステージを搭載。
+> - **🎛️ 精密削り出しハードウェア操作系＆本格マスタリングフェーダー**：31目盛り・64溝ローレット削り出しチタンノブ、SILK AIR / VELVET 双翼倍音バランストーンフェーダー、L/C/R対称3D残響レーダー、L/Rデュアル34段LEDバーグラフ＋100mmスタジオコンソールフェーダーへ全操作系を刷新。
+> - **🎸「歌ってみた・弾き語り」リファレンス名盤MIX 5選（`MIX 01〜05`・5バンド音響シグネチャ付）**：メイン画面2段目のチャンネルカード帯および全プリセットパレット（計83種）に **「01 疾走ロック」「02 近接弾き語り」「03 透明バラード」「04 優しさ歌枠」「05 夏空＋透明3度ハモリ」** を専用収録。
+> - **🎮 ダークガラスOLED・ワイヤレスコントローラー生演奏デッキ**：PS / Switch / Xbox コントローラー対応。16段L2/R2アナログペダルゲージ、ダークガラス発光アクティブFXディスプレイ、LEDスリット内蔵7連パフォーマンスパッドで歌唱中のワウ・刻みディレイ・ハモリ・瞬間咳ミュートを自在に演奏。
+> - **🕰️ 歴代全26世代バックナンバー呼び出し（`v1.0.0`〜`v6.2.0`）＆日本の四季パノラマUI 4選**：初代クリーム1列（`v1.0.0`）から最新 `v6.2.0` まで全26世代を実機ライブプレビュー付きで1クリック再現（未搭載DSPの0-CPUスリープ対応）。
+> - 製品版（**2,500円・税込買い切り／Win版＋Mac版同梱／購入済みの方はBOOTH購入履歴から0円無償アップデート可**）および無料体験版（**0円**）は [BOOTH商品ページ](https://gzzio.booth.pm/items/8764003) または [GitHub Releases（無料体験版）](https://github.com/gzzio1989/VocalGzzio/releases/tag/v6.2.0) から入手できます。
 
-[BOOTH（製品版 2,500円・無料体験版 0円）](https://gzzio.booth.pm/items/8764003) · [特設サイト＆実演動画](https://gzzio1989.github.io/apps/vocalgzzio/) · [開発ストーリー＆MIX解説 (note)](https://note.com/gzzio/n/n0a7cee901caa) · [6.1.1の変更記録](https://gzzio1989.github.io/apps/vocalgzzio/updates-6.1.1.md) · [使い方・OBS連携](https://gzzio1989.github.io/apps/vocalgzzio/manual.html) · [Mac版の導入手順](https://gzzio1989.github.io/apps/vocalgzzio/mac-install.html) · [English Guide](https://gzzio1989.github.io/apps/vocalgzzio/en.html)
+[BOOTH（製品版 2,500円・無料体験版 0円）](https://gzzio.booth.pm/items/8764003) · [特設サイト＆実演動画](https://gzzio1989.github.io/apps/vocalgzzio/) · [歌ってみたMIXレシピ解説](https://gzzio1989.github.io/apps/vocalgzzio/guide-utattemita-mix-recipes.html) · [6.2.0の変更記録](https://gzzio1989.github.io/apps/vocalgzzio/updates-6.2.0.md) · [使い方・OBS連携](https://gzzio1989.github.io/apps/vocalgzzio/manual.html) · [Mac版の導入手順](https://gzzio1989.github.io/apps/vocalgzzio/mac-install.html) · [English Guide](https://gzzio1989.github.io/apps/vocalgzzio/en.html)
 
 ---
 
@@ -31,9 +31,9 @@
 | **MIX 04** | **メロウ・ウォーム歌枠（刺さりゼロ）** | 3〜4kHzの耳に刺さる硬さとサ行を動的レゾナンス抑制で丸く包み込み、ベルベット倍音で長時間聴いても聴き疲れしない歌枠MIX |
 | **MIX 05** | **夏空ハイトーン＆透明3度ハモリ重唱** | ハイトーンの爽快な抜けに加え、伴奏キー追従の**透明な上3度ハモリ（24%）**とホール残響 `20%` が1クリックで同時点灯するアンセムMIX |
 
-![日本の四季パノラマUI 4選](https://gzzio1989.github.io/apps/vocalgzzio/assets/four-seasons-v6.1.1.png?v=v611)
+![日本の四季パノラマUI 4選](https://gzzio1989.github.io/apps/vocalgzzio/assets/four-seasons-v6.2.0.png?v=v620)
 
-![歴代全25世代バックナンバー呼び出し](https://gzzio1989.github.io/apps/vocalgzzio/assets/legacy-25gen-v6.1.1.png?v=v611)
+![歴代全26世代バックナンバー呼び出し](https://gzzio1989.github.io/apps/vocalgzzio/assets/legacy-26gen-v6.2.0.png?v=v620)
 
 ---
 
@@ -43,7 +43,7 @@
 
 | 機能・項目 | 無料体験版（0円） | 製品版（2,500円・税込買い切り） |
 | :--- | :--- | :--- |
-| **音声エンジン・名盤MIX 5選・全83種プリセット・全25世代再現・v6.1.1全機能** | ○ すべて製品版と同じ | **◎ すべて制限なし** |
+| **音声エンジン・名盤MIX 5選・全83種プリセット・全26世代再現・v6.2.0全機能** | ○ すべて製品版と同じ | **◎ すべて制限なし** |
 | **連続使用時の試聴制限** | 60秒ごとに約0.6秒だけ音量が低下 | **◎ 音量低下なし（何時間の歌枠配信・録音でも途切れず使用可能）** |
 | **設定・ノイズ学習・お気に入りテーマの自動保存＆読込（A/B比較）** | ×（終了すると初期状態へリセット） | **◎ 完全対応（毎回起動0秒でいつもの自分の声で歌える）** |
 | **商用利用・収益化配信・動画投稿・OS対応** | 機材相性・音質確認用（公開・配信利用不可） | **◎ 収益化配信・スパチャ歌枠・案件・歌ってみた投稿・同人販売すべて自由（報告・クレジット不要）／Win＆Mac同梱（PC3台まで・無償アップデート対象）** |

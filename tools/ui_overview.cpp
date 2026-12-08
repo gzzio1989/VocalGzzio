@@ -1593,64 +1593,64 @@ int main()
                                "v5.5.0 setMiniBarMode(false) restores exact normal UI window dimensions");
                     }
 
-                    // (E) Full 25-Generation Legacy Version Recall (v1.0.0 .. v6.1.1) & 5 Reference MIX Quick Bar
-                    check (VocalGzzioContent::kLegacyVersionCount == 25,
-                           "v6.1.1 Legacy Version Time Machine exposes all 25 generations (v1.0.0 - v6.1.1)");
-                    const char* expectedTags[13] = { "v6.1.1", "v6.0.0", "v5.9.0", "v5.8.0", "v5.7.0", "v5.6.0", "v5.5.0", "v5.4.1", "v5.4.0", "v5.3.0", "v5.2.0", "v5.1.0", "v5.0.0" };
-                    const int   expectedEras[13] = { 610,      600,      590,      580,      570,      560,      550,      541,      540,      530,      520,      510,      500 };
-                    for (int gi = 0; gi < 13; ++gi)
+                    // (E) Full 26-Generation Legacy Version Recall (v1.0.0 .. v6.2.0) & 5 Reference MIX Quick Bar
+                    check (VocalGzzioContent::kLegacyVersionCount == 26,
+                           "v6.2.0 Legacy Version Time Machine exposes all 26 generations (v1.0.0 - v6.2.0)");
+                    const char* expectedTags[14] = { "v6.2.0", "v6.1.1", "v6.0.0", "v5.9.0", "v5.8.0", "v5.7.0", "v5.6.0", "v5.5.0", "v5.4.1", "v5.4.0", "v5.3.0", "v5.2.0", "v5.1.0", "v5.0.0" };
+                    const int   expectedEras[14] = { 620,      610,      600,      590,      580,      570,      560,      550,      541,      540,      530,      520,      510,      500 };
+                    for (int gi = 0; gi < 14; ++gi)
                     {
                         const auto& sp = VocalGzzioContent::getLegacyVersionSpec (gi);
                         check (juce::String (sp.verTag) == expectedTags[gi] && sp.era == expectedEras[gi],
-                               "v6.1.0 v6.x/v5.x back-number slot matches expected version tag and DSP era");
+                               "v6.2.0 v6.x/v5.x back-number slot matches expected version tag and DSP era");
                     }
-                    check (juce::String (VocalGzzioContent::getLegacyVersionSpec (24).verTag) == "v1.0.0"
-                           && VocalGzzioContent::getLegacyVersionSpec (24).era == 100,
-                           "v6.1.0 Legacy slot 24 preserves original v1.0.0 (era 100)");
+                    check (juce::String (VocalGzzioContent::getLegacyVersionSpec (25).verTag) == "v1.0.0"
+                           && VocalGzzioContent::getLegacyVersionSpec (25).era == 100,
+                           "v6.2.0 Legacy slot 25 preserves original v1.0.0 (era 100)");
 
-                    // Verify Vivid Tactile Studio (layout 4) exposes Key Pill and applies all 5 Reference MIX presets
+                    // Verify Obsidian Acoustic Console (layout 4) exposes Key Pill and applies all 5 Reference MIX presets
                     view.setOverview (true);
                     view.setOverviewLayoutMode (4, true);
                     check (! view.getOverviewKeyPillBoundsForTest().isEmpty(),
-                           "v6.1.0 Vivid Tactile Studio main screen exposes 1-click Song Key selector pill");
+                           "v6.2.0 Obsidian Acoustic Console main screen exposes 1-click Song Key selector pill");
                     for (int rm = 0; rm < gzzio::kNumRefMixPresets; ++rm)
                     {
                         view.applyReferenceMixPresetByIndex (rm, true);
                         check (view.getActiveRefMixIndex() == rm,
-                               "v6.1.0 Clicking/applying Reference MIX 01..05 activates exact MIX recipe");
+                               "v6.2.0 Clicking/applying Reference MIX 01..05 activates exact MIX recipe");
                     }
                     view.setOverviewLayoutMode (0, false);
 
                     // Also verify that even if Lite Mode was turned ON, recalling back-numbers renders authentic era knobs & English v1.0 labels,
-                    // and recalling Slot 0 (v6.1.1) restores Vivid Tactile Studio (ovLayout == 4)!
+                    // and recalling Slot 0 (v6.2.0) restores Obsidian Acoustic Console (ovLayout == 4)!
                     view.setLiteMode (true);
-                    view.applyLegacyVersion (24, true);
+                    view.applyLegacyVersion (25, true);
                     check (! view.isOverview()
                            && GzzioLnF::getKnobStyle() == 8
                            && view.getGateLabelTextForTest() == "GATE",
-                           "v6.1.1 Recalling v1.0.0 overrides liteMode flat circles with authentic v1.0 ring dial (style 8) and English labels");
-                    view.applyLegacyVersion (22, true);
+                           "v6.2.0 Recalling v1.0.0 overrides liteMode flat circles with authentic v1.0 ring dial (style 8) and English labels");
+                    view.applyLegacyVersion (23, true);
                     check (! view.isOverview() && view.isKnobInnerArtOn() && GzzioLnF::getKnobStyle() == 7,
-                           "v6.1.1 Recalling v1.7.0 activates Yuru-Kawa mechanical dual-gear dial & inner artwork");
-                    view.applyLegacyVersion (16, true);
+                           "v6.2.0 Recalling v1.7.0 activates Yuru-Kawa mechanical dual-gear dial & inner artwork");
+                    view.applyLegacyVersion (17, true);
                     check (view.isOverview() && view.getOverviewLayoutMode() == 1 && view.isKnobInnerArtOn() && GzzioLnF::getKnobStyle() == 2,
-                           "v6.1.1 Recalling v4.4.0 activates Couture V-Liver Stage jewel dial & inner artwork");
+                           "v6.2.0 Recalling v4.4.0 activates Couture V-Liver Stage jewel dial & inner artwork");
 
-                    for (int testLegId : { 1, 2, 3, 4, 5, 6, 8, 9, 10, 16, 18, 19, 20, 22, 23, 24, 0 })
+                    for (int testLegId : { 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 17, 19, 20, 21, 23, 24, 25, 0 })
                     {
                         view.applyLegacyVersion (testLegId, true);
                         check (processor->getLegacyVersionId() == testLegId
                                && processor->getLegacyVersionEra() == VocalGzzioContent::getLegacyVersionSpec (testLegId).era,
-                               "v6.1.1 applyLegacyVersion activates exact era state across all back-numbers");
+                               "v6.2.0 applyLegacyVersion activates exact era state across all back-numbers");
                         for (auto* c : view.getChildren())
                         {
                             if (! c->isVisible() || dynamic_cast<juce::CallOutBox*> (c) != nullptr) continue;
                             check (! c->getBounds().isEmpty() && view.getLocalBounds().contains (c->getBounds()),
-                                   "v6.1.1 Recalled legacy version keeps every visible control strictly inside window");
+                                   "v6.2.0 Recalled legacy version keeps every visible control strictly inside window");
                         }
                     }
                     check (view.isOverview() && view.getOverviewLayoutMode() == 4,
-                           "v6.1.1 Returning to Slot 0 (v6.1.1) restores Vivid Tactile Studio (overviewLayoutMode == 4)");
+                           "v6.2.0 Returning to Slot 0 (v6.2.0) restores Obsidian Acoustic Console (overviewLayoutMode == 4)");
 
                     // Restore default Argon Cockpit (layout 0) for subsequent Cockpit-specific tests below
                     view.setOverviewLayoutMode (0, false);

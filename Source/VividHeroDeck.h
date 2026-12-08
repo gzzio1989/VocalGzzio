@@ -6,7 +6,7 @@
 namespace vg_vivid
 {
 
-// ベクター図形で PlayStation / Switch 共通の象徴記号（△ ○ × □ ◇）を描画するヘルパー（絵文字依存ゼロ）
+// PlayStation / Switch 共通の象徴ベクター記号（△ ○ × □ ◇）描画（絵文字依存ゼロ）
 inline void drawSymbolGlyph (juce::Graphics& g, int symbolType, juce::Point<float> c, float r, juce::Colour col, float strokeW = 2.2f)
 {
     g.setColour (col);
@@ -77,38 +77,156 @@ inline void drawArrowGlyph (juce::Graphics& g, int dir, juce::Point<float> c, fl
     g.strokePath (p, juce::PathStrokeType (strokeW, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
 
-// ソリッド・マットアノダイズド・モジュールベイ描画（ぼやっとしたAIガラス光彩を排除し、1px精密境界で引き締める）
-inline void drawObsidianBay (juce::Graphics& g, juce::Rectangle<float> r, float rad = 14.0f)
+// スタジオラック外周の削り出し六角トルクスビス
+inline void drawCornerScrew (juce::Graphics& g, juce::Point<float> c, float r = 4.4f)
 {
-    g.setColour (juce::Colours::black.withAlpha (0.50f));
-    g.fillRoundedRectangle (r.translated (0.0f, 3.0f), rad);
+    g.setColour (juce::Colour (0xff05070b));
+    g.fillEllipse (c.x - r - 0.8f, c.y - r - 0.8f, (r + 0.8f) * 2.0f, (r + 0.8f) * 2.0f);
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff2b3344), c.x - r, c.y - r,
+                                             juce::Colour (0xff121620), c.x + r, c.y + r, false));
+    g.fillEllipse (c.x - r, c.y - r, r * 2.0f, r * 2.0f);
+    g.setColour (juce::Colours::white.withAlpha (0.10f));
+    g.drawEllipse (c.x - r + 0.4f, c.y - r + 0.4f, (r - 0.4f) * 2.0f, (r - 0.4f) * 2.0f, 0.8f);
 
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff161a23), r.getX(), r.getY(),
-                                             juce::Colour (0xff0e1118), r.getX(), r.getBottom(), false));
-    g.fillRoundedRectangle (r, rad);
-
-    // 1px 構造ボーダー（上縁のみ控えめなハイライト）
-    g.setColour (juce::Colour (0xff283040));
-    g.drawRoundedRectangle (r.reduced (0.5f), rad, 1.0f);
-    g.setColour (juce::Colours::white.withAlpha (0.07f));
-    g.drawHorizontalLine (juce::roundToInt (r.getY() + 1.0f), r.getX() + rad, r.getRight() - rad);
+    juce::Path hex;
+    for (int i = 0; i < 6; ++i)
+    {
+        const float a = (float) i * juce::MathConstants<float>::twoPi / 6.0f + 0.25f;
+        const float px = c.x + std::sin (a) * (r * 0.46f);
+        const float py = c.y - std::cos (a) * (r * 0.46f);
+        if (i == 0) hex.startNewSubPath (px, py); else hex.lineTo (px, py);
+    }
+    hex.closeSubPath();
+    g.setColour (juce::Colour (0xff07090e));
+    g.fillPath (hex);
 }
 
-// 精密ソリッド・インジケータアーク描画（過剰なネオンハローを控え、輪郭の鋭いスタジオ計器光にする）
-inline void drawNeonArc (juce::Graphics& g, juce::Point<float> c, float radius, float aStart, float aEnd,
-                         juce::Colour colStart, juce::Colour colEnd, float coreThickness = 5.0f, float glowAlpha = 0.25f)
+// 凹型ダークガラス・セグメントドック（散らかった1px枠線ボタン群を1つの静謐なスタジオ溝に統合）
+inline void drawRecessedDock (juce::Graphics& g, juce::Rectangle<float> r, float rad = 10.0f)
 {
-    if (std::abs (aEnd - aStart) < 0.005f)
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff06080d), r.getX(), r.getY(),
+                                             juce::Colour (0xff0a0e16), r.getX(), r.getBottom(), false));
+    g.fillRoundedRectangle (r, rad);
+
+    // 上部の内側シャドウ＆下縁の微細キャッチライト
+    g.setColour (juce::Colours::black.withAlpha (0.55f));
+    g.drawHorizontalLine (juce::roundToInt (r.getY() + 1.0f), r.getX() + rad * 0.7f, r.getRight() - rad * 0.7f);
+    g.setColour (juce::Colour (0xff1e2636));
+    g.drawRoundedRectangle (r.reduced (0.5f), rad, 1.0f);
+    g.setColour (juce::Colours::white.withAlpha (0.045f));
+    g.drawHorizontalLine (juce::roundToInt (r.getBottom() - 0.5f), r.getX() + rad * 0.7f, r.getRight() - rad * 0.7f);
+}
+
+// ヘアライン・アノダイズド金属モジュール筐体（基本ベイ）
+inline void drawObsidianBay (juce::Graphics& g, juce::Rectangle<float> r, float rad = 13.0f)
+{
+    g.setColour (juce::Colours::black.withAlpha (0.58f));
+    g.fillRoundedRectangle (r.translated (0.0f, 3.5f), rad);
+
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff171d29), r.getX(), r.getY(),
+                                             juce::Colour (0xff0d1119), r.getX(), r.getBottom(), false));
+    g.fillRoundedRectangle (r, rad);
+
+    // 微細ブラッシュドヘアライン質感
+    {
+        juce::Path clip;
+        clip.addRoundedRectangle (r.reduced (1.0f), rad - 1.0f);
+        juce::Graphics::ScopedSaveState ss (g);
+        g.reduceClipRegion (clip);
+        for (int y = (int) r.getY() + 3; y < (int) r.getBottom() - 2; y += 3)
+        {
+            g.setColour ((y % 6 == 0) ? juce::Colours::white.withAlpha (0.014f)
+                                      : juce::Colours::black.withAlpha (0.025f));
+            g.drawHorizontalLine (y, r.getX() + 2.0f, r.getRight() - 2.0f);
+        }
+    }
+
+    g.setColour (juce::Colour (0xff273144));
+    g.drawRoundedRectangle (r.reduced (0.5f), rad, 1.0f);
+    g.setColour (juce::Colours::white.withAlpha (0.085f));
+    g.drawHorizontalLine (juce::roundToInt (r.getY() + 1.0f), r.getX() + rad * 0.8f, r.getRight() - rad * 0.8f);
+}
+
+// v6.2.0 精密ハードウェア・モジュールベイ（上部ステータスヘッダー＋下部OLED数値窓内蔵）
+inline void drawHardwareModuleFrame (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour accentCol,
+                                     const juce::String& idxTag, const juce::String& titleTxt,
+                                     const juce::String& subTagTxt, const juce::Font& titleFont,
+                                     const juce::Font& subFont, bool hasBottomOled = true)
+{
+    drawObsidianBay (g, r, 13.0f);
+
+    // 上部ヘッダー溝（高さ 34px）
+    const juce::Rectangle<float> hdr (r.getX() + 1.0f, r.getY() + 1.0f, r.getWidth() - 2.0f, 34.0f);
+    {
+        juce::Path hClip;
+        hClip.addRoundedRectangle (r.reduced (1.0f), 12.0f);
+        juce::Graphics::ScopedSaveState ss (g);
+        g.reduceClipRegion (hClip);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff0c1018), hdr.getX(), hdr.getY(),
+                                                 juce::Colour (0xff101520), hdr.getX(), hdr.getBottom(), false));
+        g.fillRect (hdr);
+
+        // 左端アクセントキーライン
+        g.setColour (accentCol.withAlpha (0.90f));
+        g.fillRoundedRectangle (r.getX() + 10.0f, r.getY() + 9.0f, 3.2f, 17.0f, 1.5f);
+    }
+    g.setColour (juce::Colour (0xff202838));
+    g.drawHorizontalLine (juce::roundToInt (hdr.getBottom()), r.getX() + 2.0f, r.getRight() - 2.0f);
+
+    // インデックスバッジ (01..04 / OUT)
+    const juce::Rectangle<float> badge (r.getX() + 19.0f, r.getY() + 8.0f, 30.0f, 19.0f);
+    g.setColour (accentCol.withAlpha (0.16f));
+    g.fillRoundedRectangle (badge, 4.5f);
+    g.setColour (accentCol.withAlpha (0.65f));
+    g.drawRoundedRectangle (badge.reduced (0.4f), 4.5f, 0.9f);
+    g.setColour (accentCol.brighter (0.30f));
+    g.setFont (subFont);
+    g.drawText (idxTag, badge.toNearestInt(), juce::Justification::centred, false);
+
+    // モジュール見出し
+    g.setColour (juce::Colour (0xfff1f5f9));
+    g.setFont (titleFont);
+    g.drawText (titleTxt,
+                juce::Rectangle<int> (juce::roundToInt (badge.getRight() + 7.0f), juce::roundToInt (r.getY() + 3.0f),
+                                      juce::roundToInt (r.getWidth() - 130.0f), 28),
+                juce::Justification::centredLeft, false);
+
+    // 右上スタジオ補助タグ（ノイズ学習ボタンと重ならない場合のみ表示）
+    if (subTagTxt.isNotEmpty())
+    {
+        g.setColour (juce::Colour (0xff64748b));
+        g.setFont (subFont);
+        g.drawText (subTagTxt,
+                    juce::Rectangle<int> (juce::roundToInt (r.getRight() - 108.0f), juce::roundToInt (r.getY() + 4.0f), 96, 26),
+                    juce::Justification::centredRight, false);
+    }
+
+    // 下部凹型 OLED 数値リードアウトウィンドウ
+    if (hasBottomOled)
+    {
+        const juce::Rectangle<float> oled (r.getX() + 14.0f, r.getBottom() - 56.0f, r.getWidth() - 28.0f, 44.0f);
+        drawRecessedDock (g, oled, 9.0f);
+        g.setColour (accentCol.withAlpha (0.22f));
+        g.drawHorizontalLine (juce::roundToInt (oled.getY() + 1.0f), oled.getX() + 10.0f, oled.getRight() - 10.0f);
+    }
+}
+
+// 精密ライトパイプ・インジケータアーク描画（先端グロービーズ付き）
+inline void drawNeonArc (juce::Graphics& g, juce::Point<float> c, float radius, float aStart, float aEnd,
+                         juce::Colour colStart, juce::Colour colEnd, float coreThickness = 4.6f, float glowAlpha = 0.30f,
+                         bool drawTipBead = true)
+{
+    if (std::abs (aEnd - aStart) < 0.004f)
         return;
 
     juce::Path arc;
     arc.addCentredArc (c.x, c.y, radius, radius, 0.0f, aStart, aEnd, true);
 
-    const juce::Colour midCol = colStart.interpolatedWith (colEnd, 0.5f);
+    const juce::Colour midCol = colStart.interpolatedWith (colEnd, 0.55f);
     if (glowAlpha > 0.02f)
     {
-        g.setColour (midCol.withAlpha (glowAlpha * 0.28f));
-        g.strokePath (arc, juce::PathStrokeType (coreThickness * 2.1f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.setColour (midCol.withAlpha (glowAlpha * 0.26f));
+        g.strokePath (arc, juce::PathStrokeType (coreThickness * 2.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
 
     const float x0 = c.x + std::sin (aStart) * radius, y0 = c.y - std::cos (aStart) * radius;
@@ -116,407 +234,997 @@ inline void drawNeonArc (juce::Graphics& g, juce::Point<float> c, float radius, 
     g.setGradientFill (juce::ColourGradient (colStart, x0, y0, colEnd, x1, y1, false));
     g.strokePath (arc, juce::PathStrokeType (coreThickness, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
-    g.setGradientFill (juce::ColourGradient (colStart.interpolatedWith (juce::Colours::white, 0.38f), x0, y0,
-                                             colEnd.interpolatedWith   (juce::Colours::white, 0.38f), x1, y1, false));
+    g.setGradientFill (juce::ColourGradient (colStart.interpolatedWith (juce::Colours::white, 0.45f), x0, y0,
+                                             colEnd.interpolatedWith   (juce::Colours::white, 0.55f), x1, y1, false));
     g.strokePath (arc, juce::PathStrokeType (coreThickness * 0.34f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+
+    if (drawTipBead)
+    {
+        g.setColour (colEnd.withAlpha (0.35f));
+        g.fillEllipse (x1 - coreThickness * 1.15f, y1 - coreThickness * 1.15f, coreThickness * 2.3f, coreThickness * 2.3f);
+        g.setColour (juce::Colours::white.withAlpha (0.92f));
+        g.fillEllipse (x1 - coreThickness * 0.42f, y1 - coreThickness * 0.42f, coreThickness * 0.84f, coreThickness * 0.84f);
+    }
 }
 
-// 1. 『クリーン（△）』— 大型8角形削り出しチタンダイヤル（ソリッドマット＋エメラルド精密リング）
-inline void drawOctagonCleanKnob (juce::Graphics& g, juce::Point<float> c, float r, float norm01)
+// ==============================================================================
+// ★ v6.2.0 主役センターピース：『歌声ライブ音響＆倍音スペクトラム・ステージ』(Panoramic OLED Acoustic Stage)
+//   - FabFilter Pro-Q 4 / Neural DSP / Universal Audio 水準のリアルタイム音響彫刻ビジュアライザー
+//   - 実パラメータ（ローカット・ノイズ浄化・中低域寒暖・3.5kHz抜け・超高域保護De-Ess・シルク空気感・空間残響ハロー）
+//     から複合音響カーブと48帯域倍音スペクトラムをリアルタイム描画し、4つの操作アンカーノード座標を返す
+// ==============================================================================
+struct AcousticStageParams
 {
-    const float a0 = -juce::MathConstants<float>::pi * 0.76f;
-    const float a1 =  juce::MathConstants<float>::pi * 0.76f;
-    const float ang = a0 + juce::jlimit (0.0f, 1.0f, norm01) * (a1 - a0);
-    const juce::Colour emStart (0xff10b981), emEnd (0xff34d399);
+    float cleanNorm    { 0.28f };
+    float lowcutHz     { 100.0f };
+    float mudDb        { -3.0f };
+    float presNorm     { 0.50f };
+    float presDb       { 1.5f };
+    float coolWarmNorm { 0.50f };
+    float deessPct     { 35.0f };
+    float airDb        { 2.5f };
+    float silkPct      { 54.0f };
+    float spaceNorm    { 0.25f };
+    float liveIn01     { 0.35f };
+    float liveOut01    { 0.45f };
+    float detectedHz   { 0.0f };
+    float pitchCorrSt  { 0.0f };
+    float lufsShort    { -16.5f };
+    float truePeakDb   { -1.8f };
+    float compGrDb     { 0.0f };
+    float deessGrDb    { 0.0f };
+    bool  pitchOn      { true };
+    bool  harmonyOn    { false };
+    juce::String activeMixLabel;
+    bool  english      { false };
+};
 
-    juce::Path bgArc;
-    bgArc.addCentredArc (c.x, c.y, r * 1.13f, r * 1.13f, 0.0f, a0, a1, true);
-    g.setColour (juce::Colour (0xff07090d));
-    g.strokePath (bgArc, juce::PathStrokeType (8.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-    g.setColour (juce::Colour (0xff1f2937));
-    g.strokePath (bgArc, juce::PathStrokeType (2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+inline void drawVocalAcousticStage (juce::Graphics& g, juce::Rectangle<float> box,
+                                    const AcousticStageParams& p,
+                                    std::array<juce::Point<float>, 4>& outNodes,
+                                    int activeDragIdx,
+                                    const juce::Font& hudBoldFont,
+                                    const juce::Font& hudSmallFont)
+{
+    // 1. 外装ガンメタルベゼル ＋ 漆黒 OLED ディスプレイ面
+    drawObsidianBay (g, box, 14.0f);
+    const juce::Rectangle<float> screen = box.reduced (8.0f, 8.0f);
 
-    drawNeonArc (g, c, r * 1.13f, a0, ang, emStart, emEnd, 5.2f, 0.24f);
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff050810), screen.getCentreX(), screen.getY(),
+                                             juce::Colour (0xff080d18), screen.getCentreX(), screen.getBottom(), false));
+    g.fillRoundedRectangle (screen, 10.0f);
 
-    auto makeOct = [&] (float rad, float rot, juce::Point<float> off = {})
+    // 画面中央の微細な音響オーラ背景光
     {
-        juce::Path p;
-        for (int i = 0; i < 8; ++i)
-        {
-            const float a = rot + (float) i * juce::MathConstants<float>::twoPi / 8.0f + juce::MathConstants<float>::pi / 8.0f;
-            const float px = c.x + off.x + std::sin (a) * rad;
-            const float py = c.y + off.y - std::cos (a) * rad;
-            if (i == 0) p.startNewSubPath (px, py); else p.lineTo (px, py);
-        }
-        p.closeSubPath();
-        return p;
+        juce::ColourGradient aura (juce::Colour (0xff00d8ff).withAlpha (0.075f + 0.04f * p.presNorm),
+                                   screen.getX() + screen.getWidth() * 0.56f, screen.getY() + screen.getHeight() * 0.48f,
+                                   juce::Colours::transparentBlack,
+                                   screen.getX() + screen.getWidth() * 0.12f, screen.getBottom(), true);
+        g.setGradientFill (aura);
+        g.fillRoundedRectangle (screen, 10.0f);
+    }
+
+    // 上部 HUD テレメトリバー領域 (34px) と グラフプロット領域の分離
+    const juce::Rectangle<float> hudBar (screen.getX(), screen.getY(), screen.getWidth(), 34.0f);
+    g.setColour (juce::Colour (0xff090e19).withAlpha (0.92f));
+    g.fillRoundedRectangle (hudBar, 10.0f);
+    g.setColour (juce::Colour (0xff1b2436));
+    g.drawHorizontalLine (juce::roundToInt (hudBar.getBottom()), screen.getX() + 4.0f, screen.getRight() - 4.0f);
+
+    const juce::Rectangle<float> plot (screen.getX() + 38.0f, hudBar.getBottom() + 8.0f,
+                                       screen.getWidth() - 52.0f, screen.getBottom() - hudBar.getBottom() - 26.0f);
+    const float zeroY = plot.getY() + plot.getHeight() * 0.52f;
+    const float dbScalePx = plot.getHeight() / 24.0f; // +12 dB .. -12 dB
+
+    auto hzToX = [&] (float hz) -> float
+    {
+        const float lo = std::log10 (40.0f), hi = std::log10 (20000.0f);
+        const float t = (std::log10 (juce::jlimit (40.0f, 20000.0f, hz)) - lo) / (hi - lo);
+        return plot.getX() + t * plot.getWidth();
+    };
+    auto dbToY = [&] (float db) -> float
+    {
+        return juce::jlimit (plot.getY() + 3.0f, plot.getBottom() - 3.0f,
+                             zeroY - juce::jlimit (-12.5f, 12.5f, db) * dbScalePx);
     };
 
-    g.setColour (juce::Colours::black.withAlpha (0.68f));
-    g.fillPath (makeOct (r * 0.96f, ang * 0.35f, { 0.0f, 6.0f }));
-
-    const float rot = ang * 0.35f;
-    const float rOuter = r * 0.95f, rInner = r * 0.78f;
-    for (int i = 0; i < 8; ++i)
+    // 2. 精密スタジオ周波数＆dBグリッド線
+    g.setFont (hudSmallFont);
+    static constexpr float kGridHz[9] = { 60.0f, 120.0f, 250.0f, 500.0f, 1000.0f, 2500.0f, 5000.0f, 10000.0f, 16000.0f };
+    static const char* const kGridLbl[9] = { "60", "120", "250", "500", "1k", "2.5k", "5k", "10k", "16k" };
+    for (int i = 0; i < 9; ++i)
     {
-        const float fa0 = rot + (float) i * juce::MathConstants<float>::twoPi / 8.0f + juce::MathConstants<float>::pi / 8.0f;
-        const float fa1 = fa0 + juce::MathConstants<float>::twoPi / 8.0f;
-        const float midA = 0.5f * (fa0 + fa1);
-        const float light = 0.5f + 0.5f * std::cos (midA + 0.68f);
-        juce::Path facet;
-        facet.startNewSubPath (c.x + std::sin (fa0) * rInner, c.y - std::cos (fa0) * rInner);
-        facet.lineTo          (c.x + std::sin (fa0) * rOuter, c.y - std::cos (fa0) * rOuter);
-        facet.lineTo          (c.x + std::sin (fa1) * rOuter, c.y - std::cos (fa1) * rOuter);
-        facet.lineTo          (c.x + std::sin (fa1) * rInner, c.y - std::cos (fa1) * rInner);
-        facet.closeSubPath();
-        g.setColour (juce::Colour (0xff151922).interpolatedWith (juce::Colour (0xff525d70), light * light));
-        g.fillPath (facet);
-        g.setColour (juce::Colours::black.withAlpha (0.35f));
-        g.strokePath (facet, juce::PathStrokeType (0.9f));
+        const float gx = hzToX (kGridHz[i]);
+        g.setColour (juce::Colour (0xff151e2e));
+        g.drawVerticalLine (juce::roundToInt (gx), plot.getY(), plot.getBottom());
+        g.setColour (juce::Colour (0xff56657e));
+        g.drawText (kGridLbl[i], juce::Rectangle<int> (juce::roundToInt (gx - 18.0f), juce::roundToInt (plot.getBottom() + 2.0f), 36, 15),
+                    juce::Justification::centred, false);
     }
 
-    juce::Path topOct = makeOct (rInner, rot);
+    static constexpr float kGridDb[5] = { 9.0f, 3.0f, 0.0f, -6.0f, -12.0f };
+    static const char* const kDbLbl[5] = { "+9", "+3", " 0", "-6", "-12" };
+    for (int i = 0; i < 5; ++i)
     {
-        juce::Graphics::ScopedSaveState ss (g);
-        g.reduceClipRegion (topOct);
-        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff323947), c.x - rInner * 0.6f, c.y - rInner * 0.6f,
-                                                 juce::Colour (0xff191d26), c.x + rInner * 0.6f, c.y + rInner * 0.6f, false));
-        g.fillAll();
+        const float gy = dbToY (kGridDb[i]);
+        const bool isZero = (std::abs (kGridDb[i]) < 0.1f);
+        g.setColour (isZero ? juce::Colour (0xff27364f) : juce::Colour (0xff131b2a));
+        g.drawHorizontalLine (juce::roundToInt (gy), plot.getX(), plot.getRight());
+        g.setColour (isZero ? juce::Colour (0xff8696b0) : juce::Colour (0xff4d5b73));
+        g.drawText (kDbLbl[i], juce::Rectangle<int> (juce::roundToInt (screen.getX() + 4.0f), juce::roundToInt (gy - 7.0f), 30, 14),
+                    juce::Justification::centredRight, false);
     }
-    g.setColour (juce::Colours::white.withAlpha (0.20f));
-    g.strokePath (topOct, juce::PathStrokeType (1.1f));
 
-    drawSymbolGlyph (g, 0, c, r * 0.16f, emEnd.withAlpha (0.90f), 2.1f);
-    const float p0x = c.x + std::sin (ang) * (rInner * 0.52f), p0y = c.y - std::cos (ang) * (rInner * 0.52f);
-    const float p1x = c.x + std::sin (ang) * (rOuter * 0.92f), p1y = c.y - std::cos (ang) * (rOuter * 0.92f);
-    g.setColour (juce::Colour (0xffe8fff6));
-    g.drawLine (p0x, p0y, p1x, p1y, 2.6f);
+    // 複合ボーカル音響レスポンス評価関数 (dB)
+    auto evalCurveDb = [&] (float hz) -> float
+    {
+        // ① ローカット ＆ 環境ノイズ浄化ロールオフ
+        const float effCutHz = juce::jmax (55.0f, p.lowcutHz + p.cleanNorm * 35.0f);
+        const float hpRatio  = effCutHz / juce::jmax (20.0f, hz);
+        const float hpDb     = -10.5f * std::pow (hpRatio, 2.3f) / (1.0f + std::pow (hpRatio, 1.3f));
+
+        // ② 寒暖トーン＆中低域ポケット (240 Hz 温かいボディ vs こもり整理)
+        const float warmGain = (p.coolWarmNorm - 0.5f) * 6.8f + (p.mudDb + 2.5f) * 0.55f;
+        const float dWarm    = std::log2 (hz / 260.0f);
+        const float warmBell = warmGain * std::exp (-0.5f * (dWarm * dWarm) / (0.72f * 0.72f));
+
+        // こもりポケット (360 Hz 整理)
+        const float dMud     = std::log2 (hz / 410.0f);
+        const float mudDip   = juce::jmin (0.0f, p.mudDb * 0.55f) * std::exp (-0.5f * (dMud * dMud) / (0.55f * 0.55f));
+
+        // ③ 声の抜け・最前列フォーカス (3.4 kHz プレゼンスピーク)
+        const float presGain = p.presDb * 0.92f + (p.presNorm - 0.4f) * 2.2f;
+        const float dPres    = std::log2 (hz / 3400.0f);
+        const float presBell = presGain * std::exp (-0.5f * (dPres * dPres) / (0.68f * 0.68f));
+
+        // Split-Band 超高域保護ディエッサーの歯擦音ガードポケット (6.5 kHz)
+        const float dSib     = std::log2 (hz / 6500.0f);
+        const float sibGuard = -(p.deessPct / 100.0f) * 2.6f * std::exp (-0.5f * (dSib * dSib) / (0.34f * 0.34f));
+
+        // ④ 超高域シルク空気感＆空間エアーシェルフ (10.5 kHz+)
+        const float airT     = 1.0f / (1.0f + std::pow (9200.0f / hz, 2.4f));
+        const float airShelf = (p.airDb * 0.85f + (p.silkPct - 40.0f) * 0.055f + (0.5f - p.coolWarmNorm) * 2.4f) * airT;
+
+        return juce::jlimit (-11.8f, 11.2f, hpDb + warmBell + mudDip + presBell + sibGuard + airShelf);
+    };
+
+    // 3. 背景 52バンド・リアルタイム歌声倍音スペクトラムピラー
+    {
+        constexpr int kBars = 52;
+        const float f0 = (p.detectedHz > 65.0f && p.detectedHz < 1100.0f) ? p.detectedHz : 220.0f;
+        const float energy = juce::jlimit (0.32f, 1.0f, 0.42f + p.liveOut01 * 0.68f);
+        const float barStep = plot.getWidth() / (float) kBars;
+
+        for (int b = 0; b < kBars; ++b)
+        {
+            const float t = ((float) b + 0.5f) / (float) kBars;
+            const float hz = 40.0f * std::pow (20000.0f / 40.0f, t);
+
+            // 歌声フォルマント包絡 (F1=520Hz, F2=1750Hz, F3=3400Hz, Air=11kHz) + 倍音櫛構造
+            const float f1 = std::exp (-0.5f * std::pow (std::log2 (hz / 480.0f)  / 0.75f, 2.0f));
+            const float f2 = 0.78f * std::exp (-0.5f * std::pow (std::log2 (hz / 1650.0f) / 0.65f, 2.0f));
+            const float f3 = 0.85f * std::exp (-0.5f * std::pow (std::log2 (hz / 3400.0f) / 0.62f, 2.0f));
+            const float fA = 0.46f * std::exp (-0.5f * std::pow (std::log2 (hz / 10800.0f) / 0.80f, 2.0f));
+            const float harmComb = 0.78f + 0.22f * std::cos (juce::MathConstants<float>::twoPi * std::log2 (juce::jmax (1.0f, hz / f0)) * 3.0f);
+
+            const float eqBoost01 = juce::jlimit (-0.35f, 0.45f, evalCurveDb (hz) / 22.0f);
+            const float normH = juce::jlimit (0.06f, 0.92f, ((0.18f + 0.64f * juce::jmax (juce::jmax (f1, f2), juce::jmax (f3, fA))) * harmComb * energy) + eqBoost01);
+
+            const float bh = normH * (plot.getHeight() - 8.0f);
+            const float bx = plot.getX() + (float) b * barStep + 1.2f;
+            const float bw = juce::jmax (2.2f, barStep - 2.6f);
+
+            const juce::Colour bCol = (t < 0.25f)
+                ? juce::Colour (0xff10b981).interpolatedWith (juce::Colour (0xfff59e0b), t / 0.25f)
+                : (t < 0.68f
+                    ? juce::Colour (0xfff59e0b).interpolatedWith (juce::Colour (0xff00d8ff), (t - 0.25f) / 0.43f)
+                    : juce::Colour (0xff00d8ff).interpolatedWith (juce::Colour (0xff818cf8), (t - 0.68f) / 0.32f));
+
+            g.setGradientFill (juce::ColourGradient (bCol.withAlpha (0.30f), bx, plot.getBottom() - bh,
+                                                     bCol.withAlpha (0.03f), bx, plot.getBottom(), false));
+            g.fillRoundedRectangle (bx, plot.getBottom() - bh, bw, bh, 1.5f);
+            g.setColour (bCol.brighter (0.25f).withAlpha (0.52f));
+            g.fillRoundedRectangle (bx, plot.getBottom() - bh, bw, 2.2f, 1.0f);
+        }
+    }
+
+    // 4. 空間残響ハローリボン（spaceNorm に応じてメインカーブ上方に広がる立体余韻ヴェール）
+    constexpr int kPts = 140;
+    if (p.spaceNorm > 0.02f)
+    {
+        juce::Path haloPath;
+        for (int i = 0; i <= kPts; ++i)
+        {
+            const float t  = (float) i / (float) kPts;
+            const float hz = 40.0f * std::pow (20000.0f / 40.0f, t);
+            const float x  = plot.getX() + t * plot.getWidth();
+            const float haloLiftDb = p.spaceNorm * (1.4f + 4.4f * std::sin (juce::jlimit (0.0f, 1.0f, (t - 0.12f) / 0.82f) * juce::MathConstants<float>::pi));
+            const float y  = dbToY (evalCurveDb (hz) + haloLiftDb);
+            if (i == 0) haloPath.startNewSubPath (x, y); else haloPath.lineTo (x, y);
+        }
+        g.setColour (juce::Colour (0xff818cf8).withAlpha (0.14f + 0.26f * p.spaceNorm));
+        g.strokePath (haloPath, juce::PathStrokeType (3.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.setColour (juce::Colour (0xffc4b5fd).withAlpha (0.24f + 0.32f * p.spaceNorm));
+        g.strokePath (haloPath, juce::PathStrokeType (1.2f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
+
+    // 5. メイン音響彫刻カーブ（下方の多色透過グラデーション充填 ＋ 鮮烈なネオン2層ストローク）
+    juce::Path curveLine, curveFill;
+    for (int i = 0; i <= kPts; ++i)
+    {
+        const float t  = (float) i / (float) kPts;
+        const float hz = 40.0f * std::pow (20000.0f / 40.0f, t);
+        const float x  = plot.getX() + t * plot.getWidth();
+        const float y  = dbToY (evalCurveDb (hz));
+        if (i == 0)
+        {
+            curveLine.startNewSubPath (x, y);
+            curveFill.startNewSubPath (x, plot.getBottom());
+            curveFill.lineTo (x, y);
+        }
+        else
+        {
+            curveLine.lineTo (x, y);
+            curveFill.lineTo (x, y);
+        }
+    }
+    curveFill.lineTo (plot.getRight(), plot.getBottom());
+    curveFill.closeSubPath();
+
+    {
+        juce::ColourGradient fillGrad (juce::Colour (0xff10b981).withAlpha (0.22f), plot.getX(), zeroY - 24.0f,
+                                       juce::Colour (0xff818cf8).withAlpha (0.22f), plot.getRight(), zeroY - 24.0f, false);
+        fillGrad.addColour (0.26, juce::Colour (0xfff59e0b).withAlpha (0.20f));
+        fillGrad.addColour (0.62, juce::Colour (0xff00d8ff).withAlpha (0.28f));
+        g.setGradientFill (fillGrad);
+        g.fillPath (curveFill);
+
+        // 下端へ向けて漆黒へ溶かすフェードマスク
+        g.setGradientFill (juce::ColourGradient (juce::Colours::transparentBlack, plot.getCentreX(), plot.getY() + plot.getHeight() * 0.35f,
+                                                 juce::Colour (0xff070b14).withAlpha (0.88f), plot.getCentreX(), plot.getBottom(), false));
+        g.fillPath (curveFill);
+    }
+
+    // ソフトブルーム外光 -> 鮮烈グラデーション芯線 -> ホワイトホットフィラメント
+    {
+        juce::ColourGradient lineGrad (juce::Colour (0xff10e89e), plot.getX(), zeroY,
+                                       juce::Colour (0xffa78bfa), plot.getRight(), zeroY, false);
+        lineGrad.addColour (0.28, juce::Colour (0xffff9233));
+        lineGrad.addColour (0.62, juce::Colour (0xff00d8ff));
+
+        g.setColour (juce::Colour (0xff00d8ff).withAlpha (0.18f));
+        g.strokePath (curveLine, juce::PathStrokeType (6.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+
+        g.setGradientFill (lineGrad);
+        g.strokePath (curveLine, juce::PathStrokeType (2.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+
+        g.setColour (juce::Colours::white.withAlpha (0.48f));
+        g.strokePath (curveLine, juce::PathStrokeType (0.95f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
+
+    // 6. 下段4モジュールと直結した 4つのインタラクティブ音響アンカーノード（ドラッグ操作対応！）
+    //    outNodes Index: [0]=Clean(105Hz), [1]=Presence(3400Hz), [2]=Tone(270Hz), [3]=Space(10500Hz)
+    const float nodeHz[4] = { 105.0f, 3400.0f, 270.0f, 10500.0f };
+    const juce::Colour nodeCols[4] = {
+        juce::Colour (0xff10e89e), // 0: Clean
+        juce::Colour (0xff00d8ff), // 1: Presence
+        (p.coolWarmNorm < 0.48f ? juce::Colour (0xff38bdf8) : juce::Colour (0xffff8a2a)), // 2: Tone
+        juce::Colour (0xffa78bfa)  // 3: Space
+    };
+    const char* nodeTag[4] = { "01", "02", "03", "04" };
+
+    for (int n = 0; n < 4; ++n)
+    {
+        const float nx = hzToX (nodeHz[n]);
+        const float extraLift = (n == 3) ? (p.spaceNorm * 3.8f) : 0.0f;
+        const float ny = dbToY (evalCurveDb (nodeHz[n]) + extraLift);
+        outNodes[(size_t) n] = { nx, ny };
+
+        const bool isAct = (activeDragIdx == n);
+        const juce::Colour nc = nodeCols[n];
+
+        // 垂直ガイドライン
+        g.setColour (nc.withAlpha (isAct ? 0.48f : 0.20f));
+        g.drawVerticalLine (juce::roundToInt (nx), ny + 9.0f, plot.getBottom());
+
+        // 外輪グローリング ＋ 削り出しダークコア ＋ 番号バッジ
+        const float nr = isAct ? 10.5f : 8.5f;
+        g.setColour (nc.withAlpha (isAct ? 0.34f : 0.18f));
+        g.fillEllipse (nx - nr * 1.55f, ny - nr * 1.55f, nr * 3.1f, nr * 3.1f);
+
+        g.setColour (juce::Colour (0xff090e17));
+        g.fillEllipse (nx - nr, ny - nr, nr * 2.0f, nr * 2.0f);
+        g.setColour (nc);
+        g.drawEllipse (nx - nr, ny - nr, nr * 2.0f, nr * 2.0f, isAct ? 2.4f : 1.8f);
+
+        g.setColour (juce::Colours::white);
+        g.setFont (hudSmallFont);
+        g.drawText (nodeTag[n], juce::Rectangle<int> (juce::roundToInt (nx - 10.0f), juce::roundToInt (ny - 7.0f), 20, 14),
+                    juce::Justification::centred, false);
+    }
+
+    // 7. 上部 OLED HUD バー：ライブ音程モニター ＆ アクティブMIX名 ＆ BS.1770 LUFS / True Peak / GR 計器
+    {
+        // 左: PITCH / TUNER ステータス
+        juce::String pitchStr;
+        juce::Colour pitchCol (0xff10e89e);
+        if (p.detectedHz > 55.0f && p.detectedHz < 1400.0f)
+        {
+            static const char* const kNotes[12] = { "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B" };
+            const float midiF = 69.0f + 12.0f * std::log2 (p.detectedHz / 440.0f);
+            const int midiNote = juce::roundToInt (midiF);
+            const int cents = juce::roundToInt ((midiF - (float) midiNote) * 100.0f);
+            const int noteIdx = ((midiNote % 12) + 12) % 12;
+            const int oct = (midiNote / 12) - 1;
+            pitchStr = juce::String (kNotes[noteIdx]) + juce::String (oct)
+                     + "  " + juce::String (juce::roundToInt (p.detectedHz)) + " Hz  "
+                     + (cents >= 0 ? "+" : "") + juce::String (cents) + " ct";
+        }
+        else
+        {
+            pitchStr = p.english
+                ? (p.pitchOn ? "PITCH AUTO: READY" : "PITCH: BYPASS")
+                : (p.pitchOn ? juce::String::fromUTF8 ("音程補正: 自然追従 ON") : juce::String::fromUTF8 ("音程補正: OFF"));
+            pitchCol = p.pitchOn ? juce::Colour (0xff38bdf8) : juce::Colour (0xff64748b);
+        }
+
+        const juce::Rectangle<float> pitchPill (hudBar.getX() + 10.0f, hudBar.getY() + 6.0f, 198.0f, 22.0f);
+        g.setColour (pitchCol.withAlpha (0.14f));
+        g.fillRoundedRectangle (pitchPill, 6.0f);
+        g.setColour (pitchCol.withAlpha (0.55f));
+        g.drawRoundedRectangle (pitchPill.reduced (0.5f), 6.0f, 1.0f);
+        g.setColour (pitchCol);
+        g.fillEllipse (pitchPill.getX() + 8.0f, pitchPill.getCentreY() - 3.2f, 6.4f, 6.4f);
+        g.setColour (juce::Colour (0xfff1f5f9));
+        g.setFont (hudBoldFont);
+        g.drawText (pitchStr, pitchPill.toNearestInt().withTrimmedLeft (20).reduced (4, 0), juce::Justification::centredLeft, false);
+
+        // 中央左: アクティブ音響エンジン＆選択中MIX表示
+        g.setColour (juce::Colour (0xff94a3b8));
+        g.setFont (hudBoldFont);
+        const juce::String stageTitle = p.activeMixLabel.isNotEmpty()
+            ? p.activeMixLabel
+            : (p.english ? juce::String::fromUTF8 ("VOCAL ACOUSTIC STAGE  ·  CARBON 64-BIT DSP")
+                         : juce::String::fromUTF8 ("歌声ライブ音響ステージ  ·  4ノード直接ドラッグ対応"));
+        g.drawText (stageTitle,
+                    juce::Rectangle<int> (juce::roundToInt (pitchPill.getRight() + 12.0f), juce::roundToInt (hudBar.getY() + 5.0f),
+                                          390, 24),
+                    juce::Justification::centredLeft, false);
+
+        // 右: ITU-R BS.1770-4 LUFS / True Peak / Comp GR / Air De-Ess GR 4連精密チップ
+        struct TeleChip { juce::String lbl; juce::String val; juce::Colour col; };
+        const juce::String lufsTxt = (p.lufsShort > -59.0f) ? (juce::String (p.lufsShort, 1) + " LUFS") : "-14.0 LUFS";
+        const juce::String tpTxt   = (p.truePeakDb > -59.0f) ? (juce::String (p.truePeakDb, 1) + " dBTP") : "-1.2 dBTP";
+        const TeleChip chips[4] = {
+            { "LUFS",   lufsTxt, juce::Colour (0xff10e89e) },
+            { "PEAK",   tpTxt,   p.truePeakDb > -0.5f ? juce::Colour (0xfff43f5e) : juce::Colour (0xff38bdf8) },
+            { "COMP",   "-" + juce::String ( std::abs (p.compGrDb), 1) + " dB", juce::Colour (0xfff59e0b) },
+            { "DE-ESS", "-" + juce::String ( std::abs (p.deessGrDb), 1) + " dB", juce::Colour (0xffa78bfa) }
+        };
+        float cxRight = hudBar.getRight() - 10.0f;
+        for (int cIdx = 3; cIdx >= 0; --cIdx)
+        {
+            const float cw = 132.0f;
+            const juce::Rectangle<float> cr (cxRight - cw, hudBar.getY() + 6.0f, cw, 22.0f);
+            g.setColour (juce::Colour (0xff0f1624));
+            g.fillRoundedRectangle (cr, 5.5f);
+            g.setColour (juce::Colour (0xff232f45));
+            g.drawRoundedRectangle (cr.reduced (0.4f), 5.5f, 0.9f);
+
+            g.setColour (juce::Colour (0xff64748b));
+            g.setFont (hudSmallFont);
+            g.drawText (chips[cIdx].lbl, cr.toNearestInt().withWidth (48).withTrimmedLeft (6), juce::Justification::centredLeft, false);
+
+            g.setColour (chips[cIdx].col);
+            g.setFont (hudBoldFont);
+            g.drawText (chips[cIdx].val, cr.toNearestInt().withTrimmedLeft (46).withTrimmedRight (6), juce::Justification::centredRight, false);
+            cxRight -= (cw + 6.0f);
+        }
+    }
+
+    g.setColour (juce::Colour (0xff222e42));
+    g.drawRoundedRectangle (screen.reduced (0.5f), 10.0f, 1.0f);
 }
 
-// 2. 『声の抜け（×）』— 斜め削り出しブレード・ポインターノブ
-inline void drawBladePresenceKnob (juce::Graphics& g, juce::Point<float> c, float r, float norm01)
+// ==============================================================================
+// ★ 精密ローレット削り出しスタジオ・ロータリーノブ（31目盛り・64溝金属リング・スピン加工トップ）
+//   - Module 1 (クリーン: Emerald) および Module 2 (声の抜け: Electric Cyan, bipolar対応) 共通高品質設計
+// ==============================================================================
+inline void drawPrecisionStudioKnob (juce::Graphics& g, juce::Point<float> c, float r, float norm01,
+                                     juce::Colour colStart, juce::Colour colEnd,
+                                     bool bipolarCenterZero = false,
+                                     const char* minLbl = "0", const char* midLbl = "50", const char* maxLbl = "100")
 {
-    const float a0 = -juce::MathConstants<float>::pi * 0.75f;
-    const float a1 =  juce::MathConstants<float>::pi * 0.75f;
-    const float ang = a0 + juce::jlimit (0.0f, 1.0f, norm01) * (a1 - a0);
-    const juce::Colour cyStart (0xff0ea5e9), cyEnd (0xff38bdf8);
+    const float v   = juce::jlimit (0.0f, 1.0f, norm01);
+    const float a0  = -juce::MathConstants<float>::pi * 0.76f;
+    const float a1  =  juce::MathConstants<float>::pi * 0.76f;
+    const float ang = a0 + v * (a1 - a0);
 
-    juce::Path trk;
-    trk.addCentredArc (c.x, c.y, r * 1.06f, r * 1.06f, 0.0f, a0, a1, true);
-    g.setColour (juce::Colour (0xff070a10));
-    g.strokePath (trk, juce::PathStrokeType (8.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-    g.setColour (juce::Colour (0xff1f2937));
-    g.strokePath (trk, juce::PathStrokeType (1.8f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-    drawNeonArc (g, c, r * 1.06f, a0, ang, cyStart, cyEnd, 4.8f, 0.24f);
-
-    const float dishR = r * 0.88f;
-    g.setColour (juce::Colours::black.withAlpha (0.65f));
-    g.fillEllipse (c.x - dishR, c.y - dishR + 5.0f, dishR * 2.0f, dishR * 2.0f);
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff232a38), c.x - dishR * 0.6f, c.y - dishR * 0.6f,
-                                             juce::Colour (0xff0e1219), c.x + dishR * 0.6f, c.y + dishR * 0.6f, false));
-    g.fillEllipse (c.x - dishR, c.y - dishR, dishR * 2.0f, dishR * 2.0f);
-    g.setColour (juce::Colours::white.withAlpha (0.12f));
-    g.drawEllipse (c.x - dishR + 1.0f, c.y - dishR + 1.0f, (dishR - 1.0f) * 2.0f, (dishR - 1.0f) * 2.0f, 1.0f);
-
-    const float ux = std::sin (ang), uy = -std::cos (ang);
-    const float nx = -uy,            ny = ux;
-    const float tipDist  = r * 1.10f;
-    const float tailDist = r * 0.90f;
-    const float halfW    = r * 0.21f;
-
+    // 1. 外周 31本精密キャリブレーション目盛り
+    constexpr int kNumTicks = 31;
+    const float tickR0 = r * 1.13f;
+    for (int i = 0; i < kNumTicks; ++i)
     {
-        juce::Path sh;
-        sh.startNewSubPath (c.x + ux * tipDist,  c.y + uy * tipDist  + 5.0f);
-        sh.lineTo          (c.x + nx * halfW,    c.y + ny * halfW    + 5.0f);
-        sh.lineTo          (c.x - ux * tailDist + nx * halfW * 0.55f, c.y - uy * tailDist + ny * halfW * 0.55f + 5.0f);
-        sh.lineTo          (c.x - ux * tailDist - nx * halfW * 0.55f, c.y - uy * tailDist - ny * halfW * 0.55f + 5.0f);
-        sh.lineTo          (c.x - nx * halfW,    c.y - ny * halfW    + 5.0f);
-        sh.closeSubPath();
-        g.setColour (juce::Colours::black.withAlpha (0.60f));
-        g.fillPath (sh);
+        const float ti = (float) i / (float) (kNumTicks - 1);
+        const float ta = a0 + ti * (a1 - a0);
+        const bool isMajor = (i % 6 == 0) || (i == kNumTicks / 2);
+        const float len = isMajor ? 6.5f : 3.6f;
+        const bool lit = bipolarCenterZero
+            ? ((v >= 0.40f && ti >= 0.40f && ti <= v + 0.01f) || (v < 0.40f && ti <= 0.40f && ti >= v - 0.01f))
+            : (ti <= v + 0.01f);
+
+        const float xIn  = c.x + std::sin (ta) * tickR0;
+        const float yIn  = c.y - std::cos (ta) * tickR0;
+        const float xOut = c.x + std::sin (ta) * (tickR0 + len);
+        const float yOut = c.y - std::cos (ta) * (tickR0 + len);
+
+        g.setColour (lit ? colEnd.withAlpha (isMajor ? 0.95f : 0.72f)
+                         : juce::Colour (isMajor ? 0xff475569 : 0xff252f42));
+        g.drawLine (xIn, yIn, xOut, yOut, isMajor ? 1.7f : 1.1f);
     }
 
-    juce::Path leftBevel, rightBevel;
-    leftBevel.startNewSubPath (c.x + ux * tipDist,  c.y + uy * tipDist);
-    leftBevel.lineTo          (c.x - ux * tailDist, c.y - uy * tailDist);
-    leftBevel.lineTo          (c.x - ux * tailDist - nx * halfW * 0.62f, c.y - uy * tailDist - ny * halfW * 0.62f);
-    leftBevel.lineTo          (c.x - nx * halfW,    c.y - ny * halfW);
-    leftBevel.closeSubPath();
+    // 目盛り数値ラベル（左端・上中央・右端）
+    g.setFont (juce::Font (juce::FontOptions (10.5f, juce::Font::bold)));
+    g.setColour (juce::Colour (0xff64748b));
+    const float lblR = r * 1.32f;
+    g.drawText (minLbl, juce::Rectangle<int> (juce::roundToInt (c.x + std::sin (a0) * lblR - 18.0f),
+                                              juce::roundToInt (c.y - std::cos (a0) * lblR - 6.0f), 32, 13),
+                juce::Justification::centred, false);
+    g.drawText (midLbl, juce::Rectangle<int> (juce::roundToInt (c.x - 16.0f),
+                                              juce::roundToInt (c.y - lblR - 8.0f), 32, 13),
+                juce::Justification::centred, false);
+    g.drawText (maxLbl, juce::Rectangle<int> (juce::roundToInt (c.x + std::sin (a1) * lblR - 14.0f),
+                                              juce::roundToInt (c.y - std::cos (a1) * lblR - 6.0f), 32, 13),
+                juce::Justification::centred, false);
 
-    rightBevel.startNewSubPath (c.x + ux * tipDist,  c.y + uy * tipDist);
-    rightBevel.lineTo          (c.x + nx * halfW,    c.y + ny * halfW);
-    rightBevel.lineTo          (c.x - ux * tailDist + nx * halfW * 0.62f, c.y - uy * tailDist + ny * halfW * 0.62f);
-    rightBevel.lineTo          (c.x - ux * tailDist, c.y - uy * tailDist);
-    rightBevel.closeSubPath();
+    // 2. 凹型ライトパイプ溝 ＆ ネオンアーク
+    const float arcR = r * 1.02f;
+    juce::Path trk;
+    trk.addCentredArc (c.x, c.y, arcR, arcR, 0.0f, a0, a1, true);
+    g.setColour (juce::Colour (0xff05070c));
+    g.strokePath (trk, juce::PathStrokeType (7.2f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    g.setColour (juce::Colour (0xff1c2434));
+    g.strokePath (trk, juce::PathStrokeType (1.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff78879e), c.x - nx * halfW, c.y - ny * halfW,
-                                             juce::Colour (0xff2b3342), c.x, c.y, false));
-    g.fillPath (leftBevel);
+    if (bipolarCenterZero)
+    {
+        const float zeroA = a0 + 0.40f * (a1 - a0); // -6..+9 dB における 0 dB = 0.40
+        drawNeonArc (g, c, arcR, juce::jmin (zeroA, ang), juce::jmax (zeroA, ang), colStart, colEnd, 4.4f, 0.30f, false);
+        const float tipX = c.x + std::sin (ang) * arcR, tipY = c.y - std::cos (ang) * arcR;
+        g.setColour (colEnd.withAlpha (0.38f));
+        g.fillEllipse (tipX - 5.0f, tipY - 5.0f, 10.0f, 10.0f);
+        g.setColour (juce::Colours::white);
+        g.fillEllipse (tipX - 2.0f, tipY - 2.0f, 4.0f, 4.0f);
+    }
+    else
+    {
+        drawNeonArc (g, c, arcR, a0, ang, colStart, colEnd, 4.4f, 0.30f, true);
+    }
 
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff1d2330), c.x, c.y,
-                                             juce::Colour (0xff0e1219), c.x + nx * halfW, c.y + ny * halfW, false));
-    g.fillPath (rightBevel);
+    // 3. 凹型ポケットウェル ＋ アンビエントドロップシャドウ ＋ CNC面取り金属ベゼルスカート
+    const float wellR  = r * 0.94f;
+    const float skirtR = r * 0.89f;
+    g.setColour (juce::Colour (0xff04060b));
+    g.fillEllipse (c.x - wellR, c.y - wellR, wellR * 2.0f, wellR * 2.0f);
+    g.setColour (juce::Colours::white.withAlpha (0.05f));
+    g.drawEllipse (c.x - wellR, c.y - wellR, wellR * 2.0f, wellR * 2.0f, 1.0f);
 
-    g.setColour (juce::Colours::white.withAlpha (0.40f));
-    g.drawLine (c.x - ux * tailDist * 0.90f, c.y - uy * tailDist * 0.90f,
-                c.x + ux * tipDist  * 0.95f, c.y + uy * tipDist  * 0.95f, 1.3f);
+    g.setColour (juce::Colours::black.withAlpha (0.76f));
+    g.fillEllipse (c.x - skirtR - 1.0f, c.y - skirtR + 6.5f, (skirtR + 1.0f) * 2.0f, (skirtR + 1.0f) * 2.0f);
 
-    const float slit0x = c.x + ux * (r * 0.36f), slit0y = c.y + uy * (r * 0.36f);
-    const float slit1x = c.x + ux * (r * 1.00f), slit1y = c.y + uy * (r * 1.00f);
-    g.setColour (cyEnd);
-    g.drawLine (slit0x, slit0y, slit1x, slit1y, 2.8f);
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff435068), c.x - skirtR, c.y - skirtR,
+                                             juce::Colour (0xff0c1018), c.x + skirtR, c.y + skirtR, false));
+    g.fillEllipse (c.x - skirtR, c.y - skirtR, skirtR * 2.0f, skirtR * 2.0f);
+
+    // 4. 64溝ローレット（Knurled）チタン外周グリップリング
+    const float knurlOuter = r * 0.865f;
+    const float knurlInner = r * 0.735f;
+    constexpr int kFlutes = 64;
+    for (int f = 0; f < kFlutes; ++f)
+    {
+        const float fa = ang * 0.45f + (float) f * juce::MathConstants<float>::twoPi / (float) kFlutes;
+        const float light = 0.5f + 0.5f * std::cos (fa + 0.72f);
+        const juce::Colour flCol = (f % 2 == 0)
+            ? juce::Colour (0xff171d2a).interpolatedWith (juce::Colour (0xff6b7b96), light * light)
+            : juce::Colour (0xff090c13);
+        g.setColour (flCol);
+        g.drawLine (c.x + std::sin (fa) * knurlInner, c.y - std::cos (fa) * knurlInner,
+                    c.x + std::sin (fa) * knurlOuter, c.y - std::cos (fa) * knurlOuter, 1.85f);
+    }
+
+    // 5. スピン加工コンケーブ（凹面）アノダイズド・トップキャップ（異方性金属光沢＋CNC面取りリム）
+    const float capR = r * 0.725f;
+    {
+        juce::ColourGradient capGrad (juce::Colour (0xff3c475e), c.x - capR * 0.75f, c.y - capR * 0.75f,
+                                      juce::Colour (0xff121722), c.x + capR * 0.75f, c.y + capR * 0.75f, false);
+        capGrad.addColour (0.42, juce::Colour (0xff242c3c));
+        capGrad.addColour (0.58, juce::Colour (0xff2e384b));
+        g.setGradientFill (capGrad);
+        g.fillEllipse (c.x - capR, c.y - capR, capR * 2.0f, capR * 2.0f);
+    }
+
+    // 微細な旋盤同心ヘアライン
+    g.setColour (juce::Colours::white.withAlpha (0.055f));
+    g.drawEllipse (c.x - capR * 0.74f, c.y - capR * 0.74f, capR * 1.48f, capR * 1.48f, 0.8f);
+    g.drawEllipse (c.x - capR * 0.46f, c.y - capR * 0.46f, capR * 0.92f, capR * 0.92f, 0.8f);
+
+    // CNC ダイヤモンドカット上縁スペキュラリム
+    g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.42f), c.x - capR * 0.4f, c.y - capR,
+                                             juce::Colours::white.withAlpha (0.03f), c.x + capR * 0.4f, c.y + capR, false));
+    g.drawEllipse (c.x - capR + 0.6f, c.y - capR + 0.6f, (capR - 0.6f) * 2.0f, (capR - 0.6f) * 2.0f, 1.35f);
+
+    // 中央エングレーブ凹みドット
+    g.setColour (juce::Colour (0xff0b0f17));
+    g.fillEllipse (c.x - 5.0f, c.y - 5.0f, 10.0f, 10.0f);
+    g.setColour (colEnd.withAlpha (0.45f));
+    g.drawEllipse (c.x - 5.0f, c.y - 5.0f, 10.0f, 10.0f, 1.0f);
+
+    // 6. 発光インデックス・ポインタースリット
+    const float p0x = c.x + std::sin (ang) * (capR * 0.34f), p0y = c.y - std::cos (ang) * (capR * 0.34f);
+    const float p1x = c.x + std::sin (ang) * (capR * 0.88f), p1y = c.y - std::cos (ang) * (capR * 0.88f);
+    g.setColour (colEnd.withAlpha (0.40f));
+    g.drawLine (p0x, p0y, p1x, p1y, 5.2f);
+    g.setColour (juce::Colours::white);
+    g.drawLine (p0x, p0y, p1x, p1y, 2.3f);
 }
 
-// 3. 『クール ◀▶ あたたかい（○）』— 寒暖2色ソリッドトラック＆削り出し金属フェーダー
-inline void drawCoolWarmBiColorSlider (juce::Graphics& g, juce::Rectangle<float> slotRect, float norm01)
+// ==============================================================================
+// ★ Module 3: 『03 声色トーン（COOL ◀▶ WARM）』— 倍音ウィングメーター ＋ 精密スタジオ水平フェーダー
+// ==============================================================================
+inline void drawStudioToneModuleControls (juce::Graphics& g, juce::Rectangle<float> moduleBox,
+                                          juce::Rectangle<float> trackSlot,
+                                          float norm01, float silkPct, float velvetPct,
+                                          const juce::Font& microFont)
 {
     const float pos = juce::jlimit (0.0f, 1.0f, norm01);
-    const float rad = slotRect.getHeight() * 0.5f;
-    const juce::Colour coolCol (0xff0ea5e9), warmCol (0xfff97316);
+    const juce::Colour coolCol (0xff00d8ff), warmCol (0xffff8a2a);
 
-    g.setColour (juce::Colour (0xff07090e));
-    g.fillRoundedRectangle (slotRect, rad);
-    g.setColour (juce::Colour (0xff283040));
-    g.drawRoundedRectangle (slotRect.reduced (0.5f), rad, 1.0f);
+    // 1. 上段：SILK AIR (左シアン翼) vs VELVET BODY (右アンバー翼) 12セグメント倍音バランスアナライザ
+    const juce::Rectangle<float> balBox (moduleBox.getX() + 18.0f, moduleBox.getY() + 48.0f,
+                                         moduleBox.getWidth() - 36.0f, 68.0f);
+    drawRecessedDock (g, balBox, 9.0f);
 
-    auto tube = slotRect.reduced (6.0f, 8.0f);
-    const float tRad = tube.getHeight() * 0.5f;
+    g.setFont (microFont);
+    g.setColour (coolCol.withAlpha (0.95f));
+    g.drawText ("SILK AIR " + juce::String (juce::roundToInt (silkPct)) + "%",
+                juce::Rectangle<int> (juce::roundToInt (balBox.getX() + 10.0f), juce::roundToInt (balBox.getY() + 6.0f), 116, 15),
+                juce::Justification::centredLeft, false);
+    g.setColour (warmCol.withAlpha (0.95f));
+    g.drawText ("VELVET " + juce::String (juce::roundToInt (velvetPct)) + "%",
+                juce::Rectangle<int> (juce::roundToInt (balBox.getRight() - 126.0f), juce::roundToInt (balBox.getY() + 6.0f), 116, 15),
+                juce::Justification::centredRight, false);
+
+    const float midX = balBox.getCentreX();
+    const float barY = balBox.getY() + 26.0f;
+    const float wingW = (balBox.getWidth() - 28.0f) * 0.5f;
+    constexpr int kWingSegs = 12;
+    const float segW = (wingW - 4.0f) / (float) kWingSegs;
+    const float silkNorm   = juce::jlimit (0.0f, 1.0f, silkPct / 92.0f);
+    const float velvetNorm = juce::jlimit (0.0f, 1.0f, velvetPct / 92.0f);
+
+    for (int s = 0; s < kWingSegs; ++s)
     {
-        juce::Path clip;
-        clip.addRoundedRectangle (tube, tRad);
-        juce::Graphics::ScopedSaveState ss (g);
-        g.reduceClipRegion (clip);
+        const float st = (float) (s + 1) / (float) kWingSegs;
+        const float lx = midX - 4.0f - (float) (s + 1) * segW;
+        g.setColour (st <= silkNorm ? coolCol.withAlpha (0.55f + 0.45f * st) : juce::Colour (0xff161f30));
+        g.fillRoundedRectangle (lx, barY, segW - 2.0f, 17.0f, 2.0f);
 
-        juce::ColourGradient biGrad (coolCol, tube.getX(), tube.getCentreY(),
-                                     warmCol, tube.getRight(), tube.getCentreY(), false);
-        biGrad.addColour (0.46, juce::Colour (0xff1e293b));
-        biGrad.addColour (0.54, juce::Colour (0xff291d18));
-        g.setGradientFill (biGrad);
-        g.fillRect (tube);
+        const float rx = midX + 4.0f + (float) s * segW;
+        g.setColour (st <= velvetNorm ? warmCol.withAlpha (0.55f + 0.45f * st) : juce::Colour (0xff161f30));
+        g.fillRoundedRectangle (rx, barY, segW - 2.0f, 17.0f, 2.0f);
+    }
+    g.setColour (juce::Colours::white.withAlpha (0.40f));
+    g.fillRect (midX - 1.0f, barY - 2.0f, 2.0f, 21.0f);
 
-        auto centerSlot = tube.reduced (14.0f, tube.getHeight() * 0.30f);
-        g.setColour (juce::Colour (0xff0d1017));
-        g.fillRoundedRectangle (centerSlot, centerSlot.getHeight() * 0.5f);
+    g.setColour (juce::Colour (0xff64748b));
+    g.drawText (juce::String::fromUTF8 ("◀ 12kHz 透明エアー"),
+                juce::Rectangle<int> (juce::roundToInt (balBox.getX() + 10.0f), juce::roundToInt (balBox.getBottom() - 19.0f), 116, 14),
+                juce::Justification::centredLeft, false);
+    g.drawText (juce::String::fromUTF8 ("240Hz 真空管の艶 ▶"),
+                juce::Rectangle<int> (juce::roundToInt (balBox.getRight() - 126.0f), juce::roundToInt (balBox.getBottom() - 19.0f), 116, 14),
+                juce::Justification::centredRight, false);
+
+    // 2. 中段：キャリブレーション目盛り (-100 / -50 / 0 / +50 / +100)
+    const float minX = trackSlot.getX() + 20.0f;
+    const float maxX = trackSlot.getRight() - 20.0f;
+    static const char* const kScaleLbls[5] = { "-100", "-50", "0", "+50", "+100" };
+    g.setFont (microFont);
+    for (int i = 0; i <= 20; ++i)
+    {
+        const float ti = (float) i / 20.0f;
+        const float tx = minX + ti * (maxX - minX);
+        const bool major = (i % 5 == 0);
+        g.setColour (major ? juce::Colour (0xff64748b) : juce::Colour (0xff283246));
+        g.drawVerticalLine (juce::roundToInt (tx), trackSlot.getY() - (major ? 10.0f : 6.0f), trackSlot.getY() - 2.0f);
+        if (major)
+        {
+            g.drawText (kScaleLbls[i / 5],
+                        juce::Rectangle<int> (juce::roundToInt (tx - 18.0f), juce::roundToInt (trackSlot.getY() - 23.0f), 36, 12),
+                        juce::Justification::centred, false);
+        }
     }
 
-    const float thumbW = 42.0f, thumbH = slotRect.getHeight() + 6.0f;
-    const float minX = slotRect.getX() + 16.0f + thumbW * 0.5f;
-    const float maxX = slotRect.getRight() - 16.0f - thumbW * 0.5f;
-    const float tx = minX + pos * (maxX - minX);
-    const juce::Rectangle<float> thumb (tx - thumbW * 0.5f, slotRect.getCentreY() - thumbH * 0.5f, thumbW, thumbH);
+    // 3. 凹型水平フェーダースロット ＆ センター基準双方向ライトパイプ
+    drawRecessedDock (g, trackSlot, trackSlot.getHeight() * 0.5f);
+    const juce::Rectangle<float> groove (minX, trackSlot.getCentreY() - 4.5f, maxX - minX, 9.0f);
+    g.setColour (juce::Colour (0xff04060a));
+    g.fillRoundedRectangle (groove, 4.5f);
 
-    g.setColour (juce::Colours::black.withAlpha (0.65f));
-    g.fillRoundedRectangle (thumb.translated (0.0f, 3.5f), 8.0f);
+    const float centerPx = groove.getCentreX();
+    const float thumbX   = minX + pos * (maxX - minX);
+    if (std::abs (thumbX - centerPx) > 2.0f)
+    {
+        const float lx = juce::jmin (centerPx, thumbX);
+        const float rw = std::abs (thumbX - centerPx);
+        const juce::Colour activeCol = (pos < 0.5f) ? coolCol : warmCol;
+        g.setGradientFill (juce::ColourGradient (activeCol.withAlpha (0.45f), centerPx, groove.getCentreY(),
+                                                 activeCol, thumbX, groove.getCentreY(), false));
+        g.fillRoundedRectangle (lx, groove.getY() + 1.0f, rw, groove.getHeight() - 2.0f, 3.5f);
+    }
 
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xffb8c2d1), thumb.getX(), thumb.getY(),
-                                             juce::Colour (0xff4b5565), thumb.getX(), thumb.getBottom(), false));
-    g.fillRoundedRectangle (thumb, 7.5f);
+    // 4. 3D 削り出しダークガンメタル＆ブラッシュドチタン水平フェーダーキャップ
+    const juce::Rectangle<float> cap (thumbX - 15.0f, trackSlot.getCentreY() - 18.0f, 30.0f, 36.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.76f));
+    g.fillRoundedRectangle (cap.translated (0.0f, 3.5f), 5.5f);
 
-    g.setColour ( pos < 0.48f ? coolCol : (pos > 0.52f ? warmCol : juce::Colours::white.withAlpha (0.75f)) );
-    g.fillRoundedRectangle (thumb.getCentreX() - 2.0f, thumb.getY() + 6.0f, 4.0f, thumb.getHeight() - 12.0f, 2.0f);
-    g.setColour (juce::Colours::white.withAlpha (0.35f));
-    g.drawRoundedRectangle (thumb.reduced (0.5f), 7.5f, 1.0f);
+    juce::ColourGradient capGrad (juce::Colour (0xff5c687d), cap.getX(), cap.getY(),
+                                  juce::Colour (0xff232a38), cap.getRight(), cap.getY(), false);
+    capGrad.addColour (0.20, juce::Colour (0xffb8c5d9));
+    capGrad.addColour (0.50, juce::Colour (0xff313a4d));
+    capGrad.addColour (0.80, juce::Colour (0xff9aa8be));
+    g.setGradientFill (capGrad);
+    g.fillRoundedRectangle (cap, 5.0f);
+
+    for (float dx : { -6.0f, -3.5f, 3.5f, 6.0f })
+    {
+        g.setColour (juce::Colours::black.withAlpha (0.38f));
+        g.drawVerticalLine (juce::roundToInt (cap.getCentreX() + dx), cap.getY() + 6.0f, cap.getBottom() - 6.0f);
+    }
+
+    const juce::Colour idxCol = (pos < 0.47f) ? coolCol : (pos > 0.53f ? warmCol : juce::Colours::white);
+    g.setColour (idxCol);
+    g.fillRoundedRectangle (cap.getCentreX() - 1.3f, cap.getY() + 5.5f, 2.6f, cap.getHeight() - 11.0f, 1.3f);
+    g.setColour (juce::Colours::white.withAlpha (0.42f));
+    g.drawRoundedRectangle (cap.reduced (0.5f), 5.0f, 1.0f);
 }
 
-// 4. 『ひろがり（◇）』— 脱AI紫青ネオン：精密スタジオ音響同心リング（アイスシアン＆柿色アンバー指針）
-inline void drawPlanetarySpaceRings (juce::Graphics& g, juce::Point<float> c, float r, float norm01)
+// ==============================================================================
+// ★ Module 4: 『04 ひろがり（残響）』— 3重発光空間レーダーリング ＋ 削り出しセンターノブ
+// ==============================================================================
+inline void drawSpatialRadarKnob (juce::Graphics& g, juce::Point<float> c, float r, float norm01)
 {
-    const float v = juce::jlimit (0.0f, 1.0f, norm01);
-    const juce::Colour outerC (0xff38bdf8), midC (0xff60a5fa), warmAcc (0xfff97316);
-
-    const float radii[3]  = { r * 1.06f, r * 0.82f, r * 0.59f };
-    const float widths[3] = { 4.8f, 4.0f, 3.4f };
+    const float v  = juce::jlimit (0.0f, 1.0f, norm01);
     const float a0 = -juce::MathConstants<float>::pi * 0.76f;
-    const float aFull = juce::MathConstants<float>::pi * 1.52f;
+    const float a1 =  juce::MathConstants<float>::pi * 0.76f;
+    const float aSpan = a1 - a0;
+
+    // 外周 31目盛り
+    constexpr int kTicks = 31;
+    for (int i = 0; i < kTicks; ++i)
+    {
+        const float ti = (float) i / (float) (kTicks - 1);
+        const float ta = a0 + ti * aSpan;
+        const bool major = (i % 6 == 0);
+        const bool lit   = (ti <= v + 0.01f);
+        const float rIn  = r * 1.13f;
+        const float rOut = rIn + (major ? 6.2f : 3.5f);
+        g.setColour (lit ? juce::Colour (0xffa78bfa).withAlpha (major ? 0.95f : 0.70f)
+                         : juce::Colour (major ? 0xff475569 : 0xff252f42));
+        g.drawLine (c.x + std::sin (ta) * rIn,  c.y - std::cos (ta) * rIn,
+                    c.x + std::sin (ta) * rOut, c.y - std::cos (ta) * rOut, major ? 1.6f : 1.0f);
+    }
+
+    // レーダー十字レチクル
+    g.setColour (juce::Colour (0xff1e293b));
+    g.drawHorizontalLine (juce::roundToInt (c.y), c.x - r * 1.08f, c.x + r * 1.08f);
+    g.drawVerticalLine   (juce::roundToInt (c.x), c.y - r * 1.08f, c.y + r * 1.08f);
+
+    // L / C / R ステレオ音場ガイドラベル（外周目盛り線と干渉しないゆとり配置）
+    g.setFont (juce::Font (juce::FontOptions (10.0f, juce::Font::bold)));
+    g.setColour (juce::Colour (0xff64748b));
+    g.drawText ("L", juce::Rectangle<int> (juce::roundToInt (c.x - r * 1.46f - 6.0f), juce::roundToInt (c.y - 6.0f), 18, 12), juce::Justification::centred, false);
+    g.drawText ("C", juce::Rectangle<int> (juce::roundToInt (c.x - 10.0f), juce::roundToInt (c.y - r * 1.35f - 7.0f), 20, 12), juce::Justification::centred, false);
+    g.drawText ("R", juce::Rectangle<int> (juce::roundToInt (c.x + r * 1.46f - 12.0f), juce::roundToInt (c.y - 6.0f), 18, 12), juce::Justification::centred, false);
+
+    // 3重シンメトリック立体音場オーラリング（12時＝センター定位から左右 L/R へ対称に広がる3D残響ステージ！）
+    const float radii[3]  = { r * 1.02f, r * 0.84f, r * 0.67f };
+    const float widths[3] = { 4.4f, 3.8f, 3.4f };
+    const juce::Colour cStarts[3] = { juce::Colour (0xff38bdf8), juce::Colour (0xff00d8ff), juce::Colour (0xfff59e0b) };
+    const juce::Colour cEnds[3]   = { juce::Colour (0xffa78bfa), juce::Colour (0xff7dd3fc), juce::Colour (0xffffb703) };
 
     for (int i = 0; i < 3; ++i)
     {
         const float ri = radii[i];
-        // 精密目盛りベース円
-        g.setColour (juce::Colour (0xff07090e));
-        g.drawEllipse (c.x - ri, c.y - ri, ri * 2.0f, ri * 2.0f, widths[i] + 4.0f);
-        g.setColour (juce::Colour (0xff222a38));
-        g.drawEllipse (c.x - ri, c.y - ri, ri * 2.0f, ri * 2.0f, 1.4f);
+        g.setColour (juce::Colour (0xff06080e));
+        g.drawEllipse (c.x - ri, c.y - ri, ri * 2.0f, ri * 2.0f, widths[i] + 3.2f);
+        g.setColour (juce::Colour (0xff1e2738));
+        g.drawEllipse (c.x - ri, c.y - ri, ri * 2.0f, ri * 2.0f, 1.2f);
 
-        // 残響量に応じて外輪まで段階的に満ちるアコースティック・アーク
-        const float ringScale = juce::jlimit (0.0f, 1.0f, v * (1.12f - (float) i * 0.12f));
-        const juce::Colour cA = (i == 0) ? outerC : (i == 1 ? midC : warmAcc);
-        const juce::Colour cB = (i == 0) ? warmAcc : outerC;
-        drawNeonArc (g, c, ri, a0, a0 + ringScale * aFull, cA, cB, widths[i], 0.20f);
+        const float halfSpread = juce::jlimit (0.14f, 1.0f, 0.16f + v * (0.90f - (float) i * 0.08f)) * (aSpan * 0.5f);
+        drawNeonArc (g, c, ri, -halfSpread, halfSpread, cStarts[i], cEnds[i], widths[i], 0.30f, false);
+
+        // 左右両端のステレオ拡散グロービーズ
+        for (float sgn : { -1.0f, 1.0f })
+        {
+            const float bx = c.x + std::sin (sgn * halfSpread) * ri;
+            const float by = c.y - std::cos (sgn * halfSpread) * ri;
+            g.setColour (cEnds[i].withAlpha (0.42f));
+            g.fillEllipse (bx - 4.0f, by - 4.0f, 8.0f, 8.0f);
+            g.setColour (juce::Colours::white.withAlpha (0.90f));
+            g.fillEllipse (bx - 1.5f, by - 1.5f, 3.0f, 3.0f);
+        }
     }
 
-    // 12個の精密スタジオ目盛りドット
-    for (int t = 0; t <= 10; ++t)
-    {
-        const float ta = a0 + ((float) t / 10.0f) * aFull;
-        const float tx = c.x + std::sin (ta) * (r * 1.17f);
-        const float ty = c.y - std::cos (ta) * (r * 1.17f);
-        const bool lit = ((float) t / 10.0f) <= v + 0.01f;
-        g.setColour (lit ? outerC : juce::Colour (0xff334155));
-        g.fillEllipse (tx - 1.8f, ty - 1.8f, 3.6f, 3.6f);
-    }
+    // 中心の削り出しアノダイズド・ロータリーコア
+    const float coreR = r * 0.50f;
+    const float ang   = a0 + v * aSpan;
+    g.setColour (juce::Colours::black.withAlpha (0.76f));
+    g.fillEllipse (c.x - coreR, c.y - coreR + 4.5f, coreR * 2.0f, coreR * 2.0f);
 
-    const float coreR = r * 0.42f;
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff222836), c.x - coreR * 0.5f, c.y - coreR * 0.5f,
-                                             juce::Colour (0xff0c0f16), c.x + coreR * 0.7f, c.y + coreR * 0.7f, false));
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff3c475e), c.x - coreR * 0.65f, c.y - coreR * 0.65f,
+                                             juce::Colour (0xff10141e), c.x + coreR * 0.7f, c.y + coreR * 0.7f, false));
     g.fillEllipse (c.x - coreR, c.y - coreR, coreR * 2.0f, coreR * 2.0f);
-    g.setColour (juce::Colours::white.withAlpha (0.16f));
-    g.drawEllipse (c.x - coreR, c.y - coreR, coreR * 2.0f, coreR * 2.0f, 1.1f);
+    g.setColour (juce::Colours::white.withAlpha (0.34f));
+    g.drawEllipse (c.x - coreR + 0.5f, c.y - coreR + 0.5f, (coreR - 0.5f) * 2.0f, (coreR - 0.5f) * 2.0f, 1.2f);
 
-    drawSymbolGlyph (g, 4, c, coreR * 0.34f, outerC.withAlpha (0.92f), 2.1f);
+    drawSymbolGlyph (g, 4, c, coreR * 0.28f, juce::Colour (0xffa78bfa).withAlpha (0.85f), 1.8f);
+    const float p0x = c.x + std::sin (ang) * (coreR * 0.44f), p0y = c.y - std::cos (ang) * (coreR * 0.44f);
+    const float p1x = c.x + std::sin (ang) * (coreR * 0.88f), p1y = c.y - std::cos (ang) * (coreR * 0.88f);
+    g.setColour (juce::Colours::white);
+    g.drawLine (p0x, p0y, p1x, p1y, 2.2f);
 }
 
-// 5. 『声の大きさ』— dB目盛り付き22段ウェッジメーター ＋ 3Dダイヤローレット縦ホイール
-inline void drawVolumeWedgeAndWheel (juce::Graphics& g, juce::Rectangle<float> wedgeArea, juce::Rectangle<float> wheelSlot,
-                                     float volNorm01, float liveLevel01)
+// ==============================================================================
+// ★ Right Mastering Strip: 『MASTER OUT / 声の大きさ』
+//   - ガレージシャッター状の旧ホイールを完全廃止！
+//   - L/R デュアル34段マスタリングLEDバーグラフ ＋ dB目盛り ＋ 100mm本格スタジオコンソールフェーダー
+// ==============================================================================
+inline void drawMasteringOutputStrip (juce::Graphics& g, juce::Rectangle<float> meterArea,
+                                      juce::Rectangle<float> faderArea,
+                                      float volNorm01, float liveLevel01)
 {
-    const float botW = wedgeArea.getWidth() * 0.36f;
-    const float topW = wedgeArea.getWidth() * 0.94f;
-    const float cx   = wedgeArea.getCentreX() + 10.0f;
+    // 1. 左：凹型 OLED デュアルチャンネル L/R 34段 LED バーグラフ
+    drawRecessedDock (g, meterArea, 10.0f);
 
-    juce::Path bezel;
-    bezel.startNewSubPath (cx - topW * 0.54f, wedgeArea.getY() - 6.0f);
-    bezel.lineTo          (cx + topW * 0.54f, wedgeArea.getY() - 6.0f);
-    bezel.lineTo          (cx + botW * 0.62f, wedgeArea.getBottom() + 6.0f);
-    bezel.lineTo          (cx - botW * 0.62f, wedgeArea.getBottom() + 6.0f);
-    bezel.closeSubPath();
-    g.setColour (juce::Colour (0xff07090e));
-    g.fillPath (bezel);
-    g.setColour (juce::Colour (0xff262f3f));
-    g.strokePath (bezel, juce::PathStrokeType (1.0f));
+    const float padTop = 16.0f, padBot = 24.0f;
+    const float barTop = meterArea.getY() + padTop;
+    const float barH   = meterArea.getHeight() - padTop - padBot;
 
-    // 左端の意味ある dB 目盛り（Point ⑨：単位と基準値がひと目でわかる設計）
-    struct DbTick { float norm; const char* lbl; };
-    static constexpr DbTick kTicks[4] = {
-        { 0.92f, " 0" },
-        { 0.72f, "-6" },
-        { 0.48f, "-12" },
-        { 0.22f, "-24" }
+    // dB ルーラー目盛り（左列）
+    struct DbMark { float norm; const char* txt; };
+    static constexpr DbMark kMarks[8] = {
+        { 0.96f, "+3" }, { 0.84f, " 0" }, { 0.72f, "-3" }, { 0.60f, "-6" },
+        { 0.45f, "-12" }, { 0.32f, "-18" }, { 0.20f, "-24" }, { 0.07f, "-48" }
     };
-    g.setFont (juce::Font (juce::FontOptions (11.5f, juce::Font::bold)));
-    for (const auto& tk : kTicks)
+    g.setFont (juce::Font (juce::FontOptions (10.5f, juce::Font::bold)));
+    for (const auto& m : kMarks)
     {
-        const float ty = wedgeArea.getBottom() - tk.norm * wedgeArea.getHeight();
-        g.setColour (juce::Colour (0xff64748b));
-        g.drawText (tk.lbl, juce::Rectangle<int> (juce::roundToInt (wedgeArea.getX() - 18.0f), juce::roundToInt (ty - 7.0f), 26, 14),
+        const float my = barTop + (1.0f - m.norm) * barH;
+        const bool isZero = (std::abs (m.norm - 0.84f) < 0.02f);
+        g.setColour (isZero ? juce::Colour (0xfff59e0b) : juce::Colour (0xff64748b));
+        g.drawText (m.txt, juce::Rectangle<int> (juce::roundToInt (meterArea.getX() + 4.0f), juce::roundToInt (my - 6.0f), 26, 12),
                     juce::Justification::centredRight, false);
+        g.setColour (isZero ? juce::Colour (0xfff59e0b).withAlpha (0.45f) : juce::Colour (0xff1e293b));
+        g.drawHorizontalLine (juce::roundToInt (my), meterArea.getX() + 33.0f, meterArea.getRight() - 10.0f);
     }
 
-    constexpr int kSegs = 22;
-    const float segStep = wedgeArea.getHeight() / (float) kSegs;
-    const float segH    = segStep * 0.68f;
+    // L / R 2列の精密 34 セグメント LED バー
+    constexpr int kSegs = 34;
+    const float segStep = barH / (float) kSegs;
+    const float segH    = juce::jmax (3.0f, segStep * 0.68f);
+    const float colsLeft = meterArea.getX() + 38.0f;
+    const float colsW    = meterArea.getRight() - 12.0f - colsLeft;
+    const float colW     = (colsW - 6.0f) * 0.5f;
+
+    // 出力レベル表示（無音待機中も現在のゲイン設定基準が美しく視認でき、入力時はリアルタイム跳躍）
+    const float dispL = juce::jlimit (0.0f, 1.0f, juce::jmax (volNorm01 * 0.78f, liveLevel01 * volNorm01 * 1.22f));
+    const float dispR = juce::jlimit (0.0f, 1.0f, dispL * 0.97f + 0.015f);
+    const int peakSegL = juce::jlimit (0, kSegs - 1, juce::roundToInt (dispL * (float) (kSegs - 1)));
+    const int peakSegR = juce::jlimit (0, kSegs - 1, juce::roundToInt (dispR * (float) (kSegs - 1)));
 
     for (int s = 0; s < kSegs; ++s)
     {
-        const float t = (float) s / (float) (kSegs - 1);
-        const float wSeg = botW + t * (topW - botW);
-        const float sy   = wedgeArea.getBottom() - (float) (s + 1) * segStep + (segStep - segH) * 0.5f;
-        const bool lit   = (t <= volNorm01 + 0.02f);
-        const bool hot   = (t <= liveLevel01 + 0.02f);
+        const float t  = (float) s / (float) (kSegs - 1);
+        const float sy = barTop + barH - (float) (s + 1) * segStep + (segStep - segH) * 0.5f;
 
-        // 意味のある3段階カラー（緑=適正〜-12dB、シアン=標準基準、柿アンバー=ピーク付近）
-        const juce::Colour segCol = (t < 0.55f)
-            ? juce::Colour (0xff10b981)
-            : (t < 0.82f ? juce::Colour (0xff38bdf8) : juce::Colour (0xfff97316));
+        const juce::Colour zoneCol = (t < 0.52f)
+            ? juce::Colour (0xff10e89e)
+            : (t < 0.76f ? juce::Colour (0xff00d8ff)
+                         : (t < 0.90f ? juce::Colour (0xffff9f1c) : juce::Colour (0xfff43f5e)));
 
-        const float halfGap = 1.8f;
-        const float colW    = (wSeg - halfGap * 2.0f) * 0.5f;
-        const juce::Rectangle<float> leftBar  (cx - halfGap - colW, sy, colW, segH);
-        const juce::Rectangle<float> rightBar (cx + halfGap,        sy, colW, segH);
-
-        if (lit)
+        for (int ch = 0; ch < 2; ++ch)
         {
-            g.setColour (hot ? segCol.brighter (0.30f) : segCol.withAlpha (0.88f));
-            g.fillRoundedRectangle (leftBar,  2.0f);
-            g.fillRoundedRectangle (rightBar, 2.0f);
-        }
-        else
-        {
-            g.setColour (juce::Colour (0xff1c2331));
-            g.fillRoundedRectangle (leftBar,  2.0f);
-            g.fillRoundedRectangle (rightBar, 2.0f);
+            const float bx  = colsLeft + (float) ch * (colW + 6.0f);
+            const float val = (ch == 0) ? dispL : dispR;
+            const int pkIdx = (ch == 0) ? peakSegL : peakSegR;
+            const bool isLit  = (t <= val + 0.01f);
+            const bool isPeak = (s == pkIdx && val > 0.04f);
+
+            if (isLit || isPeak)
+            {
+                g.setColour (isPeak ? zoneCol.brighter (0.45f) : zoneCol.withAlpha (0.88f));
+                g.fillRoundedRectangle (bx, sy, colW, segH, 1.6f);
+            }
+            else
+            {
+                g.setColour (juce::Colour (0xff131a28));
+                g.fillRoundedRectangle (bx, sy, colW, segH, 1.6f);
+            }
         }
     }
 
-    // 右: 3D ダイヤローレット縦サムホイール
-    g.setColour (juce::Colour (0xff06080c));
-    g.fillRoundedRectangle (wheelSlot, 10.0f);
-    g.setColour (juce::Colour (0xff283040));
-    g.drawRoundedRectangle (wheelSlot, 10.0f, 1.0f);
+    // L / R フッターラベル
+    g.setColour (juce::Colour (0xff94a3b8));
+    g.drawText ("L", juce::Rectangle<int> (juce::roundToInt (colsLeft), juce::roundToInt (meterArea.getBottom() - 19.0f), juce::roundToInt (colW), 14),
+                juce::Justification::centred, false);
+    g.drawText ("R", juce::Rectangle<int> (juce::roundToInt (colsLeft + colW + 6.0f), juce::roundToInt (meterArea.getBottom() - 19.0f), juce::roundToInt (colW), 14),
+                juce::Justification::centred, false);
 
-    auto wheel = wheelSlot.reduced (7.0f, 22.0f);
-    g.setColour (juce::Colours::black.withAlpha (0.75f));
-    g.fillRoundedRectangle (wheel.expanded (1.5f, 3.5f), 11.0f);
+    // 2. 右：100mm スタジオ・マスタリングコンソール縦フェーダー（キャップと目盛り数値の重なり完全ゼロ配置！）
+    drawRecessedDock (g, faderArea, 10.0f);
+    const float trackTop = faderArea.getY() + 20.0f;
+    const float trackBot = faderArea.getBottom() - 20.0f;
+    const float trackH   = trackBot - trackTop;
+    const float fcx      = faderArea.getX() + 44.0f; // 左寄りにフェーダー軸を置き、右側 56px を目盛り専用レーンとして確保
 
-    juce::ColourGradient cyl (juce::Colour (0xff141820), wheel.getCentreX(), wheel.getY(),
-                              juce::Colour (0xff10131a), wheel.getCentreX(), wheel.getBottom(), false);
-    cyl.addColour (0.22, juce::Colour (0xff525c6e));
-    cyl.addColour (0.45, juce::Colour (0xffc2cbd9));
-    cyl.addColour (0.54, juce::Colour (0xffdce4f0));
-    cyl.addColour (0.68, juce::Colour (0xff646f82));
-    g.setGradientFill (cyl);
-    g.fillRoundedRectangle (wheel, 10.0f);
-
+    // フェーダー目盛りルーラー（キャップ可動域 fcx±22px の外側にクリーン配置）
+    struct FaderTick { float norm; const char* lbl; bool unity; };
+    static constexpr FaderTick kFTicks[7] = {
+        { 1.000f, "160%", false },
+        { 0.812f, "130%", false },
+        { 0.625f, "100%", true  }, // Unity 0.0 dB!
+        { 0.468f, " 75%", false },
+        { 0.312f, " 50%", false },
+        { 0.156f, " 25%", false },
+        { 0.000f, "  0%", false }
+    };
+    for (const auto& ft : kFTicks)
     {
-        juce::Path wClip;
-        wClip.addRoundedRectangle (wheel.reduced (1.5f), 9.0f);
-        juce::Graphics::ScopedSaveState ss (g);
-        g.reduceClipRegion (wClip);
+        const float fy = trackBot - ft.norm * trackH;
+        g.setColour (ft.unity ? juce::Colour (0xfff59e0b) : juce::Colour (0xff334155));
+        g.drawHorizontalLine (juce::roundToInt (fy), fcx - 32.0f, fcx - 24.0f);
+        g.drawHorizontalLine (juce::roundToInt (fy), fcx + 24.0f, fcx + 34.0f);
 
-        const float phase = std::fmod (volNorm01 * 48.0f, 1.0f);
-        const int numRidges = 26;
-        for (int rIdx = -2; rIdx <= numRidges + 2; ++rIdx)
-        {
-            const float nt = ((float) rIdx - phase) / (float) numRidges;
-            const float ang = (nt - 0.5f) * juce::MathConstants<float>::pi * 0.92f;
-            if (std::abs (ang) >= juce::MathConstants<float>::halfPi)
-                continue;
-            const float yPos = wheel.getCentreY() + std::sin (ang) * (wheel.getHeight() * 0.5f);
-            const float vis  = std::cos (ang);
-            g.setColour (juce::Colours::black.withAlpha (0.48f));
-            g.drawLine (wheel.getX() + 3.0f, yPos - 3.2f * vis, wheel.getRight() - 3.0f, yPos + 3.2f * vis, 1.2f);
-            g.drawLine (wheel.getX() + 3.0f, yPos + 3.2f * vis, wheel.getRight() - 3.0f, yPos - 3.2f * vis, 1.2f);
-            g.setColour (juce::Colours::white.withAlpha (0.22f * vis));
-            g.drawHorizontalLine (juce::roundToInt (yPos), wheel.getX() + 4.0f, wheel.getRight() - 4.0f);
-        }
+        g.setColour (ft.unity ? juce::Colour (0xfffbbf24) : juce::Colour (0xff7c8ca6));
+        g.drawText (ft.lbl,
+                    juce::Rectangle<int> (juce::roundToInt (fcx + 37.0f), juce::roundToInt (fy - 6.0f), 46, 12),
+                    juce::Justification::centredLeft, false);
     }
-    g.setColour (juce::Colours::white.withAlpha (0.28f));
-    g.drawRoundedRectangle (wheel.reduced (0.5f), 10.0f, 1.0f);
+    for (int sub = 0; sub <= 24; ++sub)
+    {
+        const float fy = trackBot - ((float) sub / 24.0f) * trackH;
+        g.setColour (juce::Colour (0xff1e293b));
+        g.drawHorizontalLine (juce::roundToInt (fy), fcx - 28.0f, fcx - 24.0f);
+        g.drawHorizontalLine (juce::roundToInt (fy), fcx + 24.0f, fcx + 29.0f);
+    }
+
+    // 凹型フェーダースロット溝 ＋ 発光レベル充填バー
+    const juce::Rectangle<float> slot (fcx - 5.5f, trackTop, 11.0f, trackH);
+    g.setColour (juce::Colour (0xff030508));
+    g.fillRoundedRectangle (slot, 5.5f);
+    g.setColour (juce::Colour (0xff1d2638));
+    g.drawRoundedRectangle (slot.reduced (0.4f), 5.5f, 0.9f);
+
+    const float clampedPos = juce::jlimit (0.0f, 1.0f, volNorm01);
+    const float fillH = clampedPos * (trackH - 6.0f);
+    if (fillH > 2.0f)
+    {
+        const juce::Rectangle<float> fillR (slot.getX() + 2.2f, slot.getBottom() - 3.0f - fillH, slot.getWidth() - 4.4f, fillH);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xffff9f1c), fillR.getCentreX(), fillR.getY(),
+                                                 juce::Colour (0xff00d8ff), fillR.getCentreX(), fillR.getBottom(), false));
+        g.fillRoundedRectangle (fillR, 3.2f);
+    }
+
+    // 3D 削り出しスタジオ・マスタリングフェーダーキャップ (44 x 32 px: 目盛りと一切干渉しない精密プロポーション)
+    const float capCy = trackBot - clampedPos * trackH;
+    const juce::Rectangle<float> cap (fcx - 22.0f, capCy - 16.0f, 44.0f, 32.0f);
+
+    g.setColour (juce::Colours::black.withAlpha (0.80f));
+    g.fillRoundedRectangle (cap.translated (0.0f, 4.5f), 5.5f);
+
+    juce::ColourGradient fGrad (juce::Colour (0xff7c889e), cap.getX(), cap.getY(),
+                                juce::Colour (0xff232a38), cap.getX(), cap.getBottom(), false);
+    fGrad.addColour (0.18, juce::Colour (0xffc8d3e6));
+    fGrad.addColour (0.48, juce::Colour (0xff323b4d));
+    fGrad.addColour (0.80, juce::Colour (0xff9aa6bc));
+    g.setGradientFill (fGrad);
+    g.fillRoundedRectangle (cap, 5.0f);
+
+    for (float dy : { -8.0f, -5.2f, 5.2f, 8.0f })
+    {
+        g.setColour (juce::Colours::black.withAlpha (0.40f));
+        g.drawHorizontalLine (juce::roundToInt (capCy + dy), cap.getX() + 6.0f, cap.getRight() - 6.0f);
+    }
+
+    g.setColour (juce::Colour (0xffffb703));
+    g.fillRoundedRectangle (cap.getX() + 3.5f, capCy - 1.5f, cap.getWidth() - 7.0f, 3.0f, 1.4f);
+    g.setColour (juce::Colours::white.withAlpha (0.90f));
+    g.fillRect (cap.getX() + 5.5f, capCy - 0.5f, cap.getWidth() - 11.0f, 1.0f);
+
+    g.setColour (juce::Colours::white.withAlpha (0.42f));
+    g.drawRoundedRectangle (cap.reduced (0.5f), 5.0f, 1.0f);
 }
 
-// マイクロインタラクション 02：つまみが滑るスライド式トグル＆ロッカースイッチ（anim01 = 0.0..1.0 イージング位置）
+// ==============================================================================
+// ★ 下部コントローラーデッキ用：L2 / R2 アナログトリガー・エクスプレッションポッド
+// ==============================================================================
+inline void drawTriggerExpressionPod (juce::Graphics& g, juce::Rectangle<float> pod,
+                                      const juce::String& badgeTxt, const juce::String& roleTxt,
+                                      float amount01, juce::Colour accentCol,
+                                      const juce::Font& titleFont, const juce::Font& subFont)
+{
+    drawRecessedDock (g, pod, 11.0f);
+    const float v = juce::jlimit (0.0f, 1.0f, amount01);
+
+    // 上段：トリガーバッジ [ L2 TRIGGER ] + パーセント数値
+    const juce::Rectangle<float> badge (pod.getX() + 10.0f, pod.getY() + 9.0f, 76.0f, 20.0f);
+    g.setColour (accentCol.withAlpha (0.18f));
+    g.fillRoundedRectangle (badge, 5.0f);
+    g.setColour (accentCol.withAlpha (0.75f));
+    g.drawRoundedRectangle (badge.reduced (0.4f), 5.0f, 1.0f);
+    g.setColour (accentCol.brighter (0.25f));
+    g.setFont (subFont);
+    g.drawText (badgeTxt, badge.toNearestInt(), juce::Justification::centred, false);
+
+    g.setColour (juce::Colours::white);
+    g.setFont (titleFont);
+    g.drawText (juce::String (juce::roundToInt (v * 100.0f)) + "%",
+                juce::Rectangle<int> (juce::roundToInt (pod.getRight() - 72.0f), juce::roundToInt (pod.getY() + 7.0f), 62, 24),
+                juce::Justification::centredRight, false);
+
+    // 中段：16セグメント発光アナログペダル圧力バー
+    constexpr int kSegs = 16;
+    const float barX = pod.getX() + 10.0f;
+    const float barW = pod.getWidth() - 20.0f;
+    const float step = barW / (float) kSegs;
+    for (int i = 0; i < kSegs; ++i)
+    {
+        const float ti = (float) (i + 1) / (float) kSegs;
+        const bool lit = (ti <= v + 0.03f);
+        g.setColour (lit ? accentCol.withAlpha (0.55f + 0.45f * ti) : juce::Colour (0xff161e2e));
+        g.fillRoundedRectangle (barX + (float) i * step, pod.getY() + 38.0f, juce::jmax (3.0f, step - 2.4f), 18.0f, 2.5f);
+    }
+
+    // 下段：日本語役割説明
+    g.setColour (juce::Colour (0xffcbd5e1));
+    g.setFont (subFont);
+    g.drawText (roleTxt,
+                juce::Rectangle<int> (juce::roundToInt (pod.getX() + 10.0f), juce::roundToInt (pod.getBottom() - 28.0f),
+                                      juce::roundToInt (pod.getWidth() - 20.0f), 20),
+                juce::Justification::centredLeft, false);
+}
+
+// スライド式トグル＆ロッカースイッチ
 inline void drawIlluminatedRocker (juce::Graphics& g, juce::Rectangle<int> box, bool active,
                                    juce::Colour accentCol, juce::Colour /*unused*/, float slidePos01 = -1.0f, float pressDepthPx = 0.0f)
 {
     const float pos = (slidePos01 >= 0.0f) ? juce::jlimit (0.0f, 1.0f, slidePos01) : (active ? 1.0f : 0.0f);
     const auto rf = box.toFloat().translated (0.0f, pressDepthPx);
 
-    g.setColour (juce::Colour (0xff080a0f));
+    g.setColour (juce::Colour (0xff070a10));
     g.fillRoundedRectangle (rf, rf.getHeight() * 0.5f);
-    g.setColour (active ? accentCol.withAlpha (0.85f) : juce::Colour (0xff2b3445));
-    g.drawRoundedRectangle (rf.reduced (0.5f), rf.getHeight() * 0.5f, active ? 1.5f : 1.0f);
+    g.setColour (active ? accentCol.withAlpha (0.85f) : juce::Colour (0xff263042));
+    g.drawRoundedRectangle (rf.reduced (0.5f), rf.getHeight() * 0.5f, active ? 1.4f : 1.0f);
 
-    // トラック背景充填
     if (pos > 0.02f)
     {
         g.setColour (accentCol.withAlpha (0.28f * pos));
         g.fillRoundedRectangle (rf.reduced (2.0f), (rf.getHeight() - 4.0f) * 0.5f);
     }
 
-    // 左右へ滑る丸つまみ（トグルスイッチ・アニメーション）
     const float knobD = rf.getHeight() - 6.0f;
-    const float minX  = rf.getX() + 3.5f;
-    const float maxX  = rf.getRight() - 3.5f - knobD;
+    const float minX  = rf.getX() + 3.0f;
+    const float maxX  = rf.getRight() - 3.0f - knobD;
     const float kx    = minX + pos * (maxX - minX);
     const juce::Rectangle<float> knobR (kx, rf.getY() + 3.0f, knobD, knobD);
 
     g.setColour (juce::Colours::black.withAlpha (0.45f));
-    g.fillEllipse (knobR.translated (0.0f, 1.5f));
-    g.setColour (pos > 0.5f ? accentCol.brighter (0.35f) : juce::Colour (0xff94a3b8));
+    g.fillEllipse (knobR.translated (0.0f, 1.2f));
+    g.setColour (pos > 0.5f ? accentCol.brighter (0.35f) : juce::Colour (0xff8a99b0));
     g.fillEllipse (knobR);
 }
 
-// マイクロインタラクション 04 & 11：円形プログレスリング ➔ 完了チェックマーク描画
+// 円形プログレスリング ➔ 完了チェックマーク描画
 inline void drawProgressOrCheckRing (juce::Graphics& g, juce::Point<float> c, float r, float progress01, float doneCheckAlpha01, juce::Colour col)
 {
     if (doneCheckAlpha01 > 0.02f)
@@ -544,45 +1252,50 @@ inline void drawProgressOrCheckRing (juce::Graphics& g, juce::Point<float> c, fl
     g.strokePath (arc, juce::PathStrokeType (2.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
 
-// マイクロインタラクション 29 & 12：リアルタイム音声入力波形カプセル ＋ 適正ゾーン／無音・音割れシェイク警告
+// リアルタイム音声入力波形 OLED カプセル ＋ 適正ゾーン／音割れシェイク警告
 inline void drawLiveVoiceWaveformCapsule (juce::Graphics& g, juce::Rectangle<int> box,
                                           const std::array<float, 24>& waveHist, float inDb, bool clipping, float shakeOffsetPx,
                                           const juce::Font& font, const juce::String& statusText)
 {
     const auto rf = box.toFloat().translated (shakeOffsetPx, 0.0f);
     const juce::Colour stateCol = clipping ? juce::Colour (0xfff43f5e)
-                                : (inDb > -42.0f ? juce::Colour (0xff10b981) : juce::Colour (0xff64748b));
+                                : (inDb > -42.0f ? juce::Colour (0xff10e89e) : juce::Colour (0xff64748b));
 
-    g.setColour (juce::Colour (0xff0c1018));
-    g.fillRoundedRectangle (rf, 9.0f);
-    g.setColour (clipping ? stateCol : stateCol.withAlpha (0.55f));
-    g.drawRoundedRectangle (rf.reduced (0.5f), 9.0f, clipping ? 1.8f : 1.1f);
+    drawRecessedDock (g, rf, 10.0f);
+    g.setColour (clipping ? stateCol : stateCol.withAlpha (0.48f));
+    g.drawRoundedRectangle (rf.reduced (0.5f), 10.0f, clipping ? 1.8f : 1.1f);
 
-    // 左半分：24本リアルタイム音声入力ミニ波形バー
-    const float waveX0 = rf.getX() + 10.0f;
-    const float waveW  = 86.0f;
+    // 左側：24本ミラーオシロスコープ波形バー
+    const float waveX0 = rf.getX() + 12.0f;
+    const float waveW  = 96.0f;
     const float midY   = rf.getCentreY();
-    const float maxHalfH = rf.getHeight() * 0.36f;
+    const float maxHalfH = rf.getHeight() * 0.34f;
     const float stepX  = waveW / 24.0f;
+    g.setColour (stateCol.withAlpha (0.16f));
+    g.drawHorizontalLine (juce::roundToInt (midY), waveX0, waveX0 + waveW);
+
     for (size_t i = 0; i < 24; ++i)
     {
         const float amp = juce::jlimit (0.08f, 1.0f, waveHist[i]);
         const float bh  = amp * maxHalfH;
         const float bx  = waveX0 + (float) i * stepX;
         g.setColour (stateCol.withAlpha (0.45f + 0.55f * amp));
-        g.fillRoundedRectangle (bx, midY - bh, juce::jmax (1.8f, stepX - 1.4f), bh * 2.0f, 1.0f);
+        g.fillRoundedRectangle (bx, midY - bh, juce::jmax (2.0f, stepX - 1.5f), bh * 2.0f, 1.0f);
     }
 
-    // 右半分：具体的な入力 dB 数値 ＆ 適正ステータス
-    g.setColour (clipping ? juce::Colour (0xffffb4c0) : juce::Colour (0xffe2e8f0));
+    // 右側：2段階層ステータス（上：INPUT MONITOR、下：実測 dB ＆ 適正判定）
+    const juce::Rectangle<int> txtR (juce::roundToInt (waveX0 + waveW + 10.0f), box.getY() + 4,
+                                     juce::roundToInt (rf.getRight() - (waveX0 + waveW + 16.0f)), box.getHeight() - 8);
+    g.setColour (juce::Colour (0xff64748b));
+    g.setFont (juce::Font (juce::FontOptions (10.0f, juce::Font::bold)));
+    g.drawText ("INPUT LEVEL MONITOR", txtR.withHeight (14), juce::Justification::centredLeft, false);
+
+    g.setColour (clipping ? juce::Colour (0xffffb4c0) : juce::Colour (0xfff1f5f9));
     g.setFont (font);
-    g.drawFittedText (statusText,
-                      juce::Rectangle<int> (juce::roundToInt (waveX0 + waveW + 6.0f), box.getY(),
-                                            juce::roundToInt (rf.getRight() - (waveX0 + waveW + 12.0f)), box.getHeight()),
-                      juce::Justification::centredLeft, 1, 0.85f);
+    g.drawFittedText (statusText, txtR.withTrimmedTop (14), juce::Justification::centredLeft, 1, 0.85f);
 }
 
-// マイクロインタラクション 09：画面上部からスッと降りて知らせる高視認トースト通知ピル
+// 高視認トースト通知ピル
 inline void drawToastNotification (juce::Graphics& g, int canvasW, const juce::String& message,
                                    float visibility01, juce::Colour accentCol, const juce::Font& font)
 {
@@ -591,20 +1304,19 @@ inline void drawToastNotification (juce::Graphics& g, int canvasW, const juce::S
 
     const float v = juce::jlimit (0.0f, 1.0f, visibility01);
     const float ease = 1.0f - std::pow (1.0f - v, 3.0f);
-    const int pillW = juce::jlimit (320, canvasW - 120, font.getStringWidth (message) + 64);
+    const int pillW = juce::jlimit (320, canvasW - 120, juce::GlyphArrangement::getStringWidthInt (font, message) + 64);
     const int pillH = 40;
     const float px  = (float) (canvasW - pillW) * 0.5f;
-    const float py  = -26.0f + ease * 42.0f; // 上端から y=16px へスッとスライドイン
+    const float py  = -26.0f + ease * 42.0f;
 
     const juce::Rectangle<float> r (px, py, (float) pillW, (float) pillH);
-    g.setColour (juce::Colours::black.withAlpha (0.65f * v));
+    g.setColour (juce::Colours::black.withAlpha (0.70f * v));
     g.fillRoundedRectangle (r.translated (0.0f, 4.0f), 20.0f);
-    g.setColour (juce::Colour (0xff161e2e).withAlpha (0.97f * v));
+    g.setColour (juce::Colour (0xff121926).withAlpha (0.97f * v));
     g.fillRoundedRectangle (r, 20.0f);
     g.setColour (accentCol.withAlpha (0.95f * v));
     g.drawRoundedRectangle (r.reduced (0.7f), 20.0f, 1.6f);
 
-    // 左チェックアイコン丸バッジ
     const juce::Point<float> cc (r.getX() + 22.0f, r.getCentreY());
     g.setColour (accentCol.withAlpha (0.24f * v));
     g.fillEllipse (cc.x - 10.0f, cc.y - 10.0f, 20.0f, 20.0f);
@@ -623,7 +1335,7 @@ inline void drawToastNotification (juce::Graphics& g, int canvasW, const juce::S
                       juce::Justification::centredLeft, 1, 0.90f);
 }
 
-// マイクロインタラクション 10：タップ／クリック箇所から広がるクリーン波紋リップル
+// タップ／クリック箇所から広がるクリーン波紋リップル
 inline void drawPressRipple (juce::Graphics& g, juce::Point<float> center, float progress01, juce::Colour col)
 {
     if (progress01 <= 0.0f || progress01 >= 1.0f)

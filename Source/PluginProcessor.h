@@ -1055,16 +1055,16 @@ public:
     }
 
     //== 🕰️ 歴代バージョン呼び出し（世代タイムマシン）＆ 世代別省負荷エコゲート ==
-    // id: 0 = v6.1.0 Vivid Tactile Studio & Reference MIX 最新版, 1..24 = 歴代全25世代（v1.0.0〜v6.0.0）
+    // id: 0 = v6.2.0 Obsidian Acoustic Console 最新版, 1..25 = 歴代全26世代（v1.0.0〜v6.1.1）
     // era: 100(v1.0.0), 130(v1.3.0), 170(v1.7.0), 200(v2.0.0), 240(v2.4.0), 310(v3.1.0),
     //      400(v4.0.0), 433(v4.3.3), 440(v4.4.0), 460(v4.6.0), 480(v4.8.0), 490(v4.9.0),
-    //      500(v5.0.0), 510(v5.1.0), 520(v5.2.0), 530(v5.3.0), 540(v5.4.0), 541(v5.4.1), 550(v5.5.0), 560(v5.6.0), 570(v5.7.0), 580(v5.8.0), 590(v5.9.0), 600(v6.0.0), 610(v6.1.0)
+    //      500(v5.0.0), 510(v5.1.0), 520(v5.2.0), 530(v5.3.0), 540(v5.4.0), 541(v5.4.1), 550(v5.5.0), 560(v5.6.0), 570(v5.7.0), 580(v5.8.0), 590(v5.9.0), 600(v6.0.0), 610(v6.1.1), 620(v6.2.0)
     int   getLegacyVersionId() const noexcept  { return legacyVersionId.load (std::memory_order_relaxed); }
     int   getLegacyVersionEra() const noexcept { return legacyVersionEra.load (std::memory_order_relaxed); }
     void  setLegacyVersionState (int id, int era)
     {
-        legacyVersionId.store (juce::jlimit (0, 24, id), std::memory_order_relaxed);
-        legacyVersionEra.store (juce::jlimit (100, 610, era), std::memory_order_relaxed);
+        legacyVersionId.store (juce::jlimit (0, 25, id), std::memory_order_relaxed);
+        legacyVersionEra.store (juce::jlimit (100, 620, era), std::memory_order_relaxed);
         markStateDirty();
        #if ! VOCALGZZIO_TRIAL
         if (! restoringState && isStandalone())
@@ -2000,7 +2000,7 @@ private:
 
     // ---- 🕰️ 歴代バージョン呼び出し（世代タイムマシン）＆ 世代別省負荷エコゲート ----
     std::atomic<int>   legacyVersionId    { 0 };
-    std::atomic<int>   legacyVersionEra   { 610 };
+    std::atomic<int>   legacyVersionEra   { 620 };
     std::atomic<bool>  legacyEcoGate      { true };
 
     // ---- v5.0.0 柱④：サビ1クリック華やか演出（Chorus Boost） ----

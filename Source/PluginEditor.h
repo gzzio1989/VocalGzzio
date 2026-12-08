@@ -6401,7 +6401,7 @@ public:
         int         ovLayout;       // overviewLayoutMode (0..3)
         int         knobStyle;      // GzzioLnF::s_knobStyle
     };
-    static constexpr int kLegacyVersionCount = 25;
+    static constexpr int kLegacyVersionCount = 26;
     static const LegacyVersionSpec& getLegacyVersionSpec (int id) noexcept;
     void applyLegacyVersion (int versionId, bool keepEcoGate = true);
     void applyReferenceMixPresetByIndex (int refIdx, bool showToast = true);
@@ -6555,6 +6555,8 @@ private:
     juce::Rectangle<int> vividKeyPillRect;
     juce::Rectangle<int> vividWaveCapsuleRect;
     juce::Rectangle<int> vividLearnNoiseRect;
+    juce::Rectangle<int> vividAcousticStageRect;
+    std::array<juce::Point<float>, 4> vividStageNodePts;
     std::array<juce::Rectangle<int>, 5> vividControlHitRects;
     juce::Rectangle<int> vividCoolWarmTrackRect;
     juce::Rectangle<int> vividWedgeRect, vividWheelRect;

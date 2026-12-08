@@ -31,6 +31,10 @@ function(gz_configure_check name)
     target_compile_definitions(${name} PRIVATE _USE_MATH_DEFINES)
     if (MSVC)
         target_compile_options(${name} PRIVATE /utf-8 /EHsc)
+        if (name MATCHES "^dsp_(celestial|sovereign|supreme)_")
+            # 巨大な自己診断ヘッダ群で MSVC Release SSA 最適化が数GB/十数分消費する病理を回避（実行は256標本で0.1秒未満）
+            target_compile_options(${name} PRIVATE /Od /Ob0)
+        endif()
         target_link_options(${name} PRIVATE /STACK:8388608)
     endif()
     set_target_properties(${name} PROPERTIES

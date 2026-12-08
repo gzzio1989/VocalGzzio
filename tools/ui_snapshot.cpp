@@ -111,6 +111,24 @@ int main (int argc, char** argv)
         if (argc > 15 && std::atoi (argv[15]) > 0)
         {
             content.applyReferenceMixPresetByIndex (std::atoi (argv[15]) - 1, argc > 16 && std::atoi (argv[16]) != 0);
+            if (argc > 14 && std::atoi (argv[14]) != 0)
+            {
+                juce::AudioBuffer<float> mixBuf (2, 512);
+                juce::MidiBuffer midiMix;
+                double ph = 0.0;
+                for (int blk = 0; blk < 20; ++blk)
+                {
+                    auto* L = mixBuf.getWritePointer (0);
+                    auto* R = mixBuf.getWritePointer (1);
+                    for (int n = 0; n < 512; ++n)
+                    {
+                        ph += juce::MathConstants<double>::twoPi * 220.0 / 48000.0;
+                        const float s = (float) (0.22 * std::sin (ph) + 0.12 * std::sin (2.0 * ph) + 0.06 * std::sin (3.0 * ph) + 0.03 * std::sin (13.0 * ph));
+                        L[n] = R[n] = s;
+                    }
+                    processor.processBlock (mixBuf, midiMix);
+                }
+            }
         }
         content.resized();
         if (argc > 13 && std::atoi (argv[13]) != 0)
