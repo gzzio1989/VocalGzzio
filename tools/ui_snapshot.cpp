@@ -130,6 +130,12 @@ int main (int argc, char** argv)
                 }
             }
         }
+        if (argc > 17 && std::atoi (argv[17]) != 0)
+        {
+            const int srFlag = std::atoi (argv[17]);
+            processor.setSyncroomLiveMode (true);
+            processor.setAutoMcMode (srFlag == 2 ? 2 : 1);
+        }
         content.resized();
         if (argc > 13 && std::atoi (argv[13]) != 0)
         {

@@ -98,6 +98,7 @@ struct ReferenceMixPresetDef
     bool  harmonyOn;
     float harmonyMix;
     int   jpopPolish; // 0=OFF, 1=Modern Bright, 2=Silk Ballad
+    bool  syncroomOn { false }; // v6.3.0: SYNCROOM 0.0ms 合奏＆MC自動ドライ＆-1.0dBTPガード連動
 };
 
 inline constexpr ReferenceMixPresetDef kRefMixPresets[] =
@@ -155,7 +156,18 @@ inline constexpr ReferenceMixPresetDef kRefMixPresets[] =
       38.0f, 44.0f, 9.0f, 120.0f, 36.0f, 22.0f, 28.0f,
       3, 20.0f, 54.0f, 42.0f,
       44.0f, 32.0f, 34.0f, 16.0f, 26.0f, 28.0f, 28.0f,
-      38.0f, 66.0f, 72.0f, 38.0f, true, true, 24.0f, 1 }
+      38.0f, 66.0f, 72.0f, 38.0f, true, true, 24.0f, 1, false },
+
+    { "06 SYNCROOM合奏", "06 SYNCROOM Live",
+      "MIX 06｜SYNCROOM 合奏ゼロ遅延＆配信ガード（バンド貫通・MC自動ドライ・サビ不割-1dBTP）",
+      "MIX 06 | SYNCROOM 0.0ms Band Session & Stream Guard (Auto-MC Dry & -1dBTP Ceiling)",
+      "追加遅延0.00ms固定でドラム・歪みギターに埋もれない2.85kHz声ポケット、Aメロ自動浮上ライダー、曲終わりに喋り出すと残響を自動で絞るMC自動ドライ、サビ絶叫でも絶対に割れない-1.0dBTP天井ガードを一括起動します。",
+      "Locks 0.00ms zero latency for live SYNCROOM sessions: 115Hz bleed cut, 2.85kHz band pocket, quiet-verse rider, hands-free Auto-MC reverb ducking, and -1.0 dBTP chorus clip guard.",
+      118.0f, -3.8f, -1.6f, 4.2f, 3.0f, 14.0f,
+      42.0f, 50.0f, 7.0f, 96.0f, 40.0f, 18.0f, 30.0f,
+      2, 14.0f, 32.0f, 46.0f,
+      46.0f, 32.0f, 28.0f, 12.0f, 18.0f, 22.0f, 34.0f,
+      30.0f, 64.0f, 54.0f, 16.0f, true, false, 0.0f, 1, true }
 };
 inline constexpr int kNumRefMixPresets = (int) (sizeof (kRefMixPresets) / sizeof (kRefMixPresets[0]));
 

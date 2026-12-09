@@ -1521,7 +1521,7 @@ void VocalGzzioContent::updateOverviewVisibility()
     }
 
     // 🕰️ v4.0.0 / v4.3.3 初代・3ステップ総合画面再現 (v4.2.0_overview.png / v4.3.3_overview.png 完全一致)
-    const int eraNow = processor.getLegacyEcoGate() ? processor.getLegacyVersionEra() : 620;
+    const int eraNow = processor.getLegacyEcoGate() ? processor.getLegacyVersionEra() : 630;
     const bool isClassicV4 = (eraNow <= 433 && ! showAllKnobs);
     outVolK.slider.setVisible (! isClassicV4);
     outVolK.label .setVisible (! isClassicV4);
@@ -1798,7 +1798,7 @@ void VocalGzzioContent::refreshOverviewText()
 {
     overviewHint.clear();
     finishPresetBox.setTooltip (language->T ("目的から仕上がりを選びます。音色・音量の整え方・残響が一緒に変わります。入力音量と出力音量、ノイズ学習、音程の設定は保持します。", "Choose a complete tone, dynamics and ambience recipe. Input/output gain, noise learning and pitch settings are preserved."));
-    const int eraTxt = processor.getLegacyEcoGate() ? processor.getLegacyVersionEra() : 620;
+    const int eraTxt = processor.getLegacyEcoGate() ? processor.getLegacyVersionEra() : 630;
     learnButton.setButtonText ((! isOverview() && eraTxt <= 240 && ! showAllKnobs)
                                    ? juce::String ("LEARN")
                                    : language->T ("ノイズを測る", "Learn noise"));
@@ -3235,7 +3235,7 @@ void VocalGzzioContent::paintOverview (juce::Graphics& dstG)
             fitText (g, label, ri.reduced (2, 0), juce::Justification::centred, 13.5f, active);
         };
 
-        const int pillEraNow = processor.getLegacyEcoGate() ? processor.getLegacyVersionEra() : 620;
+        const int pillEraNow = processor.getLegacyEcoGate() ? processor.getLegacyVersionEra() : 630;
         if (! knobInnerArtOn && ! archPillRects[0].isEmpty() && ! archPillRects[3].isEmpty() && Palette::panel.getPerceivedBrightness() <= 0.55f)
         {
             const auto tray1 = archPillRects[0].getUnion (archPillRects[3]).expanded (3, 3).toFloat();
@@ -7440,6 +7440,7 @@ void VocalGzzioContent::applyReferenceMixPresetByIndex (int refIdx, bool showToa
         }
     });
     processor.setJpopPolishMode (rm.jpopPolish);
+    processor.setSyncroomLiveMode (rm.syncroomOn);
     processor.apvts.state.setProperty ("ui_ref_mix_preset", refIdx + 1, nullptr);
     vividActiveRefMix = refIdx;
     vividActiveScene  = (refIdx == 1) ? 1 : 0;
@@ -7467,6 +7468,8 @@ void VocalGzzioContent::resizedVividHeroOverview()
     vividKeyPillRect        = {};
     vividWaveCapsuleRect    = {};
     vividAcousticStageRect  = {};
+    vividSyncroomPillRect   = {};
+    vividAutoMcPillRect     = {};
     for (auto& r : vividRefMixPillRects) r = {};
 
     if (themeMode == 2)
@@ -7530,7 +7533,7 @@ void VocalGzzioContent::resizedVividHeroOverview()
         // =====================================================================
         // ★ v6.2.0 OBSIDIAN ACOUSTIC CONSOLE — 12px 建築グリッド精密配置 (1582 x 892)
         // =====================================================================
-        const bool isV611BackNum = (processor.getLegacyVersionId() == 1 && processor.getLegacyVersionEra() == 610);
+        const bool isV611BackNum = (processor.getLegacyVersionId() > 0 && processor.getLegacyVersionEra() == 610);
 
         // Row 1: 統合スタジオヘッダー（y = 14..52, 凹型セグメントドック3基＋主役CTA）
         vividBrandVerRect = { 28, 14, 242, 38 };
@@ -7591,6 +7594,13 @@ void VocalGzzioContent::resizedVividHeroOverview()
         else
         {
             vividAcousticStageRect  = { 28, 126, 1196, 224 };
+            const bool hasV630Hud   = (processor.getLegacyVersionId() == 0 || processor.getLegacyVersionEra() >= 630);
+            if (hasV630Hud)
+            {
+                // screen = (36, 134, 1180, 208), pitchPill = (46, 140, 172, 22)
+                vividSyncroomPillRect = { 226, 140, 178, 22 };
+                vividAutoMcPillRect   = { 410, 140, 156, 22 };
+            }
             const int modY = 362, modH = 310;
             vividLearnNoiseRect     = { 216, modY + 7, 92, 22 };
             vividControlHitRects[0] = { 28,  modY + 34, 290, modH - 34 }; // Module 01: クリーン
@@ -7631,7 +7641,7 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
     const int seasonIdx = themePainter.getActiveSeasonIndex();
     const bool isSeasons = (themeMode == 2);
     const bool en = language->english;
-    const bool isV611BackNum = (! isSeasons && processor.getLegacyVersionId() == 1 && processor.getLegacyVersionEra() == 610);
+    const bool isV611BackNum = (! isSeasons && processor.getLegacyVersionId() > 0 && processor.getLegacyVersionEra() == 610);
 
     // 1. 静的ハードウェアシャーシ・バックドロップキャッシュ（平常時GPU負荷ゼロ）
     const OverviewBackdropKey wantKey {
@@ -8230,7 +8240,7 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
         drawCrispText (en ? "PRESET BROWSER" : juce::String::fromUTF8 ("3軸パレット・試聴"),
                        { vividPaletteBtnRect.getX() + 10, vividPaletteBtnRect.getY() + 6 + (int) palDepth, vividPaletteBtnRect.getWidth() - 20, 14 },
                        10.5f, juce::Colour (0xfffbbf24), true, juce::Justification::centredLeft);
-        drawCrispText (language->T ("全プリセット (83) ▼", "All Presets (83) ▼"),
+        drawCrispText (language->T ("全プリセット (84) ▼", "All Presets (84) ▼"),
                        { vividPaletteBtnRect.getX() + 10, vividPaletteBtnRect.getY() + 22 + (int) palDepth, vividPaletteBtnRect.getWidth() - 16, 24 },
                        14.0f, juce::Colours::white, true, juce::Justification::centredLeft);
 
@@ -8379,13 +8389,20 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
         sp.truePeakDb   = processor.getCarbonTruePeakDbtp();
         sp.compGrDb     = processor.getGainReductionDb();
         sp.deessGrDb    = processor.getCarbonDeEssGrDb();
-        sp.pitchOn      = (rawVal ("at_on", 1.0f) > 0.5f) && (rawVal ("mod_henshin", 1.0f) > 0.5f);
+        sp.pitchOn      = (rawVal ("at_on", 1.0f) > 0.5f) && (rawVal ("mod_henshin", 1.0f) > 0.5f) && ! processor.getSyncroomLiveMode();
         sp.harmonyOn    = harmonyOn;
+        sp.showSyncroomControls = (processor.getLegacyVersionId() == 0 || processor.getLegacyVersionEra() >= 630);
+        sp.syncroomOn   = sp.showSyncroomControls && processor.getSyncroomLiveMode();
+        sp.autoMcMode   = sp.showSyncroomControls ? processor.getAutoMcMode() : 0;
+        sp.mcTalkActive = sp.showSyncroomControls && processor.isAutoMcTalkActive();
+        sp.syncRiderDb  = processor.getSyncroomRiderDb();
+        sp.syncGuardDb  = processor.getSyncroomGuardGrDb();
         sp.english      = en;
-        if (vividActiveRefMix >= 0 && vividActiveRefMix < 5)
+        if (vividActiveRefMix >= 0 && vividActiveRefMix < gzzio::kNumRefMixPresets)
         {
             const auto& rm = gzzio::kRefMixPresets[vividActiveRefMix];
             sp.activeMixLabel = juce::String::fromUTF8 (en ? rm.nameEn : rm.name);
+            sp.activeMixShort = juce::String::fromUTF8 (en ? rm.shortNameEn : rm.shortNameJa);
         }
 
         const int activeNodeDrag = (vividDragging >= 10 && vividDragging <= 13) ? (vividDragging - 10)
@@ -8685,7 +8702,37 @@ bool VocalGzzioContent::handleVividHeroMouseDown (juce::Point<int> pt)
         }
     };
 
-    // 1. ブランド・歴代タイムマシン
+    // 1. ブランド・歴代タイムマシン ＆ v6.3.0 SYNCROOM 0ms / MC自動ドライ HUD カプセル
+    if (! vividSyncroomPillRect.isEmpty() && vividSyncroomPillRect.expanded (2, 3).contains (pt))
+    {
+        triggerVividRipple (pt, juce::Colour (0xff10e89e));
+        const bool next = ! processor.getSyncroomLiveMode();
+        processor.setSyncroomLiveMode (next);
+        showVividToast (next
+            ? language->T ("SYNCROOM 0.0ms 合奏モード ON — 追加遅延ゼロ・2.85kHzバンド抜け・Aメロ浮上・-1.0dBTP不割ガード起動",
+                           "SYNCROOM 0.0ms Live Mode ON — Zero latency, Band Pocket, Rider & -1.0 dBTP Guard active")
+            : language->T ("SYNCROOM 0.0ms 合奏モード OFF — 通常スタジオ処理へ戻しました",
+                           "SYNCROOM 0.0ms Live Mode OFF"),
+            juce::Colour (0xff10e89e));
+        repaint();
+        return true;
+    }
+    if (! vividAutoMcPillRect.isEmpty() && vividAutoMcPillRect.expanded (2, 3).contains (pt))
+    {
+        triggerVividRipple (pt, juce::Colour (0xff00d8ff));
+        processor.cycleAutoMcMode();
+        const int mc = processor.getAutoMcMode();
+        const juce::String msg = (mc == 1)
+            ? language->T ("MC自動ドライ ON — 歌い終わって喋り出すと残響を自動で -18dB 絞り、歌い出すと自動で戻ります",
+                           "Auto-MC Talk Dry ON — Automatically ducks reverb when speaking between songs")
+            : (mc == 2)
+                ? language->T ("MCトーク固定 DRY — 曲間トーク用に残響をロック減衰しました（もう一度押すと解除）",
+                               "MC Talk Dry LOCKED — Reverb muted for inter-song chat")
+                : language->T ("MC自動ドライ OFF — 常時リバーブ有効", "Auto-MC Talk Dry OFF");
+        showVividToast (msg, mc == 2 ? juce::Colour (0xfff97316) : juce::Colour (0xff00d8ff));
+        repaint();
+        return true;
+    }
     if (! vividBrandVerRect.isEmpty() && vividBrandVerRect.expanded (4, 4).contains (pt))
     {
         triggerVividRipple (pt, juce::Colour (0xff38bdf8));
@@ -9702,9 +9749,9 @@ public:
 
         if (activeTab == 0)
         {
-            addColumnGroup (0, language->T ("01 歌ってみた・弾き語り リファレンス名盤MIX（5種・1クリック再現）",
-                                            "01 Reference Vocal MIX Recipes (5 Complete Setups)"),
-                            0, gzzio::kNumRefMixPresets, 76, 8, 32);
+            addColumnGroup (0, language->T ("01 歌ってみた・弾き語り・SYNCROOM リファレンスMIX（6種・1クリック再現）",
+                                            "01 Reference Vocal & SYNCROOM MIX Recipes (6 Complete Setups)"),
+                            0, gzzio::kNumRefMixPresets, 64, 6, 32);
             addColumnGroup (1, language->T ("02 基本の目的別・全体仕上がり（6種）",
                                             "02 Standard Quick Finish Presets (6 Types)"),
                             gzzio::kNumRefMixPresets, gzzio::kNumRefMixPresets + gzzio::kNumFinishPresets, 64, 6, 32);
@@ -10057,14 +10104,14 @@ public:
 
         // ---- 2. 5カテゴリ切替タブバー (y = 46..92, 26.5px太字) ----
         static const char* const kTabJa[5] = {
-            "名盤MIX・仕上がり (11)",
+            "名盤MIX・仕上がり (12)",
             "01 声質・発声・悩み (20)",
             "02 マイク・環境補正 (20)",
             "03 曲調・ジャンル (20)",
             "04 ボイチェン・演出 (12)"
         };
         static const char* const kTabEn[5] = {
-            "Ref MIX & Finish (11)",
+            "Ref MIX & Finish (12)",
             "01 Voice & Fix (20)",
             "02 Mic & Room (20)",
             "03 Genre & Style (20)",

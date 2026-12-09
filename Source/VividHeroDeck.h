@@ -275,7 +275,14 @@ struct AcousticStageParams
     float deessGrDb    { 0.0f };
     bool  pitchOn      { true };
     bool  harmonyOn    { false };
+    bool  showSyncroomControls { true };
+    bool  syncroomOn   { false };
+    int   autoMcMode   { 0 }; // 0=OFF, 1=AUTO(歌⇔MC自動), 2=LOCK(MC固定)
+    bool  mcTalkActive { false };
+    float syncRiderDb  { 0.0f };
+    float syncGuardDb  { 0.0f };
     juce::String activeMixLabel;
+    juce::String activeMixShort;
     bool  english      { false };
 };
 
@@ -385,7 +392,18 @@ inline void drawVocalAcousticStage (juce::Graphics& g, juce::Rectangle<float> bo
         const float airT     = 1.0f / (1.0f + std::pow (9200.0f / hz, 2.4f));
         const float airShelf = (p.airDb * 0.85f + (p.silkPct - 40.0f) * 0.055f + (0.5f - p.coolWarmNorm) * 2.4f) * airT;
 
-        return juce::jlimit (-11.8f, 11.2f, hpDb + warmBell + mudDip + presBell + sibGuard + airShelf);
+        // ⑤ v6.3.0 SYNCROOM 合奏モード有効時：115 Hz カブリ除去 ＋ 2.85 kHz バンド貫通ポケット (+2.4 dB)
+        float syncDelta = 0.0f;
+        if (p.syncroomOn)
+        {
+            const float srHp = 115.0f / juce::jmax (20.0f, hz);
+            const float srCut = -4.2f * std::pow (srHp, 2.2f) / (1.0f + std::pow (srHp, 1.4f));
+            const float dBand = std::log2 (hz / 2850.0f);
+            const float srPkt = 2.4f * std::exp (-0.5f * (dBand * dBand) / (0.58f * 0.58f));
+            syncDelta = srCut + srPkt;
+        }
+
+        return juce::jlimit (-11.8f, 11.2f, hpDb + warmBell + mudDip + presBell + sibGuard + airShelf + syncDelta);
     };
 
     // 3. 背景 52バンド・リアルタイム歌声倍音スペクトラムピラー
@@ -428,9 +446,33 @@ inline void drawVocalAcousticStage (juce::Graphics& g, juce::Rectangle<float> bo
         }
     }
 
-    // 4. 空間残響ハローリボン（spaceNorm に応じてメインカーブ上方に広がる立体余韻ヴェール）
+    // 4. 空間残響ハローリボン（spaceNorm に応じてメインカーブ上方に広がる立体余韻ヴェール / MCドライ時は自動減衰！）
     constexpr int kPts = 140;
-    if (p.spaceNorm > 0.02f)
+    const float effSpaceNorm = p.spaceNorm * (p.mcTalkActive ? 0.15f : 1.0f);
+    if (p.syncroomOn)
+    {
+        // SYNCROOM 2.85kHz バンド貫通ポケット帯域オーラ ＆ -1.0 dBTP サビ絶対不割レーザーガードライン
+        const float pktX0 = hzToX (1800.0f), pktX1 = hzToX (4200.0f);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff10e89e).withAlpha (0.09f), (pktX0 + pktX1) * 0.5f, plot.getY(),
+                                                 juce::Colours::transparentBlack, (pktX0 + pktX1) * 0.5f, plot.getBottom(), false));
+        g.fillRoundedRectangle (pktX0, plot.getY() + 2.0f, pktX1 - pktX0, plot.getHeight() - 4.0f, 6.0f);
+
+        const float ceilY = dbToY (8.2f);
+        g.setColour (juce::Colour (0xfff59e0b).withAlpha (0.62f));
+        for (float dx = plot.getX(); dx < plot.getRight() - 8.0f; dx += 10.0f)
+            g.drawHorizontalLine (juce::roundToInt (ceilY), dx, juce::jmin (plot.getRight(), dx + 6.0f));
+
+        const juce::Rectangle<float> guardTag (plot.getRight() - 236.0f, ceilY - 15.0f, 232.0f, 14.0f);
+        g.setColour (juce::Colour (0xff090e18).withAlpha (0.88f));
+        g.fillRoundedRectangle (guardTag, 4.0f);
+        g.setColour (juce::Colour (0xfffbbf24));
+        g.setFont (hudSmallFont);
+        const juce::String guardLbl = p.english
+            ? juce::String ("0.0ms SYNCROOM  ·  -1.0 dBTP GUARD")
+            : juce::String::fromUTF8 ("SYNCROOM 0.0ms  ·  -1.0 dBTP サビ不割ガード");
+        g.drawText (guardLbl, guardTag.toNearestInt().reduced (4, 0), juce::Justification::centredRight, false);
+    }
+    if (effSpaceNorm > 0.02f)
     {
         juce::Path haloPath;
         for (int i = 0; i <= kPts; ++i)
@@ -438,13 +480,13 @@ inline void drawVocalAcousticStage (juce::Graphics& g, juce::Rectangle<float> bo
             const float t  = (float) i / (float) kPts;
             const float hz = 40.0f * std::pow (20000.0f / 40.0f, t);
             const float x  = plot.getX() + t * plot.getWidth();
-            const float haloLiftDb = p.spaceNorm * (1.4f + 4.4f * std::sin (juce::jlimit (0.0f, 1.0f, (t - 0.12f) / 0.82f) * juce::MathConstants<float>::pi));
+            const float haloLiftDb = effSpaceNorm * (1.4f + 4.4f * std::sin (juce::jlimit (0.0f, 1.0f, (t - 0.12f) / 0.82f) * juce::MathConstants<float>::pi));
             const float y  = dbToY (evalCurveDb (hz) + haloLiftDb);
             if (i == 0) haloPath.startNewSubPath (x, y); else haloPath.lineTo (x, y);
         }
-        g.setColour (juce::Colour (0xff818cf8).withAlpha (0.14f + 0.26f * p.spaceNorm));
+        g.setColour (juce::Colour (0xff818cf8).withAlpha (0.14f + 0.26f * effSpaceNorm));
         g.strokePath (haloPath, juce::PathStrokeType (3.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-        g.setColour (juce::Colour (0xffc4b5fd).withAlpha (0.24f + 0.32f * p.spaceNorm));
+        g.setColour (juce::Colour (0xffc4b5fd).withAlpha (0.24f + 0.32f * effSpaceNorm));
         g.strokePath (haloPath, juce::PathStrokeType (1.2f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
 
@@ -568,7 +610,8 @@ inline void drawVocalAcousticStage (juce::Graphics& g, juce::Rectangle<float> bo
             pitchCol = p.pitchOn ? juce::Colour (0xff38bdf8) : juce::Colour (0xff64748b);
         }
 
-        const juce::Rectangle<float> pitchPill (hudBar.getX() + 10.0f, hudBar.getY() + 6.0f, 198.0f, 22.0f);
+        const juce::Rectangle<float> pitchPill (hudBar.getX() + 10.0f, hudBar.getY() + 6.0f,
+                                                p.showSyncroomControls ? 172.0f : 198.0f, 22.0f);
         g.setColour (pitchCol.withAlpha (0.14f));
         g.fillRoundedRectangle (pitchPill, 6.0f);
         g.setColour (pitchCol.withAlpha (0.55f));
@@ -577,19 +620,87 @@ inline void drawVocalAcousticStage (juce::Graphics& g, juce::Rectangle<float> bo
         g.fillEllipse (pitchPill.getX() + 8.0f, pitchPill.getCentreY() - 3.2f, 6.4f, 6.4f);
         g.setColour (juce::Colour (0xfff1f5f9));
         g.setFont (hudBoldFont);
-        g.drawText (pitchStr, pitchPill.toNearestInt().withTrimmedLeft (20).reduced (4, 0), juce::Justification::centredLeft, false);
+        g.drawText (pitchStr, pitchPill.toNearestInt().withTrimmedLeft (19).reduced (3, 0), juce::Justification::centredLeft, false);
 
-        // 中央左: アクティブ音響エンジン＆選択中MIX表示
-        g.setColour (juce::Colour (0xff94a3b8));
-        g.setFont (hudBoldFont);
-        const juce::String stageTitle = p.activeMixLabel.isNotEmpty()
-            ? p.activeMixLabel
-            : (p.english ? juce::String::fromUTF8 ("VOCAL ACOUSTIC STAGE  ·  CARBON 64-BIT DSP")
-                         : juce::String::fromUTF8 ("歌声ライブ音響ステージ  ·  4ノード直接ドラッグ対応"));
-        g.drawText (stageTitle,
-                    juce::Rectangle<int> (juce::roundToInt (pitchPill.getRight() + 12.0f), juce::roundToInt (hudBar.getY() + 5.0f),
-                                          390, 24),
-                    juce::Justification::centredLeft, false);
+        if (p.showSyncroomControls)
+        {
+            // v6.3.0: ① [ ⚡ SYNCROOM 0ms 合奏 ] ワンクリック・ゼロ遅延セッションカプセル
+            const juce::Rectangle<float> srPill (pitchPill.getRight() + 8.0f, hudBar.getY() + 6.0f, 178.0f, 22.0f);
+            const juce::Colour srAcc = p.syncroomOn ? juce::Colour (0xff10e89e) : juce::Colour (0xff38bdf8);
+            if (p.syncroomOn)
+            {
+                g.setGradientFill (juce::ColourGradient (juce::Colour (0xff064e3b), srPill.getX(), srPill.getY(),
+                                                         juce::Colour (0xff0b2e3c), srPill.getRight(), srPill.getBottom(), false));
+                g.fillRoundedRectangle (srPill, 6.0f);
+                g.setColour (juce::Colour (0xff10e89e));
+                g.drawRoundedRectangle (srPill.reduced (0.5f), 6.0f, 1.4f);
+            }
+            else
+            {
+                g.setColour (juce::Colour (0xff0f1726));
+                g.fillRoundedRectangle (srPill, 6.0f);
+                g.setColour (juce::Colour (0xff27364f));
+                g.drawRoundedRectangle (srPill.reduced (0.5f), 6.0f, 1.0f);
+            }
+            g.setColour (p.syncroomOn ? juce::Colour (0xff10e89e) : juce::Colour (0xff475569));
+            g.fillEllipse (srPill.getX() + 8.0f, srPill.getCentreY() - 3.2f, 6.4f, 6.4f);
+            g.setColour (p.syncroomOn ? juce::Colours::white : juce::Colour (0xffcbd5e1));
+            g.setFont (hudBoldFont);
+            const juce::String srTxt = p.english
+                ? (p.syncroomOn ? "SYNCROOM 0.0ms ON" : "SYNCROOM 0ms")
+                : (p.syncroomOn ? juce::String::fromUTF8 ("SYNCROOM 0.0ms 合奏") : juce::String::fromUTF8 ("SYNCROOM 0ms 合奏"));
+            g.drawText (srTxt, srPill.toNearestInt().withTrimmedLeft (18).reduced (3, 0), juce::Justification::centredLeft, false);
+
+            // v6.3.0: ② [ 🎙 MC自動ドライ ] 歌⇔トーク残響自動カットカプセル
+            const juce::Rectangle<float> mcPill (srPill.getRight() + 6.0f, hudBar.getY() + 6.0f, 156.0f, 22.0f);
+            const juce::Colour mcCol = (p.autoMcMode == 2) ? juce::Colour (0xfff97316)
+                                     : (p.autoMcMode == 1) ? (p.mcTalkActive ? juce::Colour (0xfffbbf24) : juce::Colour (0xff00d8ff))
+                                                           : juce::Colour (0xff475569);
+            g.setColour (p.autoMcMode > 0 ? mcCol.withAlpha (0.18f) : juce::Colour (0xff0f1726));
+            g.fillRoundedRectangle (mcPill, 6.0f);
+            g.setColour (p.autoMcMode > 0 ? mcCol.withAlpha (0.85f) : juce::Colour (0xff27364f));
+            g.drawRoundedRectangle (mcPill.reduced (0.5f), 6.0f, p.autoMcMode > 0 ? 1.3f : 1.0f);
+            g.setColour (mcCol);
+            g.fillEllipse (mcPill.getX() + 8.0f, mcPill.getCentreY() - 3.2f, 6.4f, 6.4f);
+
+            juce::String mcTxt;
+            if (p.autoMcMode == 2)
+                mcTxt = p.english ? "MC TALK: DRY" : juce::String::fromUTF8 ("MCトーク固定 DRY");
+            else if (p.autoMcMode == 1)
+                mcTxt = p.mcTalkActive ? (p.english ? "AUTO: MC DRY" : juce::String::fromUTF8 ("MC自動: トークDRY"))
+                                       : (p.english ? "AUTO-MC: SING" : juce::String::fromUTF8 ("MC自動: 歌唱中"));
+            else
+                mcTxt = p.english ? "Auto-MC: OFF" : juce::String::fromUTF8 ("MC自動ドライ: OFF");
+
+            g.setColour (p.autoMcMode > 0 ? juce::Colours::white : juce::Colour (0xff94a3b8));
+            g.setFont (hudBoldFont);
+            g.drawText (mcTxt, mcPill.toNearestInt().withTrimmedLeft (18).reduced (3, 0), juce::Justification::centredLeft, false);
+
+            // 中央ショートMIXラベル
+            g.setColour (juce::Colour (0xff94a3b8));
+            g.setFont (hudSmallFont);
+            const juce::String mixBadge = p.activeMixShort.isNotEmpty()
+                ? p.activeMixShort
+                : (p.english ? juce::String ("CARBON DSP") : juce::String::fromUTF8 ("4ノード直接操作"));
+            g.drawText (mixBadge,
+                        juce::Rectangle<int> (juce::roundToInt (mcPill.getRight() + 8.0f), juce::roundToInt (hudBar.getY() + 5.0f),
+                                              108, 24),
+                        juce::Justification::centredLeft, false);
+        }
+        else
+        {
+            // v6.2.0 バックナンバー再現時
+            g.setColour (juce::Colour (0xff94a3b8));
+            g.setFont (hudBoldFont);
+            const juce::String stageTitle = p.activeMixLabel.isNotEmpty()
+                ? p.activeMixLabel
+                : (p.english ? juce::String::fromUTF8 ("VOCAL ACOUSTIC STAGE  ·  CARBON 64-BIT DSP")
+                             : juce::String::fromUTF8 ("歌声ライブ音響ステージ  ·  4ノード直接ドラッグ対応"));
+            g.drawText (stageTitle,
+                        juce::Rectangle<int> (juce::roundToInt (pitchPill.getRight() + 12.0f), juce::roundToInt (hudBar.getY() + 5.0f),
+                                              390, 24),
+                        juce::Justification::centredLeft, false);
+        }
 
         // 右: ITU-R BS.1770-4 LUFS / True Peak / Comp GR / Air De-Ess GR 4連精密チップ
         struct TeleChip { juce::String lbl; juce::String val; juce::Colour col; };
@@ -602,9 +713,10 @@ inline void drawVocalAcousticStage (juce::Graphics& g, juce::Rectangle<float> bo
             { "DE-ESS", "-" + juce::String ( std::abs (p.deessGrDb), 1) + " dB", juce::Colour (0xffa78bfa) }
         };
         float cxRight = hudBar.getRight() - 10.0f;
+        const float cw = p.showSyncroomControls ? 124.0f : 132.0f;
+        const float cGap = p.showSyncroomControls ? 5.0f : 6.0f;
         for (int cIdx = 3; cIdx >= 0; --cIdx)
         {
-            const float cw = 132.0f;
             const juce::Rectangle<float> cr (cxRight - cw, hudBar.getY() + 6.0f, cw, 22.0f);
             g.setColour (juce::Colour (0xff0f1624));
             g.fillRoundedRectangle (cr, 5.5f);
@@ -613,12 +725,12 @@ inline void drawVocalAcousticStage (juce::Graphics& g, juce::Rectangle<float> bo
 
             g.setColour (juce::Colour (0xff64748b));
             g.setFont (hudSmallFont);
-            g.drawText (chips[cIdx].lbl, cr.toNearestInt().withWidth (48).withTrimmedLeft (6), juce::Justification::centredLeft, false);
+            g.drawText (chips[cIdx].lbl, cr.toNearestInt().withWidth (46).withTrimmedLeft (5), juce::Justification::centredLeft, false);
 
             g.setColour (chips[cIdx].col);
             g.setFont (hudBoldFont);
-            g.drawText (chips[cIdx].val, cr.toNearestInt().withTrimmedLeft (46).withTrimmedRight (6), juce::Justification::centredRight, false);
-            cxRight -= (cw + 6.0f);
+            g.drawText (chips[cIdx].val, cr.toNearestInt().withTrimmedLeft (44).withTrimmedRight (5), juce::Justification::centredRight, false);
+            cxRight -= (cw + cGap);
         }
     }
 
