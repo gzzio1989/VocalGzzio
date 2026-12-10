@@ -16,7 +16,7 @@ set(gz_integration_tests
     dsp_sovereign_safety_lightweight_and_dedup_audit dsp_sovereign_soul_studio_and_streamer_audit ui_sovereign_horology_wcag_and_layout_audit
     dsp_celestial_safety_lightweight_and_dedup_audit dsp_celestial_soul_studio_and_streamer_audit ui_celestial_horology_wcag_and_layout_audit
     dsp_v570_karte_and_purifier dsp_v580_reaper_crackle_and_cpu dsp_v590_broken_mic_safu dsp_v590_singing_skill_upgrade dsp_v590_longrun_safu_audit
-    dsp_v600_carbon_masterpiece_audit dsp_v630_syncroom_broadcast_audit)
+    dsp_v600_carbon_masterpiece_audit dsp_v630_syncroom_broadcast_audit dsp_v640_syncroom_antihowl_bleed_audit)
 if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/dsp_dnquality.cpp")
     list(APPEND gz_integration_tests dsp_dnquality)
 endif()

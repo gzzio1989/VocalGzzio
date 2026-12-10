@@ -135,6 +135,7 @@ int main (int argc, char** argv)
             const int srFlag = std::atoi (argv[17]);
             processor.setSyncroomLiveMode (true);
             processor.setAutoMcMode (srFlag == 2 ? 2 : 1);
+            processor.setSyncroomGuardMode (srFlag == 3 ? 2 : 1);
         }
         content.resized();
         if (argc > 13 && std::atoi (argv[13]) != 0)

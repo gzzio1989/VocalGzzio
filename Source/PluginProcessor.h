@@ -1056,14 +1056,14 @@ public:
     }
 
     //== 🕰️ 歴代バージョン呼び出し（世代タイムマシン）＆ 世代別省負荷エコゲート ==
-    // id: 0 = v6.3.0 Obsidian Acoustic Console & SYNCROOM Live 最新版, 1..26 = 歴代全27世代（v1.0.0〜v6.2.0）
-    // era: 100(v1.0.0) .. 610(v6.1.1), 620(v6.2.0), 630(v6.3.0)
+    // id: 0 = v6.4.0 Obsidian Acoustic Console & SYNCROOM Anti-Howl Live 最新版, 1..27 = 歴代全28世代（v1.0.0〜v6.3.0）
+    // era: 100(v1.0.0) .. 610(v6.1.1), 620(v6.2.0), 630(v6.3.0), 640(v6.4.0)
     int   getLegacyVersionId() const noexcept  { return legacyVersionId.load (std::memory_order_relaxed); }
     int   getLegacyVersionEra() const noexcept { return legacyVersionEra.load (std::memory_order_relaxed); }
     void  setLegacyVersionState (int id, int era)
     {
-        legacyVersionId.store (juce::jlimit (0, 26, id), std::memory_order_relaxed);
-        legacyVersionEra.store (juce::jlimit (100, 630, era), std::memory_order_relaxed);
+        legacyVersionId.store (juce::jlimit (0, 27, id), std::memory_order_relaxed);
+        legacyVersionEra.store (juce::jlimit (100, 640, era), std::memory_order_relaxed);
         markStateDirty();
        #if ! VOCALGZZIO_TRIAL
         if (! restoringState && isStandalone())
@@ -1185,13 +1185,15 @@ public:
     }
     void  toggleDawLiveEcoMode() noexcept         { setDawLiveEcoMode (! getDawLiveEcoMode()); }
 
-    // v6.3.0 新機能：⚡ SYNCROOM 0.0ms 合奏配信モード ＆ 🎙 MC自動ドライ（歌⇔トーク自動判別残響減衰）
+    // v6.3.0 / v6.4.0 新機能：⚡ SYNCROOM 0.0ms 合奏配信 ＆ 🎙 MC自動ドライ ＆ 🛡️ ハウリング・音漏れクリック防御・相手タイト送り
     bool  getSyncroomLiveMode() const noexcept    { return syncroomLiveMode.load (std::memory_order_relaxed); }
     void  setSyncroomLiveMode (bool on) noexcept
     {
         syncroomLiveMode.store (on, std::memory_order_relaxed);
         if (on && autoMcMode.load (std::memory_order_relaxed) == 0)
             autoMcMode.store (1, std::memory_order_relaxed);
+        if (on && syncroomGuardMode.load (std::memory_order_relaxed) == 0)
+            syncroomGuardMode.store (1, std::memory_order_relaxed);
         markStateDirty();
     }
     void  toggleSyncroomLiveMode() noexcept       { setSyncroomLiveMode (! getSyncroomLiveMode()); }
@@ -1202,10 +1204,21 @@ public:
         markStateDirty();
     }
     void  cycleAutoMcMode() noexcept              { setAutoMcMode ((getAutoMcMode() + 1) % 3); }
+    int   getSyncroomGuardMode() const noexcept   { return syncroomGuardMode.load (std::memory_order_relaxed); }
+    void  setSyncroomGuardMode (int mode) noexcept
+    {
+        syncroomGuardMode.store (juce::jlimit (0, 2, mode), std::memory_order_relaxed);
+        markStateDirty();
+    }
+    void  cycleSyncroomGuardMode() noexcept       { setSyncroomGuardMode ((getSyncroomGuardMode() + 1) % 3); }
     float getSyncroomRiderDb() const noexcept     { return meterSyncroomRiderDb.load (std::memory_order_relaxed); }
     float getSyncroomGuardGrDb() const noexcept   { return meterSyncroomGuardGrDb.load (std::memory_order_relaxed); }
     float getSyncroomReverbScale() const noexcept { return meterSyncroomRevScale.load (std::memory_order_relaxed); }
+    float getSyncroomHowlNotchHz() const noexcept { return meterSyncroomHowlHz.load (std::memory_order_relaxed); }
+    float getSyncroomHowlCutDb() const noexcept   { return meterSyncroomHowlDb.load (std::memory_order_relaxed); }
+    float getSyncroomClickSuppressDb() const noexcept { return meterSyncroomClickDb.load (std::memory_order_relaxed); }
     bool  isAutoMcTalkActive() const noexcept     { return meterAutoMcTalkActive.load (std::memory_order_relaxed); }
+    bool  isSyncroomHowlGuardActive() const noexcept { return meterSyncroomHowlActive.load (std::memory_order_relaxed); }
     juce::String getDawHealthSummary (bool english = false) const
     {
         const uint32_t overruns  = getDawPluginOverruns();
@@ -2021,7 +2034,7 @@ private:
 
     // ---- 🕰️ 歴代バージョン呼び出し（世代タイムマシン）＆ 世代別省負荷エコゲート ----
     std::atomic<int>   legacyVersionId    { 0 };
-    std::atomic<int>   legacyVersionEra   { 630 };
+    std::atomic<int>   legacyVersionEra   { 640 };
     std::atomic<bool>  legacyEcoGate      { true };
 
     // ---- v5.0.0 柱④：サビ1クリック華やか演出（Chorus Boost） ----
@@ -2330,14 +2343,19 @@ private:
     juce::AudioBuffer<float>                          dsAirPreScratch;
     std::atomic<bool>                                 carbonEngineOn { true };
 
-    // ---- v6.3.0 SYNCROOM 0.0ms 合奏配信＆MC自動ドライ＆-1.0dBTP不割ガード ----
+    // ---- v6.3.0 / v6.4.0 SYNCROOM 0.0ms 合奏配信・MC自動ドライ・ハウリング＆音漏れ防御 ----
     vg::syncroom::SyncroomBroadcastEngine             syncroomEngine;
     std::atomic<bool>                                 syncroomLiveMode { false };
     std::atomic<int>                                  autoMcMode { 0 };
+    std::atomic<int>                                  syncroomGuardMode { 1 };
     std::atomic<float>                                meterSyncroomRiderDb { 0.0f };
     std::atomic<float>                                meterSyncroomGuardGrDb { 0.0f };
     std::atomic<float>                                meterSyncroomRevScale { 1.0f };
+    std::atomic<float>                                meterSyncroomHowlHz { 0.0f };
+    std::atomic<float>                                meterSyncroomHowlDb { 0.0f };
+    std::atomic<float>                                meterSyncroomClickDb { 0.0f };
     std::atomic<bool>                                 meterAutoMcTalkActive { false };
+    std::atomic<bool>                                 meterSyncroomHowlActive { false };
     double                                            paramCacheSr { 0.0 };
     int                                               paramCacheSrcMode { -999 };
     int                                               paramCacheEra { -999 };

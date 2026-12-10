@@ -275,13 +275,13 @@ int main()
     {
         check (gzzio::kNumRefMixPresets == 6 && gzzio::kRefMixPresets[5].syncroomOn,
                "v6.3.0 Reference MIX 06 (SYNCROOM Zero-Latency Session & Stream Guard) is registered (84 total presets)");
-        check (VocalGzzioContent::kLegacyVersionCount == 27,
-               "v6.3.0 27-Era Time Machine includes v6.3.0 down to v1.0.0 without dropping any historical generation");
+        check (VocalGzzioContent::kLegacyVersionCount >= 27,
+               "v6.3.0+ Time Machine includes v6.3.0+ down to v1.0.0 without dropping any historical generation");
 
         VocalGzzioProcessor pSave;
         pSave.setSyncroomLiveMode (true);
         pSave.setAutoMcMode (2);
-        pSave.setLegacyVersionState (0, 630);
+        pSave.setLegacyVersionState (1, 630);
         juce::MemoryBlock stateBlob;
         pSave.getStateInformation (stateBlob);
 

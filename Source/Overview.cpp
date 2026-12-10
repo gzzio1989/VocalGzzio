@@ -7470,6 +7470,7 @@ void VocalGzzioContent::resizedVividHeroOverview()
     vividAcousticStageRect  = {};
     vividSyncroomPillRect   = {};
     vividAutoMcPillRect     = {};
+    vividAntiHowlPillRect   = {};
     for (auto& r : vividRefMixPillRects) r = {};
 
     if (themeMode == 2)
@@ -7595,9 +7596,16 @@ void VocalGzzioContent::resizedVividHeroOverview()
         {
             vividAcousticStageRect  = { 28, 126, 1196, 224 };
             const bool hasV630Hud   = (processor.getLegacyVersionId() == 0 || processor.getLegacyVersionEra() >= 630);
-            if (hasV630Hud)
+            const bool hasV640Hud   = (processor.getLegacyVersionId() == 0 || processor.getLegacyVersionEra() >= 640);
+            if (hasV640Hud)
             {
-                // screen = (36, 134, 1180, 208), pitchPill = (46, 140, 172, 22)
+                // screen = (36, 134, 1180, 208), pitchPill = (46, 140, 152, 22)
+                vividSyncroomPillRect = { 204, 140, 166, 22 };
+                vividAutoMcPillRect   = { 376, 140, 142, 22 };
+                vividAntiHowlPillRect = { 524, 140, 180, 22 };
+            }
+            else if (hasV630Hud)
+            {
                 vividSyncroomPillRect = { 226, 140, 178, 22 };
                 vividAutoMcPillRect   = { 410, 140, 156, 22 };
             }
@@ -8392,9 +8400,14 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
         sp.pitchOn      = (rawVal ("at_on", 1.0f) > 0.5f) && (rawVal ("mod_henshin", 1.0f) > 0.5f) && ! processor.getSyncroomLiveMode();
         sp.harmonyOn    = harmonyOn;
         sp.showSyncroomControls = (processor.getLegacyVersionId() == 0 || processor.getLegacyVersionEra() >= 630);
+        sp.showAntiHowlControl  = (processor.getLegacyVersionId() == 0 || processor.getLegacyVersionEra() >= 640);
         sp.syncroomOn   = sp.showSyncroomControls && processor.getSyncroomLiveMode();
         sp.autoMcMode   = sp.showSyncroomControls ? processor.getAutoMcMode() : 0;
+        sp.guardMode    = sp.showAntiHowlControl  ? processor.getSyncroomGuardMode() : 0;
         sp.mcTalkActive = sp.showSyncroomControls && processor.isAutoMcTalkActive();
+        sp.howlActive   = sp.showAntiHowlControl  && processor.isSyncroomHowlGuardActive();
+        sp.howlNotchHz  = processor.getSyncroomHowlNotchHz();
+        sp.howlCutDb    = processor.getSyncroomHowlCutDb();
         sp.syncRiderDb  = processor.getSyncroomRiderDb();
         sp.syncGuardDb  = processor.getSyncroomGuardGrDb();
         sp.english      = en;
@@ -8730,6 +8743,34 @@ bool VocalGzzioContent::handleVividHeroMouseDown (juce::Point<int> pt)
                                "MC Talk Dry LOCKED — Reverb muted for inter-song chat")
                 : language->T ("MC自動ドライ OFF — 常時リバーブ有効", "Auto-MC Talk Dry OFF");
         showVividToast (msg, mc == 2 ? juce::Colour (0xfff97316) : juce::Colour (0xff00d8ff));
+        repaint();
+        return true;
+    }
+    if (! vividAntiHowlPillRect.isEmpty() && vividAntiHowlPillRect.expanded (2, 3).contains (pt))
+    {
+        triggerVividRipple (pt, juce::Colour (0xffa78bfa));
+        if (! processor.getSyncroomLiveMode() && processor.getSyncroomGuardMode() == 1)
+        {
+            processor.setSyncroomLiveMode (true);
+            showVividToast (language->T ("SYNCROOM 0.0ms 合奏 ＋ ハウリング瞬間ノッチ防御＆イヤモニクリック音漏れ抑制を起動しました",
+                                         "SYNCROOM 0.0ms Live + 0ms Anti-Howl Notch & Click-Bleed Suppressor Active"),
+                            juce::Colour (0xffa78bfa));
+        }
+        else
+        {
+            processor.cycleSyncroomGuardMode();
+            const int gm = processor.getSyncroomGuardMode();
+            if (gm > 0 && ! processor.getSyncroomLiveMode())
+                processor.setSyncroomLiveMode (true);
+            const juce::String msg = (gm == 1)
+                ? language->T ("ハウリング＆音漏れ防御 ON — 0.0msで突発ハウリング(-18dB)とクリック音漏れ(-13dB)を自動抑制します",
+                               "0.0ms Anti-Howl & Click-Bleed Guard ON")
+                : (gm == 2)
+                    ? language->T ("相手送り: 合奏超タイト ON — ハウリング防御に加え、合奏相手がテンポを取りやすいタイト残響に自動制御します",
+                                   "Partner-Friendly Groove-Tight Space + Anti-Howl Guard ON")
+                    : language->T ("ハウリング＆音漏れ防御 OFF", "Anti-Howl & Click-Bleed Guard OFF");
+            showVividToast (msg, gm == 2 ? juce::Colour (0xfff59e0b) : juce::Colour (0xffa78bfa));
+        }
         repaint();
         return true;
     }
