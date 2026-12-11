@@ -279,13 +279,14 @@ struct AcousticStageParams
     bool  showAntiHowlControl  { true };
     bool  syncroomOn   { false };
     int   autoMcMode   { 0 }; // 0=OFF, 1=AUTO(歌⇔MC自動), 2=LOCK(MC固定)
-    int   guardMode    { 1 }; // 0=OFF, 1=ハウリング＆音漏れ防御, 2=相手送り:合奏超タイト
+    int   guardMode    { 1 }; // 0=OFF, 1=ハウリング＆音漏れ防御, 2=相手送り:合奏超タイト, 3=夜・小声フルボイス
     bool  mcTalkActive { false };
     bool  howlActive   { false };
     float howlNotchHz  { 0.0f };
     float howlCutDb    { 0.0f };
     float syncRiderDb  { 0.0f };
     float syncGuardDb  { 0.0f };
+    float nightLiftDb  { 0.0f };
     juce::String activeMixLabel;
     juce::String activeMixShort;
     bool  english      { false };
@@ -406,6 +407,15 @@ inline void drawVocalAcousticStage (juce::Graphics& g, juce::Rectangle<float> bo
             const float dBand = std::log2 (hz / 2850.0f);
             const float srPkt = 2.4f * std::exp (-0.5f * (dBand * dBand) / (0.58f * 0.58f));
             syncDelta = srCut + srPkt;
+        }
+        if (p.guardMode == 3)
+        {
+            // v6.5.0 夜・小声フルボイス：5cm近接ボワつきシェルフ整理 ＋ 声帯閉鎖2次・3次倍音コア復元 (+2.6 dB @ 1.85 kHz)
+            const float proxHp = 135.0f / juce::jmax (20.0f, hz);
+            const float proxTrim = -2.4f * std::pow (proxHp, 1.9f) / (1.0f + std::pow (proxHp, 1.3f));
+            const float dHarm = std::log2 (hz / 1850.0f);
+            const float harmCore = 2.6f * std::exp (-0.5f * (dHarm * dHarm) / (0.74f * 0.74f));
+            syncDelta += proxTrim + harmCore;
         }
         if (p.howlActive && p.howlNotchHz >= 650.0f)
         {
@@ -689,10 +699,11 @@ inline void drawVocalAcousticStage (juce::Graphics& g, juce::Rectangle<float> bo
 
             if (p.showAntiHowlControl)
             {
-                // v6.4.0: ③ [ 🛡️ ハウリング＆音漏れ防御 / 相手送り: 合奏タイト ] カプセル
+                // v6.4.0 / v6.5.0: ③ [ 🛡️ ハウリング＆音漏れ防御 / 相手送り: 合奏超タイト / 🌙 夜・小声フルボイス ] カプセル
                 const juce::Rectangle<float> gdPill (mcPill.getRight() + 6.0f, hudBar.getY() + 6.0f, 180.0f, 22.0f);
-                const bool gdEffective = (p.guardMode == 2) || (p.guardMode == 1 && p.syncroomOn);
+                const bool gdEffective = (p.guardMode == 3) || (p.guardMode == 2) || (p.guardMode == 1 && p.syncroomOn);
                 const juce::Colour gdCol = p.howlActive      ? juce::Colour (0xfff43f5e)
+                                         : (p.guardMode == 3) ? juce::Colour (0xff38bdf8)
                                          : (p.guardMode == 2) ? juce::Colour (0xfff59e0b)
                                          : gdEffective        ? juce::Colour (0xffa78bfa)
                                                               : juce::Colour (0xff475569);
@@ -707,6 +718,8 @@ inline void drawVocalAcousticStage (juce::Graphics& g, juce::Rectangle<float> bo
                 if (p.howlActive)
                     gdTxt = (p.english ? "HOWL CUT " : juce::String::fromUTF8 ("ハウリング遮断 "))
                           + juce::String (juce::roundToInt (p.howlNotchHz)) + "Hz";
+                else if (p.guardMode == 3)
+                    gdTxt = p.english ? "NIGHT FULL-VOICE" : juce::String::fromUTF8 ("夜・小声フルボイス");
                 else if (p.guardMode == 2)
                     gdTxt = p.english ? "SEND: TIGHT GROOVE" : juce::String::fromUTF8 ("相手送り: 合奏超タイト");
                 else if (p.guardMode == 1)

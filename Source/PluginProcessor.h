@@ -806,6 +806,8 @@ public:
     }
     void  applySingingSkillSuite (bool enable, int polishMode = 1, bool withTailVib = true) noexcept;
     void  applyProSingingInitialSetup();
+    void  resetExtendedLiveStates() noexcept;
+    void  resetToCleanNeutralState();
     bool  migrateUntouchedLegacyStateIfNeeded();
 
     //== v5.5.0 Smart Sleep：音声スレッド → UIチューナー間のロックフリー F0 共有（歌・トーク時のUI側YIN重複解析を撤廃） ==
@@ -1057,13 +1059,13 @@ public:
 
     //== 🕰️ 歴代バージョン呼び出し（世代タイムマシン）＆ 世代別省負荷エコゲート ==
     // id: 0 = v6.4.0 Obsidian Acoustic Console & SYNCROOM Anti-Howl Live 最新版, 1..27 = 歴代全28世代（v1.0.0〜v6.3.0）
-    // era: 100(v1.0.0) .. 610(v6.1.1), 620(v6.2.0), 630(v6.3.0), 640(v6.4.0)
+    // era: 100(v1.0.0) .. 610(v6.1.1), 620(v6.2.0), 630(v6.3.0), 640(v6.4.0), 650(v6.5.0)
     int   getLegacyVersionId() const noexcept  { return legacyVersionId.load (std::memory_order_relaxed); }
     int   getLegacyVersionEra() const noexcept { return legacyVersionEra.load (std::memory_order_relaxed); }
     void  setLegacyVersionState (int id, int era)
     {
-        legacyVersionId.store (juce::jlimit (0, 27, id), std::memory_order_relaxed);
-        legacyVersionEra.store (juce::jlimit (100, 640, era), std::memory_order_relaxed);
+        legacyVersionId.store (juce::jlimit (0, 28, id), std::memory_order_relaxed);
+        legacyVersionEra.store (juce::jlimit (100, 650, era), std::memory_order_relaxed);
         markStateDirty();
        #if ! VOCALGZZIO_TRIAL
         if (! restoringState && isStandalone())
@@ -1207,16 +1209,17 @@ public:
     int   getSyncroomGuardMode() const noexcept   { return syncroomGuardMode.load (std::memory_order_relaxed); }
     void  setSyncroomGuardMode (int mode) noexcept
     {
-        syncroomGuardMode.store (juce::jlimit (0, 2, mode), std::memory_order_relaxed);
+        syncroomGuardMode.store (juce::jlimit (0, 3, mode), std::memory_order_relaxed);
         markStateDirty();
     }
-    void  cycleSyncroomGuardMode() noexcept       { setSyncroomGuardMode ((getSyncroomGuardMode() + 1) % 3); }
+    void  cycleSyncroomGuardMode() noexcept       { setSyncroomGuardMode ((getSyncroomGuardMode() + 1) % 4); }
     float getSyncroomRiderDb() const noexcept     { return meterSyncroomRiderDb.load (std::memory_order_relaxed); }
     float getSyncroomGuardGrDb() const noexcept   { return meterSyncroomGuardGrDb.load (std::memory_order_relaxed); }
     float getSyncroomReverbScale() const noexcept { return meterSyncroomRevScale.load (std::memory_order_relaxed); }
     float getSyncroomHowlNotchHz() const noexcept { return meterSyncroomHowlHz.load (std::memory_order_relaxed); }
     float getSyncroomHowlCutDb() const noexcept   { return meterSyncroomHowlDb.load (std::memory_order_relaxed); }
     float getSyncroomClickSuppressDb() const noexcept { return meterSyncroomClickDb.load (std::memory_order_relaxed); }
+    float getSyncroomNightVoiceLiftDb() const noexcept { return meterSyncroomNightDb.load (std::memory_order_relaxed); }
     bool  isAutoMcTalkActive() const noexcept     { return meterAutoMcTalkActive.load (std::memory_order_relaxed); }
     bool  isSyncroomHowlGuardActive() const noexcept { return meterSyncroomHowlActive.load (std::memory_order_relaxed); }
     juce::String getDawHealthSummary (bool english = false) const
@@ -2034,7 +2037,7 @@ private:
 
     // ---- 🕰️ 歴代バージョン呼び出し（世代タイムマシン）＆ 世代別省負荷エコゲート ----
     std::atomic<int>   legacyVersionId    { 0 };
-    std::atomic<int>   legacyVersionEra   { 640 };
+    std::atomic<int>   legacyVersionEra   { 650 };
     std::atomic<bool>  legacyEcoGate      { true };
 
     // ---- v5.0.0 柱④：サビ1クリック華やか演出（Chorus Boost） ----
@@ -2354,6 +2357,7 @@ private:
     std::atomic<float>                                meterSyncroomHowlHz { 0.0f };
     std::atomic<float>                                meterSyncroomHowlDb { 0.0f };
     std::atomic<float>                                meterSyncroomClickDb { 0.0f };
+    std::atomic<float>                                meterSyncroomNightDb { 0.0f };
     std::atomic<bool>                                 meterAutoMcTalkActive { false };
     std::atomic<bool>                                 meterSyncroomHowlActive { false };
     double                                            paramCacheSr { 0.0 };

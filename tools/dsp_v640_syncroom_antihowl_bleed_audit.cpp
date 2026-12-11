@@ -190,13 +190,14 @@ int main()
         check (tightScale >= 0.35f && tightScale <= 0.50f,
                "v6.4.0 Partner-Friendly Groove-Tight mode trims reverb send to 0.35..0.50 so bandmates hear crisp tempo");
 
-        check (VocalGzzioContent::kLegacyVersionCount == 28,
-               "v6.4.0 28-Era Time Machine exposes all 28 generations from v1.0.0 to v6.4.0");
+        check (VocalGzzioContent::kLegacyVersionCount >= 28,
+               "v6.4.0+ Time Machine exposes all historical generations from v1.0.0 to latest flagship");
 
         VocalGzzioProcessor pSave, pLoad;
         pSave.setSyncroomLiveMode (true);
         pSave.setAutoMcMode (1);
         pSave.setSyncroomGuardMode (2);
+        pSave.setLegacyVersionState (1, 640);
         juce::MemoryBlock stateBlob;
         pSave.getStateInformation (stateBlob);
         pLoad.setStateInformation (stateBlob.getData(), static_cast<int> (stateBlob.getSize()));

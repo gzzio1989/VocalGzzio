@@ -32,21 +32,23 @@ public:
 
     enum GuardMode : int
     {
-        kGuardOff          = 0,
-        kGuardStandard     = 1,
-        kGuardPartnerTight = 2
+        kGuardOff            = 0,
+        kGuardStandard       = 1,
+        kGuardPartnerTight   = 2,
+        kGuardNightFullVoice = 3
     };
 
     struct Telemetry
     {
-        float riderGainDb     { 0.0f };
-        float ceilingGrDb     { 0.0f };
-        float reverbScale     { 1.0f };
-        float howlNotchHz     { 0.0f };
-        float howlCutDb       { 0.0f };
-        float clickSuppressDb { 0.0f };
-        bool  mcTalkActive    { false };
-        bool  howlGuardActive { false };
+        float riderGainDb      { 0.0f };
+        float ceilingGrDb      { 0.0f };
+        float reverbScale      { 1.0f };
+        float howlNotchHz      { 0.0f };
+        float howlCutDb        { 0.0f };
+        float clickSuppressDb  { 0.0f };
+        float nightVoiceLiftDb { 0.0f };
+        bool  mcTalkActive     { false };
+        bool  howlGuardActive  { false };
     };
 
     void prepare (double sampleRate) noexcept
@@ -88,6 +90,7 @@ public:
         coeffUpdateTick  = 0;
 
         activeBlend      = 0.0f;
+        nightVoiceBlend  = 0.0f;
         fastEnv          = 0.0f;
         slowEnv          = 0.0f;
         riderGainLin     = 1.0f;
@@ -117,11 +120,13 @@ public:
 
         lastAutoMcMode = static_cast<uint8_t> (std::clamp (autoMcMode, 0, 2));
         const float dt = 1.0f / fs;
-        const int   effGuard    = syncroomOn ? guardMode : ((guardMode == kGuardPartnerTight) ? kGuardPartnerTight : kGuardOff);
-        const float targetBlend = syncroomOn ? 1.0f : 0.0f;
-        const bool  runSyncDsp  = syncroomOn || (activeBlend > 1.0e-4f);
-        const bool  runGuardDsp = (effGuard != kGuardOff) || (howlBlend > 1.0e-4f) || (clickHiGain < 0.999f);
-        const bool  runAutoMc   = (autoMcMode != kAutoMcOff) || (effGuard == kGuardPartnerTight) || (reverbScaleSm < 0.999f);
+        const int   effGuard       = syncroomOn ? guardMode
+                                                : ((guardMode == kGuardPartnerTight || guardMode == kGuardNightFullVoice) ? guardMode : kGuardOff);
+        const bool  wantNightVoice = (effGuard == kGuardNightFullVoice);
+        const float targetBlend    = (syncroomOn || wantNightVoice) ? 1.0f : 0.0f;
+        const bool  runSyncDsp     = (syncroomOn || wantNightVoice) || (activeBlend > 1.0e-4f) || (nightVoiceBlend > 1.0e-4f);
+        const bool  runGuardDsp    = (effGuard != kGuardOff) || (howlBlend > 1.0e-4f) || (clickHiGain < 0.999f);
+        const bool  runAutoMc      = (autoMcMode != kAutoMcOff) || (effGuard == kGuardPartnerTight) || wantNightVoice || (reverbScaleSm < 0.999f);
 
         if (! runSyncDsp && ! runGuardDsp && ! runAutoMc)
         {
@@ -332,26 +337,81 @@ public:
                 const bool onsetAttack = (fastEnv > 1.38f * slowEnv) && (fastEnv > 0.015f);
                 targetRevScale = std::min (targetRevScale, onsetAttack ? 0.28f : 0.44f);
             }
+            else if (! mcTalkDetected && wantNightVoice)
+            {
+                // 夜間小声増幅時も残響が膨らみすぎてバンド内で滲まないよう適度にタイト化
+                targetRevScale = std::min (targetRevScale, 0.72f);
+            }
 
             const float mcC = (targetRevScale < reverbScaleSm) ? (mcDuckRelCoeff * 1.5f) : mcDuckRelCoeff;
             reverbScaleSm += mcC * (targetRevScale - reverbScaleSm);
 
-            // ---- SYNCROOM 合奏ゼロ遅延ポケットEQ ＆ Aメロ自動浮上ライダー ----
+            // ---- [v6.5.0] 🌙 夜・小声フルボイス倍音復元 ＋ SYNCROOM ポケットEQ ＆ 自動浮上ライダー ----
+            const bool isTrueVoiced = (bodyLowEnv > 0.0024f) && (fastEnv > 0.0034f)
+                                   && (bodyLowEnv > 0.36f * hiFastEnv) && (howlBlend < 0.20f);
+            const float wantNightB  = (wantNightVoice && isTrueVoiced) ? 1.0f : 0.0f;
+            nightVoiceBlend += ((wantNightB > nightVoiceBlend) ? (mcDuckRelCoeff * 3.2f) : fastEnvCoeff) * (wantNightB - nightVoiceBlend);
+
             activeBlend += fastEnvCoeff * (targetBlend - activeBlend);
             if (activeBlend > 1.0e-4f)
             {
-                float yL = processBiquad (xL, hpB0, hpB1, hpB0, hpA1, hpA2, hpZ1[0], hpZ2[0]);
-                yL       = processBiquad (yL, pkB0, pkB1, pkB2, pkB1, pkA2, pkZ1[0], pkZ2[0]);
+                float inExL = xL;
+                float inExR = xR;
+                if (nightVoiceBlend > 1.0e-4f)
+                {
+                    // 1) 5cm 超オンマイク近接ボワつき自動トリム (<500 Hz 低域過剰分の軽微な引き算)
+                    // 2) 小声で抜け落ちた第2・第3声帯閉鎖倍音 (H2/H3) の非対称偶奇シンセサイズ
+                    //    後段の 115 Hz Butterworth HPF (hpB0+hpB1+hpB2==0) が偶数次倍音のDC成分を解析的に100%除去する
+                    const float quietBoost = std::clamp ((0.14f - slowEnv) / 0.12f, 0.18f, 1.0f);
+                    const float driveNorm  = std::clamp (0.82f / std::max (0.0045f, slowEnv), 1.2f, 48.0f);
+                    const float harmAmp    = nightVoiceBlend * quietBoost * std::min (0.24f, std::max (0.004f, slowEnv * 2.15f));
+
+                    const float coreL = xL - 0.28f * lp500B;
+                    const float uL    = std::clamp (coreL * driveNorm, -2.2f, 2.2f);
+                    const float u2L   = uL * uL;
+                    const float evenL = u2L / (1.0f + 0.52f * u2L);
+                    const float oddL  = (u2L * uL) / (1.0f + 0.62f * u2L);
+                    inExL = (xL - 0.24f * nightVoiceBlend * lp500B) + harmAmp * (0.72f * evenL + 0.64f * oddL);
+
+                    if (right != nullptr)
+                    {
+                        const float coreR = xR - 0.28f * lp500B;
+                        const float uR    = std::clamp (coreR * driveNorm, -2.2f, 2.2f);
+                        const float u2R   = uR * uR;
+                        const float evenR = u2R / (1.0f + 0.52f * u2R);
+                        const float oddR  = (u2R * uR) / (1.0f + 0.62f * u2R);
+                        inExR = (xR - 0.24f * nightVoiceBlend * lp500B) + harmAmp * (0.72f * evenR + 0.64f * oddR);
+                    }
+                    else
+                    {
+                        inExR = inExL;
+                    }
+                }
+
+                float yL = processBiquad (inExL, hpB0, hpB1, hpB0, hpA1, hpA2, hpZ1[0], hpZ2[0]);
+                yL       = processBiquad (yL,    pkB0, pkB1, pkB2, pkB1, pkA2, pkZ1[0], pkZ2[0]);
 
                 float yR = yL;
                 if (right != nullptr)
                 {
-                    yR = processBiquad (xR, hpB0, hpB1, hpB0, hpA1, hpA2, hpZ1[1], hpZ2[1]);
-                    yR = processBiquad (yR, pkB0, pkB1, pkB2, pkB1, pkA2, pkZ1[1], pkZ2[1]);
+                    yR = processBiquad (inExR, hpB0, hpB1, hpB0, hpA1, hpA2, hpZ1[1], hpZ2[1]);
+                    yR = processBiquad (yR,    pkB0, pkB1, pkB2, pkB1, pkA2, pkZ1[1], pkZ2[1]);
                 }
 
                 float targetRider = 1.0f;
-                if (slowEnv > 0.0050f && howlBlend < 0.25f)
+                if (wantNightVoice)
+                {
+                    // 無音・定常ファンヒス時は isTrueVoiced==false で 1.0x (0.0 dB) に凍結し、有声小声のみ最大 +9.5 dB (2.98x) 浮上
+                    if (slowEnv > 0.0028f && nightVoiceBlend > 0.05f && howlBlend < 0.25f)
+                    {
+                        constexpr float kNightTarget = 0.145f;
+                        const float rawRatio = kNightTarget / std::max (0.008f, slowEnv);
+                        const float gateOpen = std::clamp ((slowEnv - 0.0028f) / 0.0045f, 0.0f, 1.0f) * nightVoiceBlend;
+                        const float clamped  = std::clamp (rawRatio, 0.88f, 2.98f);
+                        targetRider = 1.0f + gateOpen * (clamped - 1.0f);
+                    }
+                }
+                else if (slowEnv > 0.0050f && howlBlend < 0.25f)
                 {
                     constexpr float kTargetEnv = 0.125f;
                     const float rawRatio = kTargetEnv / std::max (0.012f, slowEnv);
@@ -474,9 +534,12 @@ public:
         t.reverbScale     = std::clamp (reverbScaleSm, 0.05f, 1.0f);
         t.howlNotchHz     = (howlBlend > 0.05f) ? lockedHowlHz : 0.0f;
         t.howlCutDb       = (howlBlend > 0.02f) ? (22.0f * howlBlend) : 0.0f;
-        t.clickSuppressDb = static_cast<float> (lastClickSuppQ) * 0.01f;
-        t.mcTalkActive    = mcTalkDetected && (lastAutoMcMode != 0);
-        t.howlGuardActive = (howlBlend > 0.12f);
+        t.clickSuppressDb  = static_cast<float> (lastClickSuppQ) * 0.01f;
+        t.nightVoiceLiftDb = (nightVoiceBlend > 0.02f)
+                           ? (std::max (0.0f, t.riderGainDb) + 3.2f * nightVoiceBlend)
+                           : 0.0f;
+        t.mcTalkActive     = mcTalkDetected && (lastAutoMcMode != 0);
+        t.howlGuardActive  = (howlBlend > 0.12f);
         return t;
     }
 
@@ -557,7 +620,7 @@ private:
         }
     }
 
-    // 59 floats (236 bytes) + 5 uint16_t (10 bytes) + 5 bytes flags = 252 bytes <= 256 bytes!
+    // 60 floats (240 bytes) + 5 uint16_t (10 bytes) + 5 bytes flags = 256 bytes <= 256 bytes!
     float  fs { 48000.0f };
     float  fastEnvCoeff { 0.002f }, slowEnvCoeff { 0.0002f }, mcDuckRelCoeff { 0.0005f }, lp1700Coeff { 0.20f };
 
@@ -574,7 +637,7 @@ private:
     float  prevHiSample { 0.0f }, avgPeriodSmp { 20.0f }, avgJitter01 { 0.25f };
     float  howlScoreSec { 0.0f }, howlBlend { 0.0f }, lockedHowlHz { 2400.0f };
 
-    float  activeBlend { 0.0f };
+    float  activeBlend { 0.0f }, nightVoiceBlend { 0.0f };
     float  fastEnv { 0.0f }, slowEnv { 0.0f };
     float  riderGainLin { 1.0f };
     float  reverbScaleSm { 1.0f };

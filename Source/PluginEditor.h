@@ -6401,7 +6401,7 @@ public:
         int         ovLayout;       // overviewLayoutMode (0..3)
         int         knobStyle;      // GzzioLnF::s_knobStyle
     };
-    static constexpr int kLegacyVersionCount = 28;
+    static constexpr int kLegacyVersionCount = 29;
     static const LegacyVersionSpec& getLegacyVersionSpec (int id) noexcept;
     void applyLegacyVersion (int versionId, bool keepEcoGate = true);
     void applyReferenceMixPresetByIndex (int refIdx, bool showToast = true);

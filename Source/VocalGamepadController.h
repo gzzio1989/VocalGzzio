@@ -118,6 +118,34 @@ public:
         return std::copysign (std::min (1.0f, norm), v);
     }
 
+    // v6.5.0: Windows標準HIDドライバ(WinMM)でSony DualSense等の未押下U/V軸が中間値(32767 -> 0.5000)を返す環境でも
+    // ボーカルワウ等が常時ONに誤作動しないよう、L2/R2デジタルスイッチビットと休止基準点自動較正で0..1を算出する。
+    static float evalPlayStationTrigger01 (float rawAxis01, bool digitalTriggerPressed, float& ioRestBaseline) noexcept
+    {
+        const float clampedRaw = std::clamp (rawAxis01, 0.0f, 1.0f);
+        if (! digitalTriggerPressed)
+        {
+            if (clampedRaw <= 0.15f || (clampedRaw >= 0.42f && clampedRaw <= 0.58f))
+                ioRestBaseline = clampedRaw;
+            return 0.0f;
+        }
+        if (std::abs (clampedRaw - ioRestBaseline) <= 0.04f)
+            return 1.0f;
+        const float span  = std::max (0.15f, 1.0f - ioRestBaseline);
+        const float moved = std::clamp ((clampedRaw - ioRestBaseline) / span, 0.0f, 1.0f);
+        return applyDeadzone (moved, 0.10f);
+    }
+
+    // v6.5.0: WinMM JOYCAPS_HASZ/R/U 未搭載の2軸ペダル・仮想HID等で dwZpos=0 が -1.0 スティック入力に化けるのを防止
+    static float evalOptionalCenteredAxis (std::uint32_t raw, std::uint32_t lo, std::uint32_t hi,
+                                           bool hasAxisCap, float deadzone) noexcept
+    {
+        if (! hasAxisCap || hi <= lo)
+            return 0.0f;
+        const float u = ((float) raw - (float) lo) / (float) (hi - lo);
+        return applyDeadzone (std::clamp (u * 2.0f - 1.0f, -1.0f, 1.0f), deadzone);
+    }
+
     bool poll (GamepadState& out) noexcept
     {
         out = GamepadState{};
@@ -224,6 +252,11 @@ public:
             out.lx = applyDeadzone (normAxis (ji.dwXpos, xLo, xHi), 0.16f);
             out.ly = applyDeadzone (normAxis (ji.dwYpos, yLo, yHi), 0.16f);
 
+            const bool hasZ = (caps.wCaps & 0x0001u) != 0; // JOYCAPS_HASZ
+            const bool hasR = (caps.wCaps & 0x0002u) != 0; // JOYCAPS_HASR
+            const bool hasU = (caps.wCaps & 0x0004u) != 0; // JOYCAPS_HASU
+            const bool hasV = (caps.wCaps & 0x0008u) != 0; // JOYCAPS_HASV
+
             const std::uint32_t b = ji.dwButtons;
             if (brand == 1) // PlayStation DualSense / DualShock 4
             {
@@ -238,12 +271,12 @@ public:
                 out.l3       = (b & (1u << 10)) != 0;
                 out.r3       = (b & (1u << 11)) != 0;
 
-                out.rx = applyDeadzone (normAxis (ji.dwZpos, zLo, zHi), 0.22f);
-                out.ry = applyDeadzone (normAxis (ji.dwRpos, rLo, rHi), 0.22f);
-                const float rawL2 = (caps.wCaps & 0x0004u) ? ((float) (ji.dwUpos - uLo) / (float) std::max (1u, uHi - uLo)) : 0.0f; // JOYCAPS_HASU
-                const float rawR2 = (caps.wCaps & 0x0008u) ? ((float) (ji.dwVpos - vLo) / (float) std::max (1u, vHi - vLo)) : 0.0f; // JOYCAPS_HASV
-                out.l2 = std::max ((b & (1u << 6)) ? 1.0f : 0.0f, applyDeadzone (rawL2, 0.12f));
-                out.r2 = std::max ((b & (1u << 7)) ? 1.0f : 0.0f, applyDeadzone (rawR2, 0.12f));
+                out.rx = evalOptionalCenteredAxis (ji.dwZpos, zLo, zHi, hasZ, 0.22f);
+                out.ry = evalOptionalCenteredAxis (ji.dwRpos, rLo, rHi, hasR, 0.22f);
+                const float rawL2 = hasU ? ((float) (ji.dwUpos - uLo) / (float) std::max (1u, uHi - uLo)) : 0.0f;
+                const float rawR2 = hasV ? ((float) (ji.dwVpos - vLo) / (float) std::max (1u, vHi - vLo)) : 0.0f;
+                out.l2 = evalPlayStationTrigger01 (rawL2, (b & (1u << 6)) != 0, psRestL2);
+                out.r2 = evalPlayStationTrigger01 (rawR2, (b & (1u << 7)) != 0, psRestR2);
             }
             else if (brand == 2) // Nintendo Switch Pro Controller
             {
@@ -259,8 +292,8 @@ public:
                 out.start    = (b & (1u << 9)) != 0;
                 out.l3       = (b & (1u << 10)) != 0;
                 out.r3       = (b & (1u << 11)) != 0;
-                out.rx       = applyDeadzone (normAxis (ji.dwUpos, uLo, uHi), 0.22f);
-                out.ry       = applyDeadzone (normAxis (ji.dwRpos, rLo, rHi), 0.22f);
+                out.rx       = evalOptionalCenteredAxis (ji.dwUpos, uLo, uHi, hasU, 0.22f);
+                out.ry       = evalOptionalCenteredAxis (ji.dwRpos, rLo, rHi, hasR, 0.22f);
             }
             else
             {
@@ -276,8 +309,8 @@ public:
                 out.start    = (b & (1u << 9)) != 0;
                 out.l3       = (b & (1u << 10)) != 0;
                 out.r3       = (b & (1u << 11)) != 0;
-                out.rx       = applyDeadzone (normAxis (ji.dwZpos, zLo, zHi), 0.22f);
-                out.ry       = applyDeadzone (normAxis (ji.dwRpos, rLo, rHi), 0.22f);
+                out.rx       = evalOptionalCenteredAxis (ji.dwZpos, zLo, zHi, hasZ, 0.22f);
+                out.ry       = evalOptionalCenteredAxis (ji.dwRpos, rLo, rHi, hasR, 0.22f);
             }
 
             if (ji.dwPOV != 65535u && ji.dwPOV <= 36000u)
@@ -297,6 +330,8 @@ public:
     }
 
 private:
+    float psRestL2 { 0.50f };
+    float psRestR2 { 0.50f };
    #if JUCE_WINDOWS
     void*                         xinputDll        { nullptr };
     gz_win_pad::PFN_XInputGetState fnXInputGetState { nullptr };

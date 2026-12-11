@@ -8399,17 +8399,22 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
         sp.deessGrDb    = processor.getCarbonDeEssGrDb();
         sp.pitchOn      = (rawVal ("at_on", 1.0f) > 0.5f) && (rawVal ("mod_henshin", 1.0f) > 0.5f) && ! processor.getSyncroomLiveMode();
         sp.harmonyOn    = harmonyOn;
+        const bool allowNightVoice = (processor.getLegacyVersionId() == 0
+                                   || processor.getLegacyVersionEra() >= 650
+                                   || ! processor.getLegacyEcoGate());
+        const int rawGuardMode = processor.getSyncroomGuardMode();
         sp.showSyncroomControls = (processor.getLegacyVersionId() == 0 || processor.getLegacyVersionEra() >= 630);
         sp.showAntiHowlControl  = (processor.getLegacyVersionId() == 0 || processor.getLegacyVersionEra() >= 640);
         sp.syncroomOn   = sp.showSyncroomControls && processor.getSyncroomLiveMode();
         sp.autoMcMode   = sp.showSyncroomControls ? processor.getAutoMcMode() : 0;
-        sp.guardMode    = sp.showAntiHowlControl  ? processor.getSyncroomGuardMode() : 0;
+        sp.guardMode    = sp.showAntiHowlControl  ? ((! allowNightVoice && rawGuardMode == 3) ? 1 : rawGuardMode) : 0;
         sp.mcTalkActive = sp.showSyncroomControls && processor.isAutoMcTalkActive();
         sp.howlActive   = sp.showAntiHowlControl  && processor.isSyncroomHowlGuardActive();
         sp.howlNotchHz  = processor.getSyncroomHowlNotchHz();
         sp.howlCutDb    = processor.getSyncroomHowlCutDb();
         sp.syncRiderDb  = processor.getSyncroomRiderDb();
         sp.syncGuardDb  = processor.getSyncroomGuardGrDb();
+        sp.nightLiftDb  = processor.getSyncroomNightVoiceLiftDb();
         sp.english      = en;
         if (vividActiveRefMix >= 0 && vividActiveRefMix < gzzio::kNumRefMixPresets)
         {
@@ -8749,6 +8754,9 @@ bool VocalGzzioContent::handleVividHeroMouseDown (juce::Point<int> pt)
     if (! vividAntiHowlPillRect.isEmpty() && vividAntiHowlPillRect.expanded (2, 3).contains (pt))
     {
         triggerVividRipple (pt, juce::Colour (0xffa78bfa));
+        const bool allowNightVoice = (processor.getLegacyVersionId() == 0
+                                   || processor.getLegacyVersionEra() >= 650
+                                   || ! processor.getLegacyEcoGate());
         if (! processor.getSyncroomLiveMode() && processor.getSyncroomGuardMode() == 1)
         {
             processor.setSyncroomLiveMode (true);
@@ -8758,7 +8766,11 @@ bool VocalGzzioContent::handleVividHeroMouseDown (juce::Point<int> pt)
         }
         else
         {
-            processor.cycleSyncroomGuardMode();
+            if (allowNightVoice)
+                processor.cycleSyncroomGuardMode();
+            else
+                processor.setSyncroomGuardMode ((processor.getSyncroomGuardMode() + 1) % 3);
+
             const int gm = processor.getSyncroomGuardMode();
             if (gm > 0 && ! processor.getSyncroomLiveMode())
                 processor.setSyncroomLiveMode (true);
@@ -8768,8 +8780,14 @@ bool VocalGzzioContent::handleVividHeroMouseDown (juce::Point<int> pt)
                 : (gm == 2)
                     ? language->T ("相手送り: 合奏超タイト ON — ハウリング防御に加え、合奏相手がテンポを取りやすいタイト残響に自動制御します",
                                    "Partner-Friendly Groove-Tight Space + Anti-Howl Guard ON")
+                : (gm == 3)
+                    ? language->T ("夜・小声フルボイス ON — 部屋のサー音は凍結したまま、小声でも声帯倍音の芯を0.0ms復元してバンドに負けない歌声へ増幅します",
+                                   "Night Whisper-to-Full-Voice ON — 0.0ms glottal harmonic core synthesis & noise-freeze upward authority rider")
                     : language->T ("ハウリング＆音漏れ防御 OFF", "Anti-Howl & Click-Bleed Guard OFF");
-            showVividToast (msg, gm == 2 ? juce::Colour (0xfff59e0b) : juce::Colour (0xffa78bfa));
+            const juce::Colour tCol = (gm == 3) ? juce::Colour (0xff38bdf8)
+                                    : (gm == 2) ? juce::Colour (0xfff59e0b)
+                                                : juce::Colour (0xffa78bfa);
+            showVividToast (msg, tCol);
         }
         repaint();
         return true;
