@@ -298,16 +298,15 @@ int main()
 
     // 6. 全29世代タイムマシン・XML状態保存往復・64サンプル @ 48kHz 極小バッファ CPU 予算監査
     {
-        check (VocalGzzioContent::kLegacyVersionCount == 29
-               && juce::String (VocalGzzioContent::getLegacyVersionSpec (0).verTag) == "v6.5.0"
-               && VocalGzzioContent::getLegacyVersionSpec (0).era == 650
-               && juce::String (VocalGzzioContent::getLegacyVersionSpec (28).verTag) == "v1.0.0",
-               "v6.5.0 29-Era Time Machine exposes all 29 generations from v1.0.0 to v6.5.0");
+        check (VocalGzzioContent::kLegacyVersionCount >= 29
+               && juce::String (VocalGzzioContent::getLegacyVersionSpec (VocalGzzioContent::kLegacyVersionCount - 1).verTag) == "v1.0.0",
+               "v6.5.0+ Time Machine exposes all historical generations down to v1.0.0");
 
         VocalGzzioProcessor pSave, pLoad;
         pSave.setSyncroomLiveMode (true);
         pSave.setAutoMcMode (1);
         pSave.setSyncroomGuardMode (3);
+        pSave.setLegacyVersionState (1, 650);
         juce::MemoryBlock blob;
         pSave.getStateInformation (blob);
         pLoad.setStateInformation (blob.getData(), static_cast<int> (blob.getSize()));

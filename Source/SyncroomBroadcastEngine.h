@@ -10,15 +10,16 @@ namespace syncroom
 {
 
 //==============================================================================
-// VocalGzzio v6.4.0 — SYNCROOM 0.0ms 合奏＆配信ガーディアン・アンチハウリングエンジン
-//   - 追加遅延 0 サンプル（0.00 ms）完全保証・ヒープ確保ゼロ・ロックゼロ・256バイト以下 L1常駐 O(1) 設計
+// VocalGzzio v6.6.0 — SYNCROOM 0.0ms 合奏＆配信ガーディアン統合エンジン
+//   - 追加遅延 0 サンプル（0.00 ms）完全保証・ヒープ確保ゼロ・ロックゼロ・厳密 256バイト L1常駐 O(1) 設計
 //   - 合奏バンド抜けポケット（115 Hz 低域カブリタイト化 ＋ 2.85 kHz バンド貫通フォーカス）
 //   - Aメロ自動浮上フレーズライダー（-46 dBFS ノイズ凍結ゲート付）
 //   - 歌⇔MCトーク自動判別ドライ切替（Auto-MC Talk Dry：喋り出した瞬間 -18 dB 残響自動減衰）
 //   - サビ絶対不割 -1.0 dBTP シーリングガード（4点エルミート 4x True-Peak 推定・先読み0サンプル）
-//   - [v6.4.0] 0.0ms ハウリング瞬間ノッチ防御（650〜6800 Hz 発振ループ自動捕捉・-22dBノッチ・歌声誤作動ゼロ）
-//   - [v6.4.0] 0.0ms イヤモニ・メトロノームクリック音漏れサプレッサ（歌い出し頭欠けゼロで無声時クリックのみ減衰）
-//   - [v6.4.0] 合奏相手聴きやすさ「合奏超タイト残響送り」モード
+//   - [v6.4.0] 0.0ms ハウリング瞬間ノッチ防御 ＆ イヤモニ・メトロノームクリック音漏れサプレッサ ＆ 合奏超タイト残響送り
+//   - [v6.5.0] 0.0ms 夜・小声フルボイス倍音復元（ノイズ凍結有声ゲート ＋ 非対称声帯閉鎖 H2/H3 倍音再合成）
+//   - [v6.6.0] 0.0ms 近接吹かれ（ボフッ）＆スタンド衝撃瞬間キャンセラ ＋ 子音無傷（Zero-Lisp）過大吸気ブレス整音
+//              ＋ 密閉イヤモニ骨導こもり除去＆音程くっきりフォーカス（kGuardPlosivePitchClear = 4）
 //==============================================================================
 class SyncroomBroadcastEngine
 {
@@ -32,10 +33,11 @@ public:
 
     enum GuardMode : int
     {
-        kGuardOff            = 0,
-        kGuardStandard       = 1,
-        kGuardPartnerTight   = 2,
-        kGuardNightFullVoice = 3
+        kGuardOff               = 0,
+        kGuardStandard          = 1,
+        kGuardPartnerTight      = 2,
+        kGuardNightFullVoice    = 3,
+        kGuardPlosivePitchClear = 4
     };
 
     struct Telemetry
@@ -47,8 +49,11 @@ public:
         float howlCutDb        { 0.0f };
         float clickSuppressDb  { 0.0f };
         float nightVoiceLiftDb { 0.0f };
+        float plosiveCutDb     { 0.0f };
+        float gaspTameDb       { 0.0f };
         bool  mcTalkActive     { false };
         bool  howlGuardActive  { false };
+        bool  pitchClearActive { false };
     };
 
     void prepare (double sampleRate) noexcept
@@ -56,12 +61,11 @@ public:
         const double srSafe = (sampleRate > 8000.0 && sampleRate <= 384000.0) ? sampleRate : 48000.0;
         fs = static_cast<float> (srSafe);
 
-        fastEnvCoeff   = 1.0f - std::exp (-1.0f / (0.013f * fs)); // 13 ms 音節・クリック復帰・クロスフェード共通
-        slowEnvCoeff   = 1.0f - std::exp (-1.0f / (0.165f * fs)); // 165 ms フレーズRMS & 復帰
-        mcDuckRelCoeff = 1.0f - std::exp (-1.0f / (0.048f * fs)); // 48 ms 歌唱リバーブ & サビガード復帰
+        // 13 ms 基準時定数（165 ms フレーズ時定数 = *0.079f、48 ms リバーブ＆天井復帰 = *0.271f を解析的に導出）
+        fastEnvCoeff = 1.0f - std::exp (-1.0f / (0.013f * fs));
 
         constexpr float kTwoPi = 6.283185307f;
-        lp1700Coeff    = 1.0f - std::exp (-kTwoPi * 1700.0f / fs); // クリック帯域分離用 (声基音500Hzは *0.31f)
+        lp1700Coeff  = 1.0f - std::exp (-kTwoPi * 1700.0f / fs);
 
         updateFilterCoeffs();
         updateNotchCoeffs (2400.0f);
@@ -74,41 +78,45 @@ public:
         pkZ1[0] = pkZ1[1] = pkZ2[0] = pkZ2[1] = 0.0f;
         ntZ1[0] = ntZ1[1] = ntZ2[0] = ntZ2[1] = 0.0f;
         lp1700A[0] = lp1700A[1] = lp1700B[0] = lp1700B[1] = 0.0f;
-        lp500A = lp500B  = 0.0f;
-        bodyLowEnv       = 0.0f;
-        hiFastEnv        = 0.0f;
-        hiSlowEnv        = 0.0f;
-        clickHiGain      = 1.0f;
+        lp500A = lp500B    = 0.0f;
+        lp200A = lp200B    = 0.0f;
+        bodyLowEnv         = 0.0f;
+        plosiveShieldAmt   = 0.0f;
+        gaspUnvoicedSec    = 0.0f;
+        hiFastEnv          = 0.0f;
+        hiSlowEnv          = 0.0f;
+        clickHiGain        = 1.0f;
 
-        prevHiSample     = 0.0f;
-        samplesSinceZc   = 0;
-        avgPeriodSmp     = 20.0f;
-        avgJitter01      = 0.25f;
-        howlScoreSec     = 0.0f;
-        howlBlend        = 0.0f;
-        lockedHowlHz     = 2400.0f;
-        coeffUpdateTick  = 0;
+        prevHiSample       = 0.0f;
+        samplesSinceZc     = 0;
+        avgPeriodSmp       = 20.0f;
+        avgJitter01        = 0.25f;
+        howlScoreSec       = 0.0f;
+        howlBlend          = 0.0f;
+        lockedHowlHz       = 2400.0f;
+        coeffUpdateTick    = 0;
 
-        activeBlend      = 0.0f;
-        nightVoiceBlend  = 0.0f;
-        fastEnv          = 0.0f;
-        slowEnv          = 0.0f;
-        riderGainLin     = 1.0f;
-        reverbScaleSm    = 1.0f;
-        zcrSmooth        = 0.0f;
-        sustainedSec     = 0.0f;
-        singHoldSec      = 0.0f;
-        talkEvidence     = 0.0f;
-        limEnv           = 0.0f;
-        limHoldSamples   = 0;
+        activeBlend        = 0.0f;
+        nightVoiceBlend    = 0.0f;
+        fastEnv            = 0.0f;
+        slowEnv            = 0.0f;
+        riderGainLin       = 1.0f;
+        reverbScaleSm      = 1.0f;
+        zcrSmooth          = 0.0f;
+        sustainedSec       = 0.0f;
+        singHoldSec        = 0.0f;
+        talkEvidence       = 0.0f;
+        limEnv             = 0.0f;
+        limHoldSamples     = 0;
         tpHistL[0] = tpHistL[1] = tpHistR[0] = tpHistR[1] = 0.0f;
-        lastCeilingGrQ   = 0;
-        lastClickSuppQ   = 0;
-        lastAutoMcMode   = 0;
-        prevMonoPos      = true;
-        wasAboveSyllable = false;
-        mcTalkDetected   = false;
-        howlWasLocked    = false;
+
+        lastCeilingGrDeci  = 0;
+        lastClickSuppDeci  = 0;
+        lastPlosiveCutDeci = 0;
+        lastGaspCutDeci    = 0;
+        lastAutoMcMode     = 0;
+        stateFlags         = kFlagPrevMonoPos;
+        reservedPad        = 0;
     }
 
     float processPreSpace (float* left, float* right, int numSamples,
@@ -119,18 +127,30 @@ public:
             return 1.0f;
 
         lastAutoMcMode = static_cast<uint8_t> (std::clamp (autoMcMode, 0, 2));
-        const float dt = 1.0f / fs;
-        const int   effGuard       = syncroomOn ? guardMode
-                                                : ((guardMode == kGuardPartnerTight || guardMode == kGuardNightFullVoice) ? guardMode : kGuardOff);
-        const bool  wantNightVoice = (effGuard == kGuardNightFullVoice);
-        const float targetBlend    = (syncroomOn || wantNightVoice) ? 1.0f : 0.0f;
-        const bool  runSyncDsp     = (syncroomOn || wantNightVoice) || (activeBlend > 1.0e-4f) || (nightVoiceBlend > 1.0e-4f);
-        const bool  runGuardDsp    = (effGuard != kGuardOff) || (howlBlend > 1.0e-4f) || (clickHiGain < 0.999f);
-        const bool  runAutoMc      = (autoMcMode != kAutoMcOff) || (effGuard == kGuardPartnerTight) || wantNightVoice || (reverbScaleSm < 0.999f);
+        const float dt             = 1.0f / fs;
+        const float slowEnvCoeff   = fastEnvCoeff * 0.079f;
+        const float mcDuckRelCoeff = fastEnvCoeff * 0.271f;
+
+        const bool standaloneSpecial = (guardMode == kGuardPartnerTight
+                                     || guardMode == kGuardNightFullVoice
+                                     || guardMode == kGuardPlosivePitchClear);
+        const int  effGuard       = syncroomOn ? guardMode : (standaloneSpecial ? guardMode : kGuardOff);
+        const bool wantNightVoice = (effGuard == kGuardNightFullVoice);
+        const bool wantPitchClear = (effGuard == kGuardPlosivePitchClear);
+        setFlag (kFlagPitchClearOn, wantPitchClear);
+
+        const float targetBlend = (syncroomOn || wantNightVoice || wantPitchClear) ? 1.0f : 0.0f;
+        const bool  runSyncDsp  = (targetBlend > 0.5f) || (activeBlend > 1.0e-4f) || (nightVoiceBlend > 1.0e-4f);
+        const bool  runGuardDsp = (effGuard != kGuardOff) || (howlBlend > 1.0e-4f)
+                               || (clickHiGain < 0.999f) || (plosiveShieldAmt > 1.0e-4f) || (gaspUnvoicedSec > 1.0e-4f);
+        const bool  runAutoMc   = (autoMcMode != kAutoMcOff) || (effGuard == kGuardPartnerTight)
+                               || wantNightVoice || (reverbScaleSm < 0.999f);
 
         if (! runSyncDsp && ! runGuardDsp && ! runAutoMc)
         {
-            lastClickSuppQ = 0;
+            lastClickSuppDeci  = 0;
+            lastPlosiveCutDeci = 0;
+            lastGaspCutDeci    = 0;
             return 1.0f;
         }
 
@@ -139,7 +159,11 @@ public:
         const float maxPeriod   = fs / 650.0f;
         const float howlAtk     = std::min (0.05f, fastEnvCoeff * 2.2f);
         const float lp500C      = lp1700Coeff * 0.31f;
+        const float lp200C      = lp1700Coeff * 0.155f; // ~245 Hz 1段目LPF & 2次HPF吹かれキャンセラ基準
+        const float hpB1        = -2.0f * hpB0;         // 2次 Butterworth HPF 恒等関係
         float minClickGainBlock = 1.0f;
+        float maxPlosiveAmtBlk  = 0.0f;
+        float minGaspGainBlk    = 1.0f;
 
         for (int n = 0; n < numSamples; ++n)
         {
@@ -149,15 +173,19 @@ public:
             const float absIn  = std::abs (monoIn);
 
             fastEnv += fastEnvCoeff * (absIn - fastEnv);
-            slowEnv += slowEnvCoeff * (absIn - slowEnv);
 
-            // 2次カスケード低域声基音検出 (<500 Hz, -12dB/oct: 2.6kHzハウリングでの漏れ < 0.04)
+            // 3帯域カスケード状態:
+            //   lp200A = 1次245Hz LPF, (monoIn - lp200A - lp200B) = 正確な2次245Hz HPF (-20.6dB @ 80Hz!)
+            lp200A += lp200C * (monoIn - lp200A);
+            const float hp245_1 = monoIn - lp200A;
+            lp200B += lp200C * (hp245_1 - lp200B);
+            const float absSub200 = std::abs (lp200A);
+
             lp500A += lp500C * (monoIn - lp500A);
             lp500B += lp500C * (lp500A - lp500B);
             const float absLow = std::abs (lp500B);
             bodyLowEnv += ((absLow > bodyLowEnv) ? 0.12f : fastEnvCoeff) * (absLow - bodyLowEnv);
 
-            // 2次カスケード高域クリック帯域分離 (>1700 Hz)
             lp1700A[0] += lp1700Coeff * (xL - lp1700A[0]);
             lp1700B[0] += lp1700Coeff * (lp1700A[0] - lp1700B[0]);
             const float hiL = xL - lp1700B[0];
@@ -170,11 +198,32 @@ public:
             }
             const float hiMono = 0.5f * (hiL + hiR);
             const float absHi  = std::abs (hiMono);
-            // 0.15ms 超高速ピーク捕捉 ＋ 13ms リリースで 6ms メトロノームクリックの2標本目から確実に捕捉
             hiFastEnv += ((absHi > hiFastEnv) ? 0.38f : fastEnvCoeff) * (absHi - hiFastEnv);
             hiSlowEnv += slowEnvCoeff * (absHi - hiSlowEnv);
 
-            // ---- [v6.4.0] A. 0.0ms イヤモニ・メトロノームクリック音漏れサプレッサ ----
+            // ---- [v6.6.0] A0. 0.0ms 近接吹かれ（ボフッ）＆机・スタンド衝撃（ゴンッ）動的キャンセラ ----
+            // 男性 110Hz チェスト歌唱は常に高次倍音 (hiFastEnv) を伴うため誤反応せず、非調波サブロー爆発のみを0.8msで狙撃
+            float wantPlosive = 0.0f;
+            if (effGuard != kGuardOff)
+            {
+                const float harmFloor = pitchVoiced ? (14.0f * hiFastEnv + 0.115f)
+                                                    : (8.0f  * hiFastEnv + 0.032f);
+                if (absSub200 > 0.032f && absSub200 > harmFloor)
+                    wantPlosive = wantPitchClear ? 0.96f : 0.90f;
+            }
+            const float plCoeff = (wantPlosive > plosiveShieldAmt) ? 0.48f : (fastEnvCoeff * 0.45f);
+            plosiveShieldAmt += plCoeff * (wantPlosive - plosiveShieldAmt);
+            if (plosiveShieldAmt > 1.0e-4f)
+            {
+                // lp200A + lp200B を減算すると monoIn - (lp200A + lp200B) == 2次245Hzハイパス出力と解析的に一致し位相誤差ゼロで消去！
+                const float subCut = plosiveShieldAmt * (lp200A + lp200B);
+                xL -= subCut;
+                if (right != nullptr)
+                    xR -= subCut;
+                maxPlosiveAmtBlk = std::max (maxPlosiveAmtBlk, plosiveShieldAmt);
+            }
+
+            // ---- [v6.4.0] A1. 0.0ms イヤモニ・メトロノームクリック音漏れサプレッサ ----
             float wantClickGain = 1.0f;
             if (effGuard != kGuardOff)
             {
@@ -182,9 +231,8 @@ public:
                 const bool isClickTick = noVocalBody && (hiFastEnv > 0.0022f) && (hiFastEnv < 0.12f)
                                       && (hiFastEnv > 1.65f * hiSlowEnv);
                 if (isClickTick)
-                    wantClickGain = 0.10f; // 高域クリック成分 -20 dB 抑制 (合成実効 -10〜-13 dB)
+                    wantClickGain = 0.10f;
             }
-            // クリック検知時は即座に閉じ、声の基音が入った瞬間は 0.3ms (係数0.28) で即全開にして歌い出し頭欠けゼロを保証
             const float cgCoeff = (wantClickGain < clickHiGain) ? 0.42f
                                 : ((bodyLowEnv >= 0.0038f) ? 0.28f : fastEnvCoeff);
             clickHiGain += cgCoeff * (wantClickGain - clickHiGain);
@@ -195,6 +243,30 @@ public:
                     xR = lp1700B[1] + clickHiGain * hiR;
                 minClickGainBlock = std::min (minClickGainBlock, clickHiGain);
             }
+
+            // ---- [v6.6.0] A2. 子音頭欠けゼロ（Zero-Lisp）過大吸気ブレス（「ヒュッ」）自動整音 ----
+            // 36ms 以下の短い無声子音 (s/sh/t/k) は 0.00 dB 無傷で通し、持続する過大吸気乱流のみを最大 -8.9 dB 整音。
+            // 上限を 0.060s に抑えることで、声帯振動が始まった瞬間 0.4ms (18標本) 以内に 1.0x へ完全復帰し母音頭欠けゼロを実現！
+            const bool isGaspFlow = wantPitchClear && (! pitchVoiced) && (hiFastEnv > 0.0070f)
+                                 && (hiFastEnv < 0.22f) && (bodyLowEnv < 0.48f * hiFastEnv);
+            if (isGaspFlow)
+                gaspUnvoicedSec = std::min (0.060f, gaspUnvoicedSec + dt);
+            else if (bodyLowEnv >= 0.0080f || pitchVoiced)
+                gaspUnvoicedSec = std::max (0.0f, gaspUnvoicedSec - dt * 64.0f);
+            else
+                gaspUnvoicedSec = std::max (0.0f, gaspUnvoicedSec - dt * 10.0f);
+
+            float gaspGainNow = 1.0f;
+            if (gaspUnvoicedSec > 0.036f)
+            {
+                const float gaspT = std::clamp ((gaspUnvoicedSec - 0.036f) / 0.022f, 0.0f, 1.0f);
+                gaspGainNow = 1.0f - 0.64f * gaspT; // 最大 -8.9 dB (0.36x) の自然な息継ぎ整音
+                minGaspGainBlk = std::min (minGaspGainBlk, gaspGainNow);
+            }
+
+            // 吹かれ気流爆発・無声吸気ブレス中はフレーズ音量包絡 (slowEnv) への非声帯エネルギー混入を遮断しポンピングを根絶
+            const float phraseAbsIn = (wantPlosive > 0.5f || isGaspFlow) ? 0.0f : absIn;
+            slowEnv += slowEnvCoeff * (phraseAbsIn - slowEnv);
 
             // ---- [v6.4.0] B. 0.0ms ハウリング瞬間ノッチ防御（650〜6800 Hz 正帰還発振ループ検知） ----
             if (samplesSinceZc < 60000u) ++samplesSinceZc;
@@ -226,28 +298,28 @@ public:
                 {
                     howlNow = true;
                     const float estHz = std::clamp (fs / std::max (2.0f, avgPeriodSmp), 650.0f, 6800.0f);
-                    if (! howlWasLocked)
+                    if (! getFlag (kFlagHowlWasLocked))
                     {
                         lockedHowlHz = estHz;
                         updateNotchCoeffs (lockedHowlHz);
-                        howlWasLocked = true;
+                        setFlag (kFlagHowlWasLocked, true);
                     }
                     else
                     {
                         lockedHowlHz += 0.20f * (estHz - lockedHowlHz);
-                        if ((++coeffUpdateTick & 15) == 0)
+                        if ((++coeffUpdateTick & 15u) == 0u)
                             updateNotchCoeffs (lockedHowlHz);
                     }
                 }
                 else if (howlScoreSec <= 0.002f)
                 {
-                    howlWasLocked = false;
+                    setFlag (kFlagHowlWasLocked, false);
                 }
             }
             else
             {
-                howlScoreSec  = 0.0f;
-                howlWasLocked = false;
+                howlScoreSec = 0.0f;
+                setFlag (kFlagHowlWasLocked, false);
             }
 
             const float wantHowl = howlNow ? 1.0f : 0.0f;
@@ -266,15 +338,16 @@ public:
             const float postMono = 0.5f * (xL + xR);
             const float postAbs  = std::abs (postMono);
             const bool  curPos   = (postMono >= 0.0f);
-            const float zc       = (postAbs > 0.004f && curPos != prevMonoPos) ? 1.0f : 0.0f;
-            prevMonoPos = curPos;
+            const float zc       = (postAbs > 0.004f && curPos != getFlag (kFlagPrevMonoPos)) ? 1.0f : 0.0f;
+            setFlag (kFlagPrevMonoPos, curPos);
             zcrSmooth += fastEnvCoeff * (zc - zcrSmooth);
 
             // ---- 歌⇔MCトーク自動判別 ＆ 合奏超タイト残響送り ----
             float targetRevScale = 1.0f;
+            bool mcNow = getFlag (kFlagMcTalkDetected);
             if (autoMcMode == kAutoMcLock)
             {
-                mcTalkDetected = true;
+                mcNow = true;
                 targetRevScale = 0.08f;
             }
             else if (autoMcMode == kAutoMcAuto)
@@ -290,12 +363,12 @@ public:
                     sustainedSec = std::max (0.0f, sustainedSec - dt * 2.2f);
 
                 const bool syllableActive = activeVoice && (fastEnv > 0.78f * slowEnv || slowEnv < 0.015f);
-                if (syllableActive && ! wasAboveSyllable)
+                if (syllableActive && ! getFlag (kFlagWasAboveSyllable))
                 {
                     if (singHoldSec <= 0.05f && sustainedSec < 0.16f)
                         talkEvidence = std::min (3.0f, talkEvidence + 0.58f);
                 }
-                wasAboveSyllable = syllableActive;
+                setFlag (kFlagWasAboveSyllable, syllableActive);
 
                 if (activeVoice && zcrSmooth >= 0.12f)
                     talkEvidence = std::min (3.0f, talkEvidence + dt * 4.8f);
@@ -306,49 +379,50 @@ public:
 
                 if (sustainedSec >= 0.210f)
                 {
-                    singHoldSec    = 1.15f;
-                    talkEvidence   = 0.0f;
-                    mcTalkDetected = false;
+                    singHoldSec  = 1.15f;
+                    talkEvidence = 0.0f;
+                    mcNow        = false;
                 }
                 else if (singHoldSec > 0.0f)
                 {
                     singHoldSec = std::max (0.0f, singHoldSec - dt);
-                    mcTalkDetected = false;
+                    mcNow       = false;
                 }
                 else if (talkEvidence >= 0.80f)
                 {
-                    mcTalkDetected = true;
+                    mcNow = true;
                 }
                 else if (! activeVoice && slowEnv < 0.0025f && talkEvidence < 0.20f)
                 {
-                    mcTalkDetected = false;
+                    mcNow = false;
                 }
 
-                targetRevScale = mcTalkDetected ? 0.125f : 1.0f;
+                targetRevScale = mcNow ? 0.125f : 1.0f;
             }
             else
             {
-                mcTalkDetected = false;
+                mcNow          = false;
                 targetRevScale = 1.0f;
             }
+            setFlag (kFlagMcTalkDetected, mcNow);
 
-            if (! mcTalkDetected && effGuard == kGuardPartnerTight)
+            if (! mcNow && effGuard == kGuardPartnerTight)
             {
                 const bool onsetAttack = (fastEnv > 1.38f * slowEnv) && (fastEnv > 0.015f);
                 targetRevScale = std::min (targetRevScale, onsetAttack ? 0.28f : 0.44f);
             }
-            else if (! mcTalkDetected && wantNightVoice)
+            else if (! mcNow && wantNightVoice)
             {
-                // 夜間小声増幅時も残響が膨らみすぎてバンド内で滲まないよう適度にタイト化
                 targetRevScale = std::min (targetRevScale, 0.72f);
             }
 
             const float mcC = (targetRevScale < reverbScaleSm) ? (mcDuckRelCoeff * 1.5f) : mcDuckRelCoeff;
             reverbScaleSm += mcC * (targetRevScale - reverbScaleSm);
 
-            // ---- [v6.5.0] 🌙 夜・小声フルボイス倍音復元 ＋ SYNCROOM ポケットEQ ＆ 自動浮上ライダー ----
+            // ---- [v6.5.0 / v6.6.0] 🌙 夜・小声フルボイス倍音復元 ／ 🎤 密閉イヤモニ骨導こもり除去＆音程フォーカス ----
             const bool isTrueVoiced = (bodyLowEnv > 0.0024f) && (fastEnv > 0.0034f)
-                                   && (bodyLowEnv > 0.36f * hiFastEnv) && (howlBlend < 0.20f);
+                                   && (bodyLowEnv > 0.36f * hiFastEnv) && (howlBlend < 0.20f)
+                                   && (plosiveShieldAmt < 0.35f);
             const float wantNightB  = (wantNightVoice && isTrueVoiced) ? 1.0f : 0.0f;
             nightVoiceBlend += ((wantNightB > nightVoiceBlend) ? (mcDuckRelCoeff * 3.2f) : fastEnvCoeff) * (wantNightB - nightVoiceBlend);
 
@@ -359,9 +433,6 @@ public:
                 float inExR = xR;
                 if (nightVoiceBlend > 1.0e-4f)
                 {
-                    // 1) 5cm 超オンマイク近接ボワつき自動トリム (<500 Hz 低域過剰分の軽微な引き算)
-                    // 2) 小声で抜け落ちた第2・第3声帯閉鎖倍音 (H2/H3) の非対称偶奇シンセサイズ
-                    //    後段の 115 Hz Butterworth HPF (hpB0+hpB1+hpB2==0) が偶数次倍音のDC成分を解析的に100%除去する
                     const float quietBoost = std::clamp ((0.14f - slowEnv) / 0.12f, 0.18f, 1.0f);
                     const float driveNorm  = std::clamp (0.82f / std::max (0.0045f, slowEnv), 1.2f, 48.0f);
                     const float harmAmp    = nightVoiceBlend * quietBoost * std::min (0.24f, std::max (0.004f, slowEnv * 2.15f));
@@ -387,6 +458,24 @@ public:
                         inExR = inExL;
                     }
                 }
+                else if (wantPitchClear)
+                {
+                    // 1次LPF差分による中心位相0°相補ベル：
+                    //   occMud (lp500A - lp200A, 中心350Hz) を引き算して密閉イヤモニ骨導こもりを除去し、
+                    //   pitchCore (lp1700A - lp500A, 中心922Hz) を加算して音程認識コア倍音をくっきり浮上！
+                    const float occMud     = lp500A - lp200A;
+                    const float pitchCoreL = lp1700A[0] - lp500A;
+                    inExL = xL - 1.15f * occMud + 0.72f * pitchCoreL;
+                    if (right != nullptr)
+                    {
+                        const float pitchCoreR = lp1700A[1] - lp500A;
+                        inExR = xR - 1.15f * occMud + 0.72f * pitchCoreR;
+                    }
+                    else
+                    {
+                        inExR = inExL;
+                    }
+                }
 
                 float yL = processBiquad (inExL, hpB0, hpB1, hpB0, hpA1, hpA2, hpZ1[0], hpZ2[0]);
                 yL       = processBiquad (yL,    pkB0, pkB1, pkB2, pkB1, pkA2, pkZ1[0], pkZ2[0]);
@@ -399,9 +488,13 @@ public:
                 }
 
                 float targetRider = 1.0f;
-                if (wantNightVoice)
+                if (plosiveShieldAmt >= 0.25f || isGaspFlow || gaspUnvoicedSec > 0.010f)
                 {
-                    // 無音・定常ファンヒス時は isTrueVoiced==false で 1.0x (0.0 dB) に凍結し、有声小声のみ最大 +9.5 dB (2.98x) 浮上
+                    // 吹かれ・衝撃・吸気ブレス中は上向きライダーをホールドし、ブレス増幅や爆発直後のポンピングを完全防止
+                    targetRider = riderGainLin;
+                }
+                else if (wantNightVoice)
+                {
                     if (slowEnv > 0.0028f && nightVoiceBlend > 0.05f && howlBlend < 0.25f)
                     {
                         constexpr float kNightTarget = 0.145f;
@@ -422,25 +515,34 @@ public:
                 const float rc = (targetRider > riderGainLin) ? mcDuckRelCoeff : slowEnvCoeff;
                 riderGainLin += rc * (targetRider - riderGainLin);
 
-                yL *= riderGainLin;
-                yR *= riderGainLin;
+                yL *= (riderGainLin * gaspGainNow);
+                yR *= (riderGainLin * gaspGainNow);
 
-                left[n] = xL + activeBlend * (yL - xL);
+                left[n] = (xL * gaspGainNow) + activeBlend * (yL - (xL * gaspGainNow));
                 if (right != nullptr)
-                    right[n] = xR + activeBlend * (yR - xR);
+                    right[n] = (xR * gaspGainNow) + activeBlend * (yR - (xR * gaspGainNow));
             }
             else
             {
                 riderGainLin = 1.0f;
-                left[n] = xL;
+                left[n] = xL * gaspGainNow;
                 if (right != nullptr)
-                    right[n] = xR;
+                    right[n] = xR * gaspGainNow;
             }
         }
 
         const float clickDb = (minClickGainBlock < 0.98f)
             ? (-20.0f * std::log10 (std::max (0.08f, minClickGainBlock))) : 0.0f;
-        lastClickSuppQ = static_cast<uint16_t> (std::clamp (clickDb * 100.0f, 0.0f, 6000.0f));
+        lastClickSuppDeci = static_cast<uint8_t> (std::clamp (clickDb * 10.0f, 0.0f, 255.0f));
+
+        const float plosiveDb = (maxPlosiveAmtBlk > 0.05f)
+            ? (-20.0f * std::log10 (std::max (0.04f, 1.0f - maxPlosiveAmtBlk))) : 0.0f;
+        lastPlosiveCutDeci = static_cast<uint8_t> (std::clamp (plosiveDb * 10.0f, 0.0f, 255.0f));
+
+        const float gaspDb = (minGaspGainBlk < 0.98f)
+            ? (-20.0f * std::log10 (std::max (0.20f, minGaspGainBlk))) : 0.0f;
+        lastGaspCutDeci = static_cast<uint8_t> (std::clamp (gaspDb * 10.0f, 0.0f, 255.0f));
+
         return std::clamp (reverbScaleSm, 0.05f, 1.0f);
     }
 
@@ -454,13 +556,14 @@ public:
             limEnv = 0.0f;
             limHoldSamples = 0;
             tpHistL[0] = tpHistL[1] = tpHistR[0] = tpHistR[1] = 0.0f;
-            lastCeilingGrQ = 0;
+            lastCeilingGrDeci = 0;
             return;
         }
 
         constexpr float kCeiling = 0.8912509f;
         constexpr float kKneeThr = 0.7244360f;
         constexpr float kSpan    = kCeiling - kKneeThr;
+        const float mcDuckRelCoeff = fastEnvCoeff * 0.271f;
         const uint16_t holdMax = static_cast<uint16_t> (std::clamp (static_cast<int> (0.010f * fs), 1, 32000));
         float maxGrDb = 0.0f;
 
@@ -521,29 +624,48 @@ public:
             }
         }
 
-        lastCeilingGrQ = static_cast<uint16_t> (std::clamp (maxGrDb * 100.0f, 0.0f, 6000.0f));
+        lastCeilingGrDeci = static_cast<uint8_t> (std::clamp (maxGrDb * 10.0f, 0.0f, 255.0f));
     }
 
     Telemetry getTelemetry() const noexcept
     {
         Telemetry t;
-        t.riderGainDb     = (activeBlend > 0.01f)
-                          ? (20.0f * std::log10 (std::max (0.1f, 1.0f + activeBlend * (riderGainLin - 1.0f))))
-                          : 0.0f;
-        t.ceilingGrDb     = static_cast<float> (lastCeilingGrQ) * 0.01f;
-        t.reverbScale     = std::clamp (reverbScaleSm, 0.05f, 1.0f);
-        t.howlNotchHz     = (howlBlend > 0.05f) ? lockedHowlHz : 0.0f;
-        t.howlCutDb       = (howlBlend > 0.02f) ? (22.0f * howlBlend) : 0.0f;
-        t.clickSuppressDb  = static_cast<float> (lastClickSuppQ) * 0.01f;
+        t.riderGainDb      = (activeBlend > 0.01f)
+                           ? (20.0f * std::log10 (std::max (0.1f, 1.0f + activeBlend * (riderGainLin - 1.0f))))
+                           : 0.0f;
+        t.ceilingGrDb      = static_cast<float> (lastCeilingGrDeci) * 0.1f;
+        t.reverbScale      = std::clamp (reverbScaleSm, 0.05f, 1.0f);
+        t.howlNotchHz      = (howlBlend > 0.05f) ? lockedHowlHz : 0.0f;
+        t.howlCutDb        = (howlBlend > 0.02f) ? (22.0f * howlBlend) : 0.0f;
+        t.clickSuppressDb  = static_cast<float> (lastClickSuppDeci) * 0.1f;
         t.nightVoiceLiftDb = (nightVoiceBlend > 0.02f)
                            ? (std::max (0.0f, t.riderGainDb) + 3.2f * nightVoiceBlend)
                            : 0.0f;
-        t.mcTalkActive     = mcTalkDetected && (lastAutoMcMode != 0);
+        t.plosiveCutDb     = static_cast<float> (lastPlosiveCutDeci) * 0.1f;
+        t.gaspTameDb       = static_cast<float> (lastGaspCutDeci) * 0.1f;
+        t.mcTalkActive     = getFlag (kFlagMcTalkDetected) && (lastAutoMcMode != 0);
         t.howlGuardActive  = (howlBlend > 0.12f);
+        t.pitchClearActive = getFlag (kFlagPitchClearOn) && (activeBlend > 0.05f);
         return t;
     }
 
 private:
+    enum StateFlagBits : uint8_t
+    {
+        kFlagPrevMonoPos      = 1u << 0,
+        kFlagWasAboveSyllable = 1u << 1,
+        kFlagMcTalkDetected   = 1u << 2,
+        kFlagHowlWasLocked    = 1u << 3,
+        kFlagPitchClearOn     = 1u << 4
+    };
+
+    inline bool getFlag (uint8_t mask) const noexcept { return (stateFlags & mask) != 0u; }
+    inline void setFlag (uint8_t mask, bool on) noexcept
+    {
+        if (on) stateFlags |= mask;
+        else    stateFlags &= static_cast<uint8_t> (~mask);
+    }
+
     static inline float sanitize (float x) noexcept
     {
         return std::isfinite (x) ? x : 0.0f;
@@ -571,7 +693,6 @@ private:
         return pk;
     }
 
-    // Q = 6.5, -22.0 dB サージカル・アンチハウリングカットフィルタ
     void updateNotchCoeffs (float centerHz) noexcept
     {
         constexpr double kPi = 3.14159265358979323846;
@@ -601,7 +722,6 @@ private:
             const double alpha = sw / std::sqrt (2.0);
             const double a0 = 1.0 + alpha;
             hpB0 = static_cast<float> (((1.0 + cw) * 0.5) / a0);
-            hpB1 = static_cast<float> ((-(1.0 + cw)) / a0);
             hpA1 = static_cast<float> ((-2.0 * cw) / a0);
             hpA2 = static_cast<float> ((1.0 - alpha) / a0);
         }
@@ -620,37 +740,37 @@ private:
         }
     }
 
-    // 60 floats (240 bytes) + 5 uint16_t (10 bytes) + 5 bytes flags = 256 bytes <= 256 bytes!
-    float  fs { 48000.0f };
-    float  fastEnvCoeff { 0.002f }, slowEnvCoeff { 0.0002f }, mcDuckRelCoeff { 0.0005f }, lp1700Coeff { 0.20f };
+    // 61 floats (244 bytes) + 2 uint16_t (4 bytes) + 8 uint8_t (8 bytes) = 256 bytes (4 L1 cache lines!)
+    float    fs { 48000.0f };
+    float    fastEnvCoeff { 0.002f }, lp1700Coeff { 0.20f };
 
-    float  hpB0 { 1.0f }, hpB1 { 0.0f }, hpA1 { 0.0f }, hpA2 { 0.0f };
-    float  pkB0 { 1.0f }, pkB1 { 0.0f }, pkB2 { 0.0f }, pkA2 { 0.0f };
-    float  ntB0 { 1.0f }, ntB1 { 0.0f }, ntB2 { 0.0f }, ntA2 { 0.0f };
-    float  hpZ1[2] { 0.0f, 0.0f }, hpZ2[2] { 0.0f, 0.0f };
-    float  pkZ1[2] { 0.0f, 0.0f }, pkZ2[2] { 0.0f, 0.0f };
-    float  ntZ1[2] { 0.0f, 0.0f }, ntZ2[2] { 0.0f, 0.0f };
+    float    hpB0 { 1.0f }, hpA1 { 0.0f }, hpA2 { 0.0f };
+    float    pkB0 { 1.0f }, pkB1 { 0.0f }, pkB2 { 0.0f }, pkA2 { 0.0f };
+    float    ntB0 { 1.0f }, ntB1 { 0.0f }, ntB2 { 0.0f }, ntA2 { 0.0f };
+    float    hpZ1[2] { 0.0f, 0.0f }, hpZ2[2] { 0.0f, 0.0f };
+    float    pkZ1[2] { 0.0f, 0.0f }, pkZ2[2] { 0.0f, 0.0f };
+    float    ntZ1[2] { 0.0f, 0.0f }, ntZ2[2] { 0.0f, 0.0f };
 
-    float  lp1700A[2] { 0.0f, 0.0f }, lp1700B[2] { 0.0f, 0.0f };
-    float  lp500A { 0.0f }, lp500B { 0.0f }, bodyLowEnv { 0.0f };
-    float  hiFastEnv { 0.0f }, hiSlowEnv { 0.0f }, clickHiGain { 1.0f };
-    float  prevHiSample { 0.0f }, avgPeriodSmp { 20.0f }, avgJitter01 { 0.25f };
-    float  howlScoreSec { 0.0f }, howlBlend { 0.0f }, lockedHowlHz { 2400.0f };
+    float    lp1700A[2] { 0.0f, 0.0f }, lp1700B[2] { 0.0f, 0.0f };
+    float    lp500A { 0.0f }, lp500B { 0.0f }, bodyLowEnv { 0.0f };
+    float    lp200A { 0.0f }, lp200B { 0.0f }, plosiveShieldAmt { 0.0f }, gaspUnvoicedSec { 0.0f };
+    float    hiFastEnv { 0.0f }, hiSlowEnv { 0.0f }, clickHiGain { 1.0f };
+    float    prevHiSample { 0.0f }, avgPeriodSmp { 20.0f }, avgJitter01 { 0.25f };
+    float    howlScoreSec { 0.0f }, howlBlend { 0.0f }, lockedHowlHz { 2400.0f };
 
-    float  activeBlend { 0.0f }, nightVoiceBlend { 0.0f };
-    float  fastEnv { 0.0f }, slowEnv { 0.0f };
-    float  riderGainLin { 1.0f };
-    float  reverbScaleSm { 1.0f };
-    float  zcrSmooth { 0.0f };
-    float  sustainedSec { 0.0f }, singHoldSec { 0.0f }, talkEvidence { 0.0f };
+    float    activeBlend { 0.0f }, nightVoiceBlend { 0.0f };
+    float    fastEnv { 0.0f }, slowEnv { 0.0f };
+    float    riderGainLin { 1.0f };
+    float    reverbScaleSm { 1.0f };
+    float    zcrSmooth { 0.0f };
+    float    sustainedSec { 0.0f }, singHoldSec { 0.0f }, talkEvidence { 0.0f };
 
-    float  limEnv { 0.0f };
-    float  tpHistL[2] { 0.0f, 0.0f }, tpHistR[2] { 0.0f, 0.0f };
+    float    limEnv { 0.0f };
+    float    tpHistL[2] { 0.0f, 0.0f }, tpHistR[2] { 0.0f, 0.0f };
 
-    uint16_t limHoldSamples { 0 }, samplesSinceZc { 0 }, coeffUpdateTick { 0 };
-    uint16_t lastCeilingGrQ { 0 }, lastClickSuppQ { 0 };
-    uint8_t  lastAutoMcMode { 0 };
-    bool     prevMonoPos { true }, wasAboveSyllable { false }, mcTalkDetected { false }, howlWasLocked { false };
+    uint16_t limHoldSamples { 0 }, samplesSinceZc { 0 };
+    uint8_t  coeffUpdateTick { 0 }, lastCeilingGrDeci { 0 }, lastClickSuppDeci { 0 }, lastPlosiveCutDeci { 0 };
+    uint8_t  lastGaspCutDeci { 0 }, lastAutoMcMode { 0 }, stateFlags { 1u }, reservedPad { 0 };
 };
 
 static_assert (sizeof (SyncroomBroadcastEngine) <= 256,

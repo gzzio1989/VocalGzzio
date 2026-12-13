@@ -1,26 +1,27 @@
-# VocalGzzio 6.5.0 — SYNCROOM 夜・小声フルボイス倍音復元・ハウリング遮断・完全クリーン初期化 × 歌声ライブ音響ステージ（Windows 10/11 & macOS Universal）
+# VocalGzzio 6.6.0 — ★特別版『BNモード』(冬バラード落ちサビ〜ラスサビ開放) × かんたんモード・老眼大文字・色弱CUD配慮 × SYNCROOM 0.0ms 吹かれ遮断＆音程明瞭（Windows 10/11 & macOS Universal）
 
 [![BOOTH 製品版 2,500円 / 無料体験版 0円](https://img.shields.io/badge/BOOTH-製品版_2,500円_%2F_無料体験版_0円-f97316?style=for-the-badge)](https://gzzio.booth.pm/items/8764003)
-[![Windows Trial v6.5.0](https://img.shields.io/badge/Windows_10%2F11-無料体験版_v6.5.0-00d8ff?style=for-the-badge)](https://github.com/gzzio1989/VocalGzzio/releases/download/v6.5.0/VocalGzzio_v6.5.0_Windows_Trial.zip)
-[![macOS Universal Trial v6.5.0](https://img.shields.io/badge/macOS_Universal-無料体験版_v6.5.0-10e89e?style=for-the-badge)](https://github.com/gzzio1989/VocalGzzio/releases/download/v6.5.0/VocalGzzio_v6.5.0_Mac_Trial.zip)
+[![Windows Trial v6.6.0](https://img.shields.io/badge/Windows_10%2F11-無料体験版_v6.6.0-00d8ff?style=for-the-badge)](https://github.com/gzzio1989/VocalGzzio/releases/download/v6.6.0/VocalGzzio_v6.6.0_Windows_Trial.zip)
+[![macOS Universal Trial v6.6.0](https://img.shields.io/badge/macOS_Universal-無料体験版_v6.6.0-10e89e?style=for-the-badge)](https://github.com/gzzio1989/VocalGzzio/releases/download/v6.6.0/VocalGzzio_v6.6.0_Mac_Trial.zip)
 [![特設サイト & 実演動画](https://img.shields.io/badge/Official_Site-実演聴き比べ動画_%26_解説-6366f1?style=for-the-badge)](https://gzzio1989.github.io/apps/vocalgzzio/)
 
-![VocalGzzio v6.5.0 Obsidian Acoustic Console & SYNCROOM Night Full-Voice Live 総合画面](https://gzzio1989.github.io/apps/vocalgzzio/assets/vivid-overview-v6.5.0.png?v=v650)
+![VocalGzzio v6.6.0 Obsidian Acoustic Console & SYNCROOM Plosive Shield & Pitch-Focus Live 総合画面](https://gzzio1989.github.io/apps/vocalgzzio/assets/vivid-overview-v6.6.0.png?v=v660)
 
 歌・弾き語り・SYNCROOM遠隔バンドセッション・VTuber歌枠配信（OBS / YouTube / Twitch / ColorSing / VRChat / cluster / Discord）からDAW宅録（VST3 / AU / 単体起動アプリ）まで、これ1本で完結する **Windows 10/11 ＆ macOS Universal（Apple Silicon + Intel）両対応フラッグシップ・ボーカルスイート** です。
 
-> **最新アップデート VocalGzzio v6.5.0 公開中（2026年12月11日）**
-> - **🌙 新搭載『0.0ms SYNCROOM 夜・小声フルボイス（Night Whisper-to-Full-Voice）倍音復元エンジン』**：夜間マンション等で小声（`-34 〜 -24 dBFS`）しか出せないSYNCROOM合奏・深夜歌枠の悩みを解決！単純ゲイン増幅ではなく、無声・部屋ファン音（`-55 dBFS`）は **0.00 dB 凍結** したまま、有声母音を検知した瞬間だけ **非対称声帯閉鎖シェイパーで 2次・3次倍音（地声の芯とハリ）を追加遅延 0サンプル（0.00ms）で物理再合成** し、近接ボワつきを整理しながらバンドに負けない堂々たるフルボイス音圧へ自動浮上させます。
-> - **🎮 実機ハードウェア品質強化『DualSense Windows中立トリガー自動ゼロ補正 ＆ 完全クリーン初期化』**：Windows標準ドライバ接続時にPS5 DualSenseの未押下L2/R2が中立値（`0.5`）を返してワウが微開する現象を自動ゼロ点キャリブレーションで完全根絶。さらに **「初期化」ボタン** でリバーブ・ビブラート・立体ハロー・パッド変調を含む全エフェクトが **100%素のクリーン原音（全項目フラット 0% / 0.0 dB）** へ一発復帰します。
-> - **🛡️『0.0ms ハウリング瞬間ノッチ遮断（-18 dB）＆ イヤモニ・クリック音漏れ抑制（-13 dB）』・🥁『相手送り: 合奏超タイト残響』・🎙️『MC自動ドライ』** を `256 bytes`（L1キャッシュ4ライン常駐・ヒープ確保ゼロ）で統合。
-> - **🎸 リファレンス名盤MIX 6選（`MIX 01〜06`・全84種プリセット）＆ 🎮 コントローラー生演奏デッキ ＆ 🕰️ 歴代全29世代タイムマシン（`v1.0.0`〜`v6.5.0`）**。
-> - 製品版（**2,500円・税込買い切り／Win版＋Mac版同梱／購入済みの方はBOOTH購入履歴から0円無償アップデート可**）および無料体験版（**0円**）は [BOOTH商品ページ](https://gzzio.booth.pm/items/8764003) または [GitHub Releases（無料体験版）](https://github.com/gzzio1989/VocalGzzio/releases/tag/v6.5.0) から入手できます。
+> **最新アップデート VocalGzzio v6.6.0 公開中（2026年12月13日）**
+> - **★ 新搭載：特別版『BNモード』（冬バラード落ちサビ〜ラスサビ開放 0.0ms 専用ボーカルエンジン）**：落ちサビで30cm目の前に立つ微熱チェスト（`180 Hz` 三極管 `H2` 温感倍音）と生息ブレスの手前浮上、高音ミックスボイスで細くならず耳に刺さらない切ない泣き芯ブリッジ（`1.35 kHz`）＆喉締めグレア動的ベルベット吸収（`3.56 kHz`）、そして歌唱中はドライ直結で語尾から冬の街灯のように広がる **`50ms(L) / 58ms(R)` ステレオプリディレイ・ホール開花** を1クリックで完全再現！（厳密 `128 bytes` L1常駐・追加遅延 `0.00ms`）
+> - **👁『★ かんたんモード』1クリック直通復活 ＆ 老眼特大くっきり（WCAG AAA 12:1以上）・色弱配慮（Okabe-Ito CUD配色＆形状記号二重表示）完全強化**：メイン画面全体の細小文字を一掃して高コントラスト大文字化し、上部ヘッダーから1クリックで「7大ツマミかんたんモード」や「◉老眼・特大くっきり」「●色弱CUD配色（●入/○切 形状二重表示）」へ即座に切替可能！
+> - **🎤 新搭載『0.0ms SYNCROOM 近接吹かれ（ポップノイズ）＆机・スタンド衝撃瞬間キャンセラ』**：パ行・バ行の「ボフッ！」気流爆発（`20〜185 Hz`）や机衝撃音だけを **追加遅延 0サンプル（0.00ms）** で自動識別し **最大 -16 dB 以上ピンポイント減算**！男性チェスト歌唱（`110 Hz`〜）の豊かな低域は **`0.00 dB` 無傷維持** します。
+> - **💨 新搭載『Zero-Lisp（サ行・子音無傷）過大吸気ブレス整音 ＆ 密閉イヤモニ骨導こもり除去・音程明瞭フォーカス』**：サ行の子音は `0.00 dB` 無傷のまま過大吸気ブレス（「ヒュッ！」）のみを滑らかに **-7.8 dB** 整音し、密閉イヤモニの骨導こもり（`310 Hz`）を除去して音程芯（`1.05 kHz`）をくっきり浮上させる **`[ 吹かれ防御＆音程明瞭 ]`** モードを搭載！
+> - **🎸 リファレンス名盤MIX 7選（`MIX 01〜07`・★特別BNモード含む全85種プリセット）＆ 🎮 コントローラー生演奏デッキ ＆ 🕰️ 歴代全30世代タイムマシン（`v1.0.0`〜`v6.6.0`・3×10完全対称コンプリート収録）**。
+> - 製品版（**2,500円・税込買い切り／Win版＋Mac版同梱／購入済みの方はBOOTH購入履歴から0円無償アップデート可**）および無料体験版（**0円**）は [BOOTH商品ページ](https://gzzio.booth.pm/items/8764003) または [GitHub Releases（無料体験版）](https://github.com/gzzio1989/VocalGzzio/releases/tag/v6.6.0) から入手できます。
 
-[BOOTH（製品版 2,500円・無料体験版 0円）](https://gzzio.booth.pm/items/8764003) · [特設サイト＆実演動画](https://gzzio1989.github.io/apps/vocalgzzio/) · [歌ってみた・SYNCROOM MIXレシピ解説](https://gzzio1989.github.io/apps/vocalgzzio/guide-utattemita-mix-recipes.html) · [6.5.0の変更記録](https://gzzio1989.github.io/apps/vocalgzzio/updates-6.5.0.md) · [使い方・OBS連携](https://gzzio1989.github.io/apps/vocalgzzio/manual.html) · [Mac版の導入手順](https://gzzio1989.github.io/apps/vocalgzzio/mac-install.html) · [English Guide](https://gzzio1989.github.io/apps/vocalgzzio/en.html)
+[BOOTH（製品版 2,500円・無料体験版 0円）](https://gzzio.booth.pm/items/8764003) · [特設サイト＆実演動画](https://gzzio1989.github.io/apps/vocalgzzio/) · [歌ってみた・SYNCROOM MIXレシピ解説](https://gzzio1989.github.io/apps/vocalgzzio/guide-utattemita-mix-recipes.html) · [6.6.0の変更記録](https://gzzio1989.github.io/apps/vocalgzzio/updates-6.6.0.md) · [使い方・OBS連携](https://gzzio1989.github.io/apps/vocalgzzio/manual.html) · [Mac版の導入手順](https://gzzio1989.github.io/apps/vocalgzzio/mac-install.html) · [English Guide](https://gzzio1989.github.io/apps/vocalgzzio/en.html)
 
 ---
 
-## 🎸 リファレンス名盤MIX 6選（全84種プリセット収録）
+## 🎸 リファレンス名盤MIX 7選（★特別版BNモード収録・全85種プリセット）
 
 | 番号 | 収録プリセット名 | 音響レシピと最適な用途 |
 | :--- | :--- | :--- |
@@ -29,11 +30,12 @@
 | **MIX 03** | **透明クリスタル・ブレスバラード** | 繊細な吐息を上向きコンプで掬い上げ、空気エアーとホール残響 `28%`（歌唱中ダッキング付）で語尾から美しい余韻が広がるバラードMIX |
 | **MIX 04** | **メロウ・ウォーム歌枠（刺さりゼロ）** | 3〜4kHzの耳に刺さる硬さとサ行を動的レゾナンス抑制で丸く包み込み、ベルベット倍音で長時間聴いても聴き疲れしない歌枠MIX |
 | **MIX 05** | **夏空ハイトーン＆透明3度ハモリ重唱** | ハイトーンの爽快な抜けに加え、伴奏キー追従の**透明な上3度ハモリ（24%）**とホール残響 `20%` が1クリックで同時点灯するアンセムMIX |
-| **MIX 06** | **SYNCROOM 合奏ゼロ遅延＆無事故ガード** | **追加遅延0.00ms固定**・2.85kHzバンド抜け・**夜・小声フルボイス対応**・**ハウリング瞬間遮断(-18dB)**・**クリック音漏れ抑制**・曲間**MC自動ドライ**・サビ **`-1.0 dBTP` 天井ガード**を一括起動 |
+| **MIX 06** | **SYNCROOM 合奏ゼロ遅延＆無事故ガード** | **追加遅延0.00ms固定**・2.85kHzバンド抜け・**吹かれ遮断＆イヤモニ音程明瞭**・**夜・小声フルボイス**・**ハウリング遮断(-18dB)**・**MC自動ドライ**・サビ **`-1.0 dBTP` 天井ガード**を一括起動 |
+| **MIX 07** | **★特別版 BNモード（冬バラード落ちサビ〜開放）** | **新搭載 `BnWinterClimaxEngine` (0.00ms)** 起動！落ちサビの30cm微熱チェスト＆生息ブレス浮上、高音泣きミックス倍音ブリッジ(`1.35kHz`)＆喉締めベルベット吸収(`3.56kHz`)、歌唱中ドライ直結➔語尾 **`50/58ms` 冬ホール開花** を1クリック再現 |
 
-![日本の四季パノラマUI 4選](https://gzzio1989.github.io/apps/vocalgzzio/assets/four-seasons-v6.5.0.png?v=v650)
+![日本の四季パノラマUI 4選](https://gzzio1989.github.io/apps/vocalgzzio/assets/four-seasons-v6.6.0.png?v=v660)
 
-![歴代全29世代バックナンバー呼び出し](https://gzzio1989.github.io/apps/vocalgzzio/assets/legacy-29gen-v6.5.0.png?v=v650)
+![歴代全30世代バックナンバー呼び出し](https://gzzio1989.github.io/apps/vocalgzzio/assets/legacy-30gen-v6.6.0.png?v=v660)
 
 ---
 
@@ -43,7 +45,7 @@
 
 | 機能・項目 | 無料体験版（0円） | 製品版（2,500円・税込買い切り） |
 | :--- | :--- | :--- |
-| **音声エンジン・名盤MIX 6選・全84種プリセット・全29世代再現・v6.5.0全機能** | ○ すべて製品版と同じ | **◎ すべて制限なし** |
+| **音声エンジン・名盤MIX 6選・全84種プリセット・全30世代再現・v6.6.0全機能** | ○ すべて製品版と同じ | **◎ すべて制限なし** |
 | **連続使用時の試聴制限** | 60秒ごとに約0.6秒だけ音量が低下 | **◎ 音量低下なし（何時間の歌枠配信・録音でも途切れず使用可能）** |
 | **設定・ノイズ学習・お気に入りテーマの自動保存＆読込（A/B比較）** | ×（終了すると初期状態へリセット） | **◎ 完全対応（毎回起動0秒でいつもの自分の声で歌える）** |
 | **商用利用・収益化配信・動画投稿・OS対応** | 機材相性・音質確認用（公開・配信利用不可） | **◎ 収益化配信・スパチャ歌枠・案件・歌ってみた投稿・同人販売すべて自由（報告・クレジット不要）／Win＆Mac同梱（PC3台まで・無償アップデート対象）** |

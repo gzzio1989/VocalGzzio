@@ -70,7 +70,7 @@ int main (int argc, char** argv)
         if (argc > 9)
         {
             const int m9 = std::atoi (argv[9]);
-            if (m9 >= 1 && m9 <= 3) content.setAccessMode (m9);
+            if (m9 >= 1 && m9 <= 3) { content.setAccessMode (m9); content.clearVividToastForTest(); }
             else if (m9 != 0)       content.setLiteMode (true);
         }
         if (argc > 11 && std::atoi (argv[11]) != 0)
@@ -133,9 +133,23 @@ int main (int argc, char** argv)
         if (argc > 17 && std::atoi (argv[17]) != 0)
         {
             const int srFlag = std::atoi (argv[17]);
-            processor.setSyncroomLiveMode (true);
-            processor.setAutoMcMode (srFlag == 2 ? 2 : 1);
-            processor.setSyncroomGuardMode (srFlag == 4 ? 3 : (srFlag == 3 ? 2 : 1));
+            if (srFlag == 6)
+            {
+                processor.setBnSpecialMode (true);
+            }
+            else if (srFlag == 7)
+            {
+                processor.setSyncroomLiveMode (true);
+                processor.setAutoMcMode (1);
+                processor.setSyncroomGuardMode (4);
+                processor.setBnSpecialMode (true);
+            }
+            else
+            {
+                processor.setSyncroomLiveMode (true);
+                processor.setAutoMcMode (srFlag == 2 ? 2 : 1);
+                processor.setSyncroomGuardMode (srFlag == 5 ? 4 : (srFlag == 4 ? 3 : (srFlag == 3 ? 2 : 1)));
+            }
         }
         content.resized();
         if (argc > 13 && std::atoi (argv[13]) != 0)

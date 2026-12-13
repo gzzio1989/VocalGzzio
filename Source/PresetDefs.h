@@ -99,6 +99,7 @@ struct ReferenceMixPresetDef
     float harmonyMix;
     int   jpopPolish; // 0=OFF, 1=Modern Bright, 2=Silk Ballad
     bool  syncroomOn { false }; // v6.3.0: SYNCROOM 0.0ms 合奏＆MC自動ドライ＆-1.0dBTPガード連動
+    bool  bnModeOn   { false }; // v6.6.0: ★特別版『BNモード』（冬バラード落ちサビ微熱近接〜ラスサビ50/58ms空間開花）
 };
 
 inline constexpr ReferenceMixPresetDef kRefMixPresets[] =
@@ -159,15 +160,26 @@ inline constexpr ReferenceMixPresetDef kRefMixPresets[] =
       38.0f, 66.0f, 72.0f, 38.0f, true, true, 24.0f, 1, false },
 
     { "06 SYNCROOM合奏", "06 SYNCROOM Live",
-      "MIX 06｜SYNCROOM 合奏ゼロ遅延＆無事故ガード（夜・小声フルボイス対応・ハウリング遮断・MC自動ドライ）",
-      "MIX 06 | SYNCROOM 0.0ms Band Session & Night Full-Voice / Anti-Howl Guard",
-      "追加遅延0.00ms固定で2.85kHzバンド貫通声ポケット、夜・小声フルボイス倍音復元対応、ハウリング瞬間ノッチ遮断、イヤモニクリック音漏れ抑制、曲間MC自動ドライ、サビ絶叫-1.0dBTP不割ガードを一括起動します。",
-      "Locks 0.00ms zero latency for live SYNCROOM sessions: 2.85kHz band pocket, Night Whisper-to-Full-Voice ready, 0ms Anti-Howl notch, click-bleed cut, Auto-MC dry & -1.0 dBTP guard.",
+      "MIX 06｜SYNCROOM 合奏ゼロ遅延＆無事故ガード（吹かれ遮断・音程明瞭・夜小声フルボイス・ハウリング防御・MC自動ドライ）",
+      "MIX 06 | SYNCROOM 0.0ms Band Session & De-Plosive / Pitch-Focus / Night Full-Voice Guard",
+      "追加遅延0.00ms固定で2.85kHzバンド貫通声ポケット、近接吹かれ＆机衝撃遮断、密閉イヤモニ音程明瞭、夜・小声フルボイス対応、ハウリング遮断、クリック音漏れ抑制、MC自動ドライ、サビ-1.0dBTP不割ガードを一括起動します。",
+      "Locks 0.00ms zero latency for live SYNCROOM sessions: 2.85kHz band pocket, 0ms De-Plosive & Pitch-Focus, Night Full-Voice, Anti-Howl notch, click-bleed cut, Auto-MC dry & -1.0 dBTP guard.",
       118.0f, -3.8f, -1.6f, 4.2f, 3.0f, 14.0f,
       42.0f, 50.0f, 7.0f, 96.0f, 40.0f, 18.0f, 30.0f,
       2, 14.0f, 32.0f, 46.0f,
       46.0f, 32.0f, 28.0f, 12.0f, 18.0f, 22.0f, 34.0f,
-      30.0f, 64.0f, 54.0f, 16.0f, true, false, 0.0f, 1, true }
+      30.0f, 64.0f, 54.0f, 16.0f, true, false, 0.0f, 1, true, false },
+
+    { "★特別 BNモード", "★ Special BN",
+      "MIX 07｜★特別版 BNモード — 冬バラード切ない落ちサビ〜ラスサビ開放（30cm微熱近接・泣きミックス芯・50/58ms街灯ブルーム）",
+      "MIX 07 | ★ Special Edition BN Mode — Winter Ballad Intimate Drop-Chorus to Soaring Climax Bloom",
+      "冬の名曲バラード終盤（落ちサビの30cm目の前で語りかける微熱チェスト＆生息ブレス ➔ ラスサビへ駆け上がる高音泣きミックス倍音芯＆50/58msプリディレイ冬ホール開花）を1クリックで完全再現する特別モードです。",
+      "Recreates emotional winter-ballad climax vocals: 30cm intimate drop-chorus chest warmth & breath lift, tearful high-mix harmonic bridge with velvet glare cushion, and 50/58ms pre-delayed stereo hall bloom.",
+      90.0f, -2.9f, -2.4f, 2.4f, 3.8f, 20.0f,
+      32.0f, 42.0f, 12.0f, 148.0f, 40.0f, 24.0f, 24.0f,
+      3, 26.0f, 64.0f, 48.0f,
+      44.0f, 38.0f, 24.0f, 26.0f, 32.0f, 28.0f, 32.0f,
+      54.0f, 58.0f, 74.0f, 44.0f, true, false, 0.0f, 2, false, true }
 };
 inline constexpr int kNumRefMixPresets = (int) (sizeof (kRefMixPresets) / sizeof (kRefMixPresets[0]));
 

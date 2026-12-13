@@ -42,7 +42,7 @@ VocalGzzioProcessor::VocalGzzioProcessor()
     if (gz::isTestDataIsolated())
     {
         legacyVersionId.store  (0,    std::memory_order_relaxed);
-        legacyVersionEra.store (650,  std::memory_order_relaxed);
+        legacyVersionEra.store (660,  std::memory_order_relaxed);
         legacyEcoGate.store    (true, std::memory_order_relaxed);
     }
    #endif
@@ -186,8 +186,17 @@ void VocalGzzioProcessor::resetExtendedLiveStates() noexcept
     meterSyncroomHowlDb.store     (0.0f,  std::memory_order_relaxed);
     meterSyncroomClickDb.store    (0.0f,  std::memory_order_relaxed);
     meterSyncroomNightDb.store    (0.0f,  std::memory_order_relaxed);
+    meterSyncroomPlosiveDb.store  (0.0f,  std::memory_order_relaxed);
+    meterSyncroomGaspDb.store     (0.0f,  std::memory_order_relaxed);
     meterAutoMcTalkActive.store   (false, std::memory_order_relaxed);
     meterSyncroomHowlActive.store (false, std::memory_order_relaxed);
+
+    bnSpecialModeOn.store         (false, std::memory_order_relaxed);
+    bnClimaxEngine.reset();
+    meterBnIntimacyDb.store       (0.0f,  std::memory_order_relaxed);
+    meterBnTearBridgeDb.store     (0.0f,  std::memory_order_relaxed);
+    meterBnGlareCushDb.store      (0.0f,  std::memory_order_relaxed);
+    meterBnSpatialBloom.store     (1.0f,  std::memory_order_relaxed);
 
     micModelMode.store       (0,     std::memory_order_relaxed);
     lipDeclickOn.store       (false, std::memory_order_relaxed);
@@ -835,7 +844,7 @@ void VocalGzzioProcessor::applyTotonoe (juce::AudioBuffer<float>& buffer)
     harsh.process (ctx);
 
     const int eraNow = legacyEcoGate.load (std::memory_order_relaxed)
-                           ? legacyVersionEra.load (std::memory_order_relaxed) : 650;
+                           ? legacyVersionEra.load (std::memory_order_relaxed) : 660;
 
     // ---- v2.4.0 なめらか(動的レゾナンス抑制) ----
     // 「こもり」「キンキン」(固定EQ)のあと・コンプの前。コンプより前に刺さりを
@@ -928,7 +937,7 @@ void VocalGzzioProcessor::applyDeEsser (juce::AudioBuffer<float>& buffer)
     if (amount > 0.001f && dsOn)
     {
         const int eraDs = legacyEcoGate.load (std::memory_order_relaxed)
-                              ? legacyVersionEra.load (std::memory_order_relaxed) : 650;
+                              ? legacyVersionEra.load (std::memory_order_relaxed) : 660;
         const bool useAirGuard = (eraDs >= 600) && carbonEngineOn.load (std::memory_order_relaxed)
                               && (dsDetect2Hz <= 0.0f)
                               && (dsAirPreScratch.getNumSamples() >= numSamples)
@@ -1856,6 +1865,7 @@ void VocalGzzioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
             dnNoisePattern.store (0, std::memory_order_relaxed);
         jpopPolishEngine.prepare (sciSr);
         syncroomEngine.prepare (sciSr);
+        bnClimaxEngine.prepare (sciSr);
         dnSplitSleeping = false;
     }
 
@@ -1898,9 +1908,10 @@ void VocalGzzioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
         // v2.9.0 セッションモード: ONの間は遅延をふやす3機能を素通しにする。
         const bool sessionOn = apvts.getRawParameterValue ("session")->load() > 0.5f;
         const int  prepEra   = legacyEcoGate.load (std::memory_order_relaxed)
-                                   ? legacyVersionEra.load (std::memory_order_relaxed) : 650;
+                                   ? legacyVersionEra.load (std::memory_order_relaxed) : 660;
         const bool syncLive  = ((prepEra >= 630) && syncroomLiveMode.load (std::memory_order_relaxed))
-                            || ((prepEra >= 650) && syncroomGuardMode.load (std::memory_order_relaxed) == 3);
+                            || ((prepEra >= 650) && syncroomGuardMode.load (std::memory_order_relaxed) == 3)
+                            || ((prepEra >= 660) && syncroomGuardMode.load (std::memory_order_relaxed) == 4);
         const bool zeroLatOn = sessionOn || syncLive;
         // v2.10.0 音源モードがアコギなら、ピッチ系はそもそも通さない。
         //  ここは updateParameters() より前に走るので、プロファイルを直接読む。
@@ -2215,7 +2226,7 @@ void VocalGzzioProcessor::updateParameters()
     // v5.8.0: 128サンプル等の小バッファASIO環境で毎コールバック11基のIIR双二次フィルタ係数を
     // 再設計する無駄を省くため、パラメータ値・サンプルレート・モードが変化した時のみ係数を更新する。
     const int  eraNow  = legacyEcoGate.load (std::memory_order_relaxed)
-                             ? legacyVersionEra.load (std::memory_order_relaxed) : 650;
+                             ? legacyVersionEra.load (std::memory_order_relaxed) : 660;
     const int  srcMode = (eraNow >= 210) ? (int) apvts.getRawParameterValue ("src_mode")->load() : 0;
     const auto prof    = sourceProfile (srcMode);
 
@@ -2612,7 +2623,7 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
     // 🕰️ 世代タイムマシン・省負荷ゲート: 旧バージョンが選ばれているときは、
     // その世代以降に追加されたDSPステージを丸ごと休止させて当時の軽快なCPU負荷を再現する。
     const int   eraNow  = legacyEcoGate.load (std::memory_order_relaxed)
-                              ? legacyVersionEra.load (std::memory_order_relaxed) : 650;
+                              ? legacyVersionEra.load (std::memory_order_relaxed) : 660;
     const bool  dawEcoNow = dawLiveEcoMode.load (std::memory_order_relaxed)
                          && ! selfTestRunning.load (std::memory_order_relaxed);
     const bool  crushOn = (eraNow >= 300) && (apvts.getRawParameterValue ("crush_on")->load() > 0.5f);
@@ -3868,7 +3879,8 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
         // スイッチ自体は触らない(セッションを抜けたら元どおり鳴る)。
         const bool sessionOn = apvts.getRawParameterValue ("session")->load() > 0.5f;
         const bool syncLive  = ((eraNow >= 630) && syncroomLiveMode.load (std::memory_order_relaxed))
-                            || ((eraNow >= 650) && syncroomGuardMode.load (std::memory_order_relaxed) == 3);
+                            || ((eraNow >= 650) && syncroomGuardMode.load (std::memory_order_relaxed) == 3)
+                            || ((eraNow >= 660) && syncroomGuardMode.load (std::memory_order_relaxed) == 4);
         const bool zeroLatOn = sessionOn || syncLive;
         const bool talkMc    = liveTalkMode.load (std::memory_order_relaxed)
                             && ! selfTestRunning.load (std::memory_order_relaxed);
@@ -6250,7 +6262,7 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
         const int  rawGuard  = syncroomGuardMode.load (std::memory_order_relaxed);
         const int  guardNow  = (eraNow >= 640 && ! compareBypass.load (std::memory_order_relaxed)
                              && ! selfTestRunning.load (std::memory_order_relaxed))
-                             ? ((eraNow < 650 && rawGuard == 3) ? 1 : rawGuard) : 0;
+                             ? (((eraNow < 650 && rawGuard >= 3) || (eraNow < 660 && rawGuard == 4)) ? 1 : rawGuard) : 0;
         syncMcRevScale = syncroomEngine.processPreSpace (
             buffer.getWritePointer (0),
             numCh > 1 ? buffer.getWritePointer (1) : nullptr,
@@ -6263,7 +6275,27 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
         meterSyncroomHowlDb.store     (st.howlCutDb,        std::memory_order_relaxed);
         meterSyncroomClickDb.store    (st.clickSuppressDb,  std::memory_order_relaxed);
         meterSyncroomNightDb.store    (st.nightVoiceLiftDb, std::memory_order_relaxed);
+        meterSyncroomPlosiveDb.store  (st.plosiveCutDb,     std::memory_order_relaxed);
+        meterSyncroomGaspDb.store     (st.gaspTameDb,       std::memory_order_relaxed);
         meterSyncroomHowlActive.store (st.howlGuardActive,  std::memory_order_relaxed);
+    }
+
+    // ---- v6.6.0 特別版『BNモード』（冬バラード 4:15〜4:45 落ちサビ微熱近接・泣きミックス倍音・語尾冬ホール開花） ----
+    const bool bnNow = (eraNow >= 660)
+                    && bnSpecialModeOn.load (std::memory_order_relaxed)
+                    && ! compareBypass.load (std::memory_order_relaxed)
+                    && ! selfTestRunning.load (std::memory_order_relaxed);
+    float bnRevScale = 1.0f;
+    {
+        bnRevScale = bnClimaxEngine.processPreSpace (
+            buffer.getWritePointer (0),
+            numCh > 1 ? buffer.getWritePointer (1) : nullptr,
+            numSamples, bnNow);
+        const auto bt = bnClimaxEngine.getTelemetry();
+        meterBnIntimacyDb.store   (bt.intimacyLiftDb, std::memory_order_relaxed);
+        meterBnTearBridgeDb.store (bt.tearBridgeDb,   std::memory_order_relaxed);
+        meterBnGlareCushDb.store  (bt.glareCushionDb, std::memory_order_relaxed);
+        meterBnSpatialBloom.store (bt.spatialBloom,   std::memory_order_relaxed);
     }
 
     const bool spaceRun = ! mods.isOff (gz::ModuleChain::Hirogari);
@@ -6504,8 +6536,9 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
     {
         const bool  revOn  = (apvts.getRawParameterValue ("revon")->load() > 0.5f && srcSpaceOk && ! talkMcSpace)
                           || (padAmbientEnv > 0.001f);
-        const float revMix = juce::jmax (apvts.getRawParameterValue ("revmix")->load() * 0.01f,
-                                         0.56f * padAmbientEnv) * syncMcRevScale;
+        const float revMix = juce::jlimit (0.0f, 0.92f,
+                                           juce::jmax (apvts.getRawParameterValue ("revmix")->load() * 0.01f,
+                                                       0.56f * padAmbientEnv) * syncMcRevScale * bnRevScale);
         const bool revEnabled = revOn && revMix > 0.001f;
         if (revEnabled || revBypassGain > 0.0f)
         {
@@ -6553,19 +6586,26 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
                 const float preThisType = (type >= kHeyaFirst)
                     ? heya::rooms()[(size_t) juce::jlimit (0, heya::kNumRooms - 1, type - kHeyaFirst)].preDelayMs
                     : preMs[juce::jlimit (0, 6, type)];
-                const int preSamps = (int) (preThisType * 0.001f * currentSampleRate);
-                if (preSamps > 0)
+                const int psz = (int) preBufL.size();
+                const int maxPre = juce::jmax (0, psz - 4);
+                const int preSampsL = bnNow
+                    ? juce::jlimit (0, maxPre, (int) (0.050 * currentSampleRate))
+                    : juce::jlimit (0, maxPre, (int) (preThisType * 0.001f * currentSampleRate));
+                const int preSampsR = bnNow
+                    ? juce::jlimit (0, maxPre, (int) (0.058 * currentSampleRate))
+                    : preSampsL;
+                if (preSampsL > 0 || preSampsR > 0)
                 {
-                    const int psz = (int) preBufL.size();
                     auto* wL = revWet.getWritePointer (0);
                     auto* wR = revWet.getWritePointer (juce::jmin (1, revWet.getNumChannels() - 1));
                     for (int n = 0; n < numSamples; ++n)
                     {
                         preBufL[(size_t) preWrite] = wL[n];
                         preBufR[(size_t) preWrite] = wR[n];
-                        int rp = preWrite - preSamps; while (rp < 0) rp += psz;
-                        wL[n] = preBufL[(size_t) rp];
-                        if (numCh > 1) wR[n] = preBufR[(size_t) rp];
+                        int rpL = preWrite - preSampsL; while (rpL < 0) rpL += psz;
+                        int rpR = preWrite - preSampsR; while (rpR < 0) rpR += psz;
+                        wL[n] = preBufL[(size_t) rpL];
+                        if (numCh > 1) wR[n] = preBufR[(size_t) rpR];
                         preWrite = (preWrite + 1) % psz;
                     }
                 }
@@ -7003,7 +7043,8 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
     // ---- v6.3.0 SYNCROOM & OBS サビ絶対不割 -1.0 dBTP シーリングガード（先読み0サンプル） ----
     {
         const bool syncCeilOn = ((eraNow >= 630 && syncroomLiveMode.load (std::memory_order_relaxed))
-                              || (eraNow >= 650 && syncroomGuardMode.load (std::memory_order_relaxed) == 3))
+                              || (eraNow >= 650 && syncroomGuardMode.load (std::memory_order_relaxed) == 3)
+                              || (eraNow >= 660 && syncroomGuardMode.load (std::memory_order_relaxed) == 4))
                              && ! compareBypass.load (std::memory_order_relaxed)
                              && ! selfTestRunning.load (std::memory_order_relaxed);
         syncroomEngine.processPostMixCeiling (
@@ -8275,7 +8316,7 @@ void VocalGzzioProcessor::applyAutoSetup()
         setP ("argon_halo",   (phonIdx == 0 || phonIdx == 2) ? 42.0f : 36.0f);
 
         const int finishEra = legacyEcoGate.load (std::memory_order_relaxed)
-                                  ? legacyVersionEra.load (std::memory_order_relaxed) : 650;
+                                  ? legacyVersionEra.load (std::memory_order_relaxed) : 660;
         if (finishEra >= 570
             && ! selfTestRunning.load (std::memory_order_relaxed))
         {
@@ -8330,7 +8371,7 @@ void VocalGzzioProcessor::applyAutoSetup()
     setP ("argon_silk",   juce::jlimit (14.0f, 54.0f, 24.0f + (0.28f - airShare) * 110.0f));
     setP ("argon_halo",   10.0f);
     const int talkFinishEra = legacyEcoGate.load (std::memory_order_relaxed)
-                                  ? legacyVersionEra.load (std::memory_order_relaxed) : 650;
+                                  ? legacyVersionEra.load (std::memory_order_relaxed) : 660;
     if (talkFinishEra >= 570
         && ! selfTestRunning.load (std::memory_order_relaxed))
     {
@@ -8882,6 +8923,7 @@ std::unique_ptr<juce::XmlElement> VocalGzzioProcessor::makeStateXml()
         s51->setAttribute ("syncroomLive",    syncroomLiveMode.load (std::memory_order_relaxed) ? 1 : 0);
         s51->setAttribute ("autoMcMode",      autoMcMode.load (std::memory_order_relaxed));
         s51->setAttribute ("syncGuardMode",   syncroomGuardMode.load (std::memory_order_relaxed));
+        s51->setAttribute ("bnSpecialMode",   bnSpecialModeOn.load (std::memory_order_relaxed) ? 1 : 0);
         s51->setAttribute ("proSingV590",     1);
         s51->setAttribute ("proSingV600",     1);
         s51->setAttribute ("setlistCur",   currentSetlistIdx.load (std::memory_order_relaxed));
@@ -9067,19 +9109,19 @@ void VocalGzzioProcessor::applyStateXml (const juce::XmlElement& xml)
 
             if (auto* lv = xml.getChildByName ("LEGACY_VER"))
             {
-                static constexpr int kEraMap[29] = { 650, 640, 630, 620, 610, 600, 590, 580, 570, 560, 550, 541, 540, 530, 520, 510, 500, 490, 480, 460, 440, 433, 400, 310, 240, 200, 170, 130, 100 };
+                static constexpr int kEraMap[30] = { 660, 650, 640, 630, 620, 610, 600, 590, 580, 570, 560, 550, 541, 540, 530, 520, 510, 500, 490, 480, 460, 440, 433, 400, 310, 240, 200, 170, 130, 100 };
                 const int rawId     = lv->getIntAttribute ("id",  0);
-                int       loadedEra = juce::jlimit (100, 650, lv->getIntAttribute ("era", 650));
-                int       loadedId  = juce::jlimit (0, 28, rawId);
+                int       loadedEra = juce::jlimit (100, 660, lv->getIntAttribute ("era", 660));
+                int       loadedId  = juce::jlimit (0, 29, rawId);
                 if (rawId <= 0)
                 {
                     loadedId  = 0;
-                    loadedEra = 650; // 最新版(id=0)が選ばれていた場合は v6.5.0 (era=650) へ自然昇格
+                    loadedEra = 660; // 最新版(id=0)が選ばれていた場合は v6.6.0 (era=660) へ自然昇格
                 }
                 else if (lv->hasAttribute ("era"))
                 {
-                    // 旧構成で保存されたプロジェクトも era 番号から現在の29世代IDへ正確にマッピングする
-                    for (int i = 1; i < 29; ++i)
+                    // 旧構成で保存されたプロジェクトも era 番号から現在の30世代IDへ正確にマッピングする
+                    for (int i = 1; i < 30; ++i)
                     {
                         if (kEraMap[i] == loadedEra)
                         {
@@ -9099,7 +9141,7 @@ void VocalGzzioProcessor::applyStateXml (const juce::XmlElement& xml)
             else if (gz::isTestDataIsolated())
             {
                 legacyVersionId.store  (0,    std::memory_order_relaxed);
-                legacyVersionEra.store (650,  std::memory_order_relaxed);
+                legacyVersionEra.store (660,  std::memory_order_relaxed);
                 legacyEcoGate.store    (true, std::memory_order_relaxed);
             }
 
@@ -9152,7 +9194,8 @@ void VocalGzzioProcessor::applyStateXml (const juce::XmlElement& xml)
                 carbonEngineOn.store       (s51->getIntAttribute ("carbonEngine", 1) != 0, std::memory_order_relaxed);
                 syncroomLiveMode.store     (s51->getIntAttribute ("syncroomLive", 0) != 0, std::memory_order_relaxed);
                 autoMcMode.store           (juce::jlimit (0, 2, s51->getIntAttribute ("autoMcMode", 0)), std::memory_order_relaxed);
-                syncroomGuardMode.store    (juce::jlimit (0, 3, s51->getIntAttribute ("syncGuardMode", 1)), std::memory_order_relaxed);
+                syncroomGuardMode.store    (juce::jlimit (0, 4, s51->getIntAttribute ("syncGuardMode", 1)), std::memory_order_relaxed);
+                bnSpecialModeOn.store      (s51->getIntAttribute ("bnSpecialMode", 0) != 0, std::memory_order_relaxed);
                 currentSetlistIdx.store (s51->getIntAttribute ("setlistCur", -1), std::memory_order_relaxed);
                 {
                     const auto avClosed = s51->getStringAttribute ("snsAvatarClosed");

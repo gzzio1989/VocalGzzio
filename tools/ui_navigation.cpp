@@ -135,7 +135,9 @@ private:
                 if (++round < 3) step = 0; else { finish(); return; }
                 break;
         }
-        if (! finished.load()) startTimer (260);
+        // Step 5 inspects CallOutBox before JUCE's 200 ms background-process
+        // auto-dismiss timer fires; all other steps keep 260 ms cold AppKit margin.
+        if (! finished.load()) startTimer (step == 5 ? 90 : 260);
     }
     void finish() { stopTimer(); juce::MessageManager::getInstance()->stopDispatchLoop(); }
     std::unique_ptr<VocalGzzioProcessor> processor;

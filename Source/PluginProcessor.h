@@ -38,6 +38,7 @@ static constexpr int kRevTypeCount = kHeyaFirst + heya::kNumRooms;   // 13
 #include "VocalSkillEnhancer.h"     // v5.9.0 ゼロ遅延ドップラー微細ピッチ揺らぎダンパー＆プロ歌唱力アシストスイート
 #include "CarbonVocalEngine.h"      // v6.0.0 Carbon 統合バジェット調停・シルク保護De-Esser・M/S残響ポケット・BS.1770テレメトリ
 #include "SyncroomBroadcastEngine.h"// v6.3.0 SYNCROOM 0.0ms 合奏ポケット・Aメロ浮上ライダー・MC自動ドライ・-1.0dBTP不割ガード
+#include "BnWinterClimaxEngine.h"   // v6.6.0 特別版『BNモード』(冬バラード落ちサビ微熱近接〜ラスサビ50/58ms空間ブルーム)
 
 //==============================================================================
 // v2.10.0 #77/#78 音源モード — 同じツマミが「見る場所」を持ち替える
@@ -1058,14 +1059,14 @@ public:
     }
 
     //== 🕰️ 歴代バージョン呼び出し（世代タイムマシン）＆ 世代別省負荷エコゲート ==
-    // id: 0 = v6.4.0 Obsidian Acoustic Console & SYNCROOM Anti-Howl Live 最新版, 1..27 = 歴代全28世代（v1.0.0〜v6.3.0）
-    // era: 100(v1.0.0) .. 610(v6.1.1), 620(v6.2.0), 630(v6.3.0), 640(v6.4.0), 650(v6.5.0)
+    // id: 0 = v6.6.0 Obsidian Acoustic Console & SYNCROOM Plosive/Pitch-Clear 最新版, 1..29 = 歴代全30世代（v1.0.0〜v6.5.0）
+    // era: 100(v1.0.0) .. 610(v6.1.1), 620(v6.2.0), 630(v6.3.0), 640(v6.4.0), 650(v6.5.0), 660(v6.6.0)
     int   getLegacyVersionId() const noexcept  { return legacyVersionId.load (std::memory_order_relaxed); }
     int   getLegacyVersionEra() const noexcept { return legacyVersionEra.load (std::memory_order_relaxed); }
     void  setLegacyVersionState (int id, int era)
     {
-        legacyVersionId.store (juce::jlimit (0, 28, id), std::memory_order_relaxed);
-        legacyVersionEra.store (juce::jlimit (100, 650, era), std::memory_order_relaxed);
+        legacyVersionId.store (juce::jlimit (0, 29, id), std::memory_order_relaxed);
+        legacyVersionEra.store (juce::jlimit (100, 660, era), std::memory_order_relaxed);
         markStateDirty();
        #if ! VOCALGZZIO_TRIAL
         if (! restoringState && isStandalone())
@@ -1209,10 +1210,10 @@ public:
     int   getSyncroomGuardMode() const noexcept   { return syncroomGuardMode.load (std::memory_order_relaxed); }
     void  setSyncroomGuardMode (int mode) noexcept
     {
-        syncroomGuardMode.store (juce::jlimit (0, 3, mode), std::memory_order_relaxed);
+        syncroomGuardMode.store (juce::jlimit (0, 4, mode), std::memory_order_relaxed);
         markStateDirty();
     }
-    void  cycleSyncroomGuardMode() noexcept       { setSyncroomGuardMode ((getSyncroomGuardMode() + 1) % 4); }
+    void  cycleSyncroomGuardMode() noexcept       { setSyncroomGuardMode ((getSyncroomGuardMode() + 1) % 5); }
     float getSyncroomRiderDb() const noexcept     { return meterSyncroomRiderDb.load (std::memory_order_relaxed); }
     float getSyncroomGuardGrDb() const noexcept   { return meterSyncroomGuardGrDb.load (std::memory_order_relaxed); }
     float getSyncroomReverbScale() const noexcept { return meterSyncroomRevScale.load (std::memory_order_relaxed); }
@@ -1220,8 +1221,30 @@ public:
     float getSyncroomHowlCutDb() const noexcept   { return meterSyncroomHowlDb.load (std::memory_order_relaxed); }
     float getSyncroomClickSuppressDb() const noexcept { return meterSyncroomClickDb.load (std::memory_order_relaxed); }
     float getSyncroomNightVoiceLiftDb() const noexcept { return meterSyncroomNightDb.load (std::memory_order_relaxed); }
+    float getSyncroomPlosiveCutDb() const noexcept { return meterSyncroomPlosiveDb.load (std::memory_order_relaxed); }
+    float getSyncroomGaspTameDb() const noexcept  { return meterSyncroomGaspDb.load (std::memory_order_relaxed); }
     bool  isAutoMcTalkActive() const noexcept     { return meterAutoMcTalkActive.load (std::memory_order_relaxed); }
     bool  isSyncroomHowlGuardActive() const noexcept { return meterSyncroomHowlActive.load (std::memory_order_relaxed); }
+
+    // v6.6.0 新機能：★ 特別版『BNモード』（冬バラード 4:15〜4:45 落ちサビ微熱近接・高音泣きミックス倍音・50/58ms語尾冬ホール開花）
+    bool  getBnSpecialMode() const noexcept       { return bnSpecialModeOn.load (std::memory_order_relaxed); }
+    void  setBnSpecialMode (bool on) noexcept
+    {
+        bnSpecialModeOn.store (on, std::memory_order_relaxed);
+        if (! on)
+        {
+            meterBnIntimacyDb.store   (0.0f, std::memory_order_relaxed);
+            meterBnTearBridgeDb.store (0.0f, std::memory_order_relaxed);
+            meterBnGlareCushDb.store  (0.0f, std::memory_order_relaxed);
+            meterBnSpatialBloom.store (1.0f, std::memory_order_relaxed);
+        }
+        markStateDirty();
+    }
+    void  toggleBnSpecialMode() noexcept          { setBnSpecialMode (! getBnSpecialMode()); }
+    float getBnIntimacyLiftDb() const noexcept    { return meterBnIntimacyDb.load (std::memory_order_relaxed); }
+    float getBnTearBridgeDb() const noexcept      { return meterBnTearBridgeDb.load (std::memory_order_relaxed); }
+    float getBnGlareCushionDb() const noexcept    { return meterBnGlareCushDb.load (std::memory_order_relaxed); }
+    float getBnSpatialBloomScale() const noexcept { return meterBnSpatialBloom.load (std::memory_order_relaxed); }
     juce::String getDawHealthSummary (bool english = false) const
     {
         const uint32_t overruns  = getDawPluginOverruns();
@@ -2037,7 +2060,7 @@ private:
 
     // ---- 🕰️ 歴代バージョン呼び出し（世代タイムマシン）＆ 世代別省負荷エコゲート ----
     std::atomic<int>   legacyVersionId    { 0 };
-    std::atomic<int>   legacyVersionEra   { 650 };
+    std::atomic<int>   legacyVersionEra   { 660 };
     std::atomic<bool>  legacyEcoGate      { true };
 
     // ---- v5.0.0 柱④：サビ1クリック華やか演出（Chorus Boost） ----
@@ -2358,8 +2381,18 @@ private:
     std::atomic<float>                                meterSyncroomHowlDb { 0.0f };
     std::atomic<float>                                meterSyncroomClickDb { 0.0f };
     std::atomic<float>                                meterSyncroomNightDb { 0.0f };
+    std::atomic<float>                                meterSyncroomPlosiveDb { 0.0f };
+    std::atomic<float>                                meterSyncroomGaspDb { 0.0f };
     std::atomic<bool>                                 meterAutoMcTalkActive { false };
     std::atomic<bool>                                 meterSyncroomHowlActive { false };
+
+    // ---- v6.6.0 特別版『BNモード』（冬バラード 4:15〜4:45 落ちサビ〜ラスサビ開放 0.0ms DSP） ----
+    vg::bn::BnWinterClimaxEngine                      bnClimaxEngine;
+    std::atomic<bool>                                 bnSpecialModeOn { false };
+    std::atomic<float>                                meterBnIntimacyDb { 0.0f };
+    std::atomic<float>                                meterBnTearBridgeDb { 0.0f };
+    std::atomic<float>                                meterBnGlareCushDb { 0.0f };
+    std::atomic<float>                                meterBnSpatialBloom { 1.0f };
     double                                            paramCacheSr { 0.0 };
     int                                               paramCacheSrcMode { -999 };
     int                                               paramCacheEra { -999 };

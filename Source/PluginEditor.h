@@ -580,28 +580,28 @@ namespace Palette
         {
             // テーマ本来のパレット(Palette::applyTheme)を100%維持し、上書きしない
         }
-        else if (accessMode == 3)   // ● マット・具体表記スタイル (Zero-Glare Matte Sage & Slate)
+        else if (accessMode == 3)   // ● 色弱配慮・CUDユニバーサル配色＆形状記号スタイル (Okabe-Ito Color Universal Design)
         {
-            bgTop     = juce::Colour (0xff1c2226);
-            bgBot     = juce::Colour (0xff171c20);
-            panel     = juce::Colour (0xff242c31);
-            panel2    = juce::Colour (0xff2d373d);
-            panelLn   = juce::Colour (0xff5c6d75);
-            ink       = juce::Colour (0xffeceae2);
-            inkSoft   = juce::Colour (0xffbec0b9);
-            green     = juce::Colour (0xff7eb39b);
-            blue      = juce::Colour (0xff80a6c2);
-            yellow    = juce::Colour (0xffd1b582);
-            yellowDk  = juce::Colour (0xffa88d5c);
-            salmon    = juce::Colour (0xffc99090);
-            ice       = juce::Colour (0xff86b3b8);
-            track     = juce::Colour (0xff38444a);
-            badge     = juce::Colour (0xffeceae2);
-            metalHi   = juce::Colour (0xffcfd6d9);
-            metalMid  = juce::Colour (0xff8b99a1);
-            metalDark = juce::Colour (0xff4c585e);
-            mirrorTop = juce::Colour (0xff324047);
-            mirrorBot = juce::Colour (0xff1d2529);
+            bgTop     = juce::Colour (0xff0e141d);
+            bgBot     = juce::Colour (0xff090e15);
+            panel     = juce::Colour (0xff151e2b);
+            panel2    = juce::Colour (0xff1e2a3b);
+            panelLn   = juce::Colour (0xff8fa8c8);
+            ink       = juce::Colour (0xffffffff);
+            inkSoft   = juce::Colour (0xffdbe6f4);
+            green     = juce::Colour (0xff56b4e9);   // Okabe-Ito CUD Sky Blue (赤緑色覚で赤と絶対混同しない安全色)
+            blue      = juce::Colour (0xff3898ec);   // Okabe-Ito CUD Clear Blue
+            yellow    = juce::Colour (0xfff0e442);   // Okabe-Ito CUD High-Luminance Yellow
+            yellowDk  = juce::Colour (0xffe69f00);   // Okabe-Ito CUD Orange
+            salmon    = juce::Colour (0xffe69f00);   // Okabe-Ito CUD Warm Amber-Orange (警告・強調)
+            ice       = juce::Colour (0xff7cc8f8);
+            track     = juce::Colour (0xff2a384c);
+            badge     = juce::Colour (0xffffffff);
+            metalHi   = juce::Colour (0xffeef4fa);
+            metalMid  = juce::Colour (0xff9cb2c9);
+            metalDark = juce::Colour (0xff485a6e);
+            mirrorTop = juce::Colour (0xff263a52);
+            mirrorBot = juce::Colour (0xff101924);
         }
     }
 }
@@ -6401,7 +6401,7 @@ public:
         int         ovLayout;       // overviewLayoutMode (0..3)
         int         knobStyle;      // GzzioLnF::s_knobStyle
     };
-    static constexpr int kLegacyVersionCount = 29;
+    static constexpr int kLegacyVersionCount = 30;
     static const LegacyVersionSpec& getLegacyVersionSpec (int id) noexcept;
     void applyLegacyVersion (int versionId, bool keepEcoGate = true);
     void applyReferenceMixPresetByIndex (int refIdx, bool showToast = true);
@@ -6410,6 +6410,7 @@ public:
     void triggerVividRipple (juce::Point<int> pt, juce::Colour col = juce::Colour (0xff38bdf8));
     void openLegacyVersionPopup (juce::Rectangle<int> anchorScreenBounds);
     void openSizePopupForTest() { if (sizePopBtn.onClick) sizePopBtn.onClick(); }
+    void clearVividToastForTest() noexcept { vividToastStartMs = 0; }
     void openCheckupPopupForTest() { if (checkupButton.onClick) checkupButton.onClick(); }
     void setDenoiseClearVisibleForTest (bool v) { dnClearButton.setVisible (v); resized(); }
     juce::Rectangle<int> getMicSafuPillBoundsForTest() const noexcept { return micSafuPillRect; }
@@ -6529,6 +6530,8 @@ private:
         int seasonIdx { -1 };
         bool liteMode { false }, english { false }, knobInnerArt { false };
         bool s0 { false }, s1 { false }, s2 { false };
+        int  fontPct { 150 };
+        bool bnMode { false };
         bool operator== (const OverviewBackdropKey& o) const noexcept
         {
             return w == o.w && h == o.h && themeMode == o.themeMode
@@ -6536,7 +6539,8 @@ private:
                 && legacyVerId == o.legacyVerId && seasonIdx == o.seasonIdx
                 && liteMode == o.liteMode
                 && english == o.english && knobInnerArt == o.knobInnerArt
-                && s0 == o.s0 && s1 == o.s1 && s2 == o.s2;
+                && s0 == o.s0 && s1 == o.s1 && s2 == o.s2
+                && fontPct == o.fontPct && bnMode == o.bnMode;
         }
     };
     OverviewBackdropKey overviewBackdropKey;
@@ -6548,10 +6552,12 @@ private:
     std::array<juce::Rectangle<int>, 5> vividWorldPillRects;
     std::array<juce::Rectangle<int>, 4> vividRockerRects;
     juce::Rectangle<int> vividAutoSetupRect;
+    juce::Rectangle<int> vividOpenEasyRect;
+    juce::Rectangle<int> vividAccessBtnRect;
     juce::Rectangle<int> vividOpenCarbonRect;
     juce::Rectangle<int> vividOpenDetailRect;
     juce::Rectangle<int> vividPaletteBtnRect;
-    std::array<juce::Rectangle<int>, 5> vividRefMixPillRects;
+    std::array<juce::Rectangle<int>, 6> vividRefMixPillRects;
     juce::Rectangle<int> vividKeyPillRect;
     juce::Rectangle<int> vividWaveCapsuleRect;
     juce::Rectangle<int> vividLearnNoiseRect;
@@ -6559,6 +6565,7 @@ private:
     juce::Rectangle<int> vividSyncroomPillRect;
     juce::Rectangle<int> vividAutoMcPillRect;
     juce::Rectangle<int> vividAntiHowlPillRect;
+    juce::Rectangle<int> vividBnModePillRect;
     std::array<juce::Point<float>, 4> vividStageNodePts;
     std::array<juce::Rectangle<int>, 5> vividControlHitRects;
     juce::Rectangle<int> vividCoolWarmTrackRect;

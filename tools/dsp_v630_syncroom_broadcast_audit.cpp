@@ -273,8 +273,8 @@ int main()
 
     // 7. VocalGzzioProcessor XML状態保存・復元 ＆ 全84プリセット(MIX 06 SYNCROOM)・全27世代整合監査
     {
-        check (gzzio::kNumRefMixPresets == 6 && gzzio::kRefMixPresets[5].syncroomOn,
-               "v6.3.0 Reference MIX 06 (SYNCROOM Zero-Latency Session & Stream Guard) is registered (84 total presets)");
+        check (gzzio::kNumRefMixPresets >= 6 && gzzio::kRefMixPresets[5].syncroomOn,
+               "v6.3.0+ Reference MIX 06 (SYNCROOM Zero-Latency Session & Stream Guard) is registered");
         check (VocalGzzioContent::kLegacyVersionCount >= 27,
                "v6.3.0+ Time Machine includes v6.3.0+ down to v1.0.0 without dropping any historical generation");
 
