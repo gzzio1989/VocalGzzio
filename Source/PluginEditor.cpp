@@ -13147,210 +13147,217 @@ void VocalGzzioContent::openIrSelectorMenu (juce::Rectangle<int> anchorScreenBou
 const VocalGzzioContent::LegacyVersionSpec& VocalGzzioContent::getLegacyVersionSpec (int id) noexcept
 {
     static constexpr LegacyVersionSpec kSpecs[kLegacyVersionCount] = {
-        { 0,  660, "v6.6.0",
-          "最新フラッグシップ 近接吹かれ＆衝撃遮断・過大ブレス整音・イヤモニ音程明瞭",
-          "Current Flagship — SYNCROOM 0ms De-Plosive, Gasp Tamer & IEM Pitch-Focus",
-          "最新の『v6.6.0 Obsidian Acoustic Console — SYNCROOM Plosive Shield & Pitch-Focus Edition』！追加遅延0.00ms『近接吹かれ（ボフッ）＆机衝撃キャンセラ（低音チェスト損失0dB）』、子音無傷『過大ブレス整音』、『密閉イヤモニ骨導こもり除去＆音程明瞭フォーカス』、夜・小声フルボイス、ハウリング遮断＆全30世代タイムマシンをフル稼働します。",
-          "Latest v6.6.0 SYNCROOM Plosive Shield & Pitch-Focus Edition! 0.00ms Dynamic De-Plosive & Stand-Thump Shield (0dB chest bass loss), Zero-Lisp Gasp Tamer, IEM Occlusion Pitch-Focus, Night Full-Voice, Anti-Howl & 30-Era Time Machine.",
+        { 0,  670, "v6.7.0",
+          "最新フラッグシップ デュエット分離・子音リズム明瞭＆スマホ倍音翻訳",
+          "Current Flagship — SYNCROOM 0ms Duet Pocket, Rhythm Snap & Phone Bass",
+          "最新の『v6.7.0 Obsidian Acoustic Console — SYNCROOM Duet Pocket, Consonant Snap & Smartphone Translation Edition』！追加遅延0.00ms『非歯擦・子音リズム明瞭スナップ』『デュエット・ハモリ声被り分離ポケット』『スマホ小型スピーカー2f0/3f0倍音翻訳』に加え、★特別版BNモード・★かんたん復活・老眼大字/色弱CUD＆全31世代をフル稼働します。",
+          "Latest v6.7.0 SYNCROOM Duet & Smartphone Edition! 0.00ms Non-Sibilant Consonant Rhythm Snap, Duet Formant Anti-Collision Pocket, Missing-Fundamental Smartphone Bass Translator, Special BN Mode, Easy/Presbyopia/CUD UI & 31-Era Time Machine.",
           "assets/styles-5.0.0.png", 0, true, 0, 4, 0 },
 
-        { 1,  650, "v6.5.0",
+        { 1,  660, "v6.6.0",
+          "★特別版BNモード・かんたん＆老眼/色弱CUD・吹かれ防御＆音程明瞭",
+          "Special BN Mode, Easy/Presbyopia/CUD UI & 0ms De-Plosive / Pitch-Focus",
+          "『v6.6.0 Special BN Mode & Plosive/Pitch-Focus Edition』世代。冬バラード落ちサビ〜50/58ms開放を再現する★特別版『BNモード』、★かんたん1クリック直通＆老眼大字・色弱CUD配慮、0.00ms『吹かれ防御＆密閉イヤモニ音程明瞭』を搭載。v6.7.0の『デュエット＆スマホ明瞭』モードは休止します。",
+          "v6.6.0 Special BN Mode & Plosive/Pitch-Focus Edition: Winter ballad climax BN Mode, Easy/Presbyopia/CUD accessibility, and 0.00ms De-Plosive & IEM Pitch-Focus. Pauses v6.7 Duet & Smartphone mode.",
+          "assets/styles-5.0.0.png", 0, true, 0, 4, 0 },
+
+        { 2,  650, "v6.5.0",
           "SYNCROOM 夜・小声フルボイス倍音復元 ＆ DualSense自動補正・クリーン初期化",
           "SYNCROOM 0ms Night Full-Voice, DualSense Auto-Zero & Clean Reset",
-          "『v6.5.0 SYNCROOM Night Full-Voice Edition』世代。深夜小声でも部屋のサー音を増やさず声帯閉鎖倍音と音圧を0.00ms復元する『夜・小声フルボイス』、DualSense中立補正、完全クリーン初期化を搭載。v6.6.0の『吹かれ防御＆音程明瞭』モードは休止します。",
-          "v6.5.0 SYNCROOM Night Full-Voice Edition: 0.00ms glottal harmonic synthesis & noise-freeze upward rider, DualSense auto-zero & Clean Neutral Reset. Pauses v6.6 De-Plosive & Pitch-Focus mode.",
+          "『v6.5.0 SYNCROOM Night Full-Voice Edition』世代。深夜小声でも部屋のサー音を増やさず声帯閉鎖倍音と音圧を0.00ms復元する『夜・小声フルボイス』、DualSense中立補正、完全クリーン初期化を搭載。v6.6.0以降の『吹かれ防御＆音程明瞭』『特別版BNモード』等は休止します。",
+          "v6.5.0 SYNCROOM Night Full-Voice Edition: 0.00ms glottal harmonic synthesis & noise-freeze upward rider, DualSense auto-zero & Clean Neutral Reset. Pauses v6.6+ modes.",
           "assets/styles-5.0.0.png", 0, true, 0, 4, 0 },
 
-        { 2,  640, "v6.4.0",
+        { 3,  640, "v6.4.0",
           "SYNCROOM ハウリング瞬間ノッチ遮断・音漏れ抑制 ＆ 合奏超タイト残響",
           "SYNCROOM 0ms Anti-Howl Notch, Click-Bleed Guard & Tight Space",
           "『v6.4.0 SYNCROOM Anti-Howl Edition』世代。0.00ms『ハウリング瞬間ノッチ防御(-18dB)』、声の頭欠けゼロ『イヤモニ・クリック音漏れ抑制(-13dB)』、『相手送り:合奏超タイト残響』を搭載。v6.5.0以降の『夜・小声フルボイス』等は休止します。",
           "v6.4.0 SYNCROOM Anti-Howl Edition: 0.00ms Anti-Howl surgical notch (-18dB), headphone metronome click-bleed suppressor (-13dB), and Partner-Friendly Tight Space. Pauses v6.5+ modes.",
           "assets/styles-5.0.0.png", 0, true, 0, 4, 0 },
 
-        { 3,  630, "v6.3.0",
+        { 4,  630, "v6.3.0",
           "SYNCROOM 0.0ms 合奏配信 ＆ MC自動ドライ・サビ不割ガード",
           "SYNCROOM 0.0ms Live Session & Auto-MC Dry Guard",
           "『v6.3.0 SYNCROOM Live Edition』世代。追加遅延0.00ms『SYNCROOM合奏エンジン（115Hzカブリ除去・2.85kHzバンドポケット・Aメロ浮上ライダー・-1.0dBTPサビ不割ガード）』と『MC自動ドライ』を搭載。v6.4.0以降のハウリング瞬間防御＆夜・小声フルボイスは休止します。",
           "v6.3.0 SYNCROOM Live Edition: Zero-latency 0.00ms SYNCROOM Session Engine and Auto-MC Talk Dry. Pauses v6.4+ Anti-Howl & Night Full-Voice.",
           "assets/styles-5.0.0.png", 0, true, 0, 4, 0 },
 
-        { 4,  620, "v6.2.0",
+        { 5,  620, "v6.2.0",
           "Obsidian Acoustic Console ＆ 52帯域歌声ライブ音響ステージ",
           "Obsidian Acoustic Console & 52-Band Live Vocal Stage",
           "『v6.2.0 Obsidian Acoustic Console』世代。リアルタイム52帯域倍音スペクトラム＆4ノード直接ドラッグ対応『歌声ライブ音響ステージ』、31目盛り削り出しスタジオノブ、双翼倍音トーンフェーダー、L/R 34段マスタリングLED＆100mmフェーダーを搭載。v6.3.0のSYNCROOM合奏＆MC自動ドライは休止します。",
           "v6.2.0 Obsidian Acoustic Console: Live 52-band Vocal Acoustic Stage with 4 draggable nodes, 31-tick machined studio dials, and L/R 34-LED Mastering Console Fader. Pauses v6.3 SYNCROOM & Auto-MC engine.",
           "assets/styles-5.0.0.png", 0, true, 0, 4, 0 },
 
-        { 5,  610, "v6.1.1",
+        { 6,  610, "v6.1.1",
           "Vivid Tactile Studio ＆ 5大リファレンスMIX・歴代バックナンバー",
           "Vivid Tactile Studio & 5 Reference MIX Recipes",
           "『v6.1.1 Vivid Tactile Studio』世代。4区画タクタイルコンソール、メイン画面1クリック5大リファレンスMIX、曲キー即選択、リアルタイム入力波形＆シェイク警告、日本の四季パノラマUIを搭載。",
           "v6.1.1 Vivid Tactile Studio: 4-bay tactile console, 1-click 5 Reference Vocal MIX presets, main-screen Key selector, live input waveform & Panoramic Four Seasons UI.",
           "assets/styles-5.0.0.png", 0, true, 0, 4, 0 },
 
-        { 6,  600, "v6.0.0",
+        { 7,  600, "v6.0.0",
           "Carbon Studio Monolith（工業ハードウェアUI・BS.1770 LUFS・超高域保護De-Ess）",
           "Carbon Studio Monolith (CNC Hardware UI, BS.1770 LUFS & Air-Safe De-Esser)",
           "第6.0世代『Carbon Edition』。フォージドカーボン14ノブUI、2D音響ベクトルパッド、詳細画面ライブLUFS/dBTPコンソール、11.8kHz超高域保護ディエッサー、M/Sリバーブ・ボーカルポケット、ADAA無折り返し倍音＆スペクトル予算調停エンジンを搭載。",
           "v6.0 Carbon Edition: 14-knob Carbon Monolith UI, 2D Acoustic Vector Crosshair, BS.1770 LUFS/dBTP Mastering Console, >11.8kHz Air-Preserving De-Esser & M/S Reverb Vocal Pocket.",
           "assets/styles-5.0.0.png", 0, true, 0, 0, 0 },
 
-        { 7,  590, "v5.9.0",
+        { 8,  590, "v5.9.0",
           "マイク劣化・パリパリ／サフー0.0ms修復 ＆ 標準日本語スタジオUI",
           "0.0ms Broken-Mic Crackle/Safu Repair & Pro Studio UI",
           "追加遅延0.0ms『マイク劣化・パリパリ／サフー修復』、『うた自動』マイク劣化自動検知、REAPER/DAW音途切れ切り分け診断、2タップ倍音純化、12種声質カルテを搭載したv5.9世代です。v6.0のCarbonスペクトル調停・超高域保護・M/Sポケットは休止します。",
           "v5.9 suite: Zero-latency (0.0ms) Broken-Mic Crackle/Safu/Rub-and-Buzz Repair with consonant protection, Auto-Setup mic anomaly detection, DAW dropout diagnosis & Pro-Studio UI. Pauses v6.0 Carbon engine.",
           "assets/styles-5.0.0.png", 0, true, 9, 0, 3 },
 
-        { 8,  580, "v5.8.0",
+        { 9,  580, "v5.8.0",
           "プロスタジオUI刷新・REAPER低負荷＆音途切れ切り分け診断",
           "Pro Studio UI Redesign & REAPER Dropout Diagnosis",
           "プロスタジオ品質モダンUI＆高視認配色、REAPER/DAWリアルタイム音途切れ切り分け診断＆⚡DAWライブ超低負荷モード、2タップ位相ロック倍音純化世代です。v5.9以降のマイク劣化修復・Carbonエンジンは休止します。",
           "v5.8 suite: Modern Pro-Studio UI & WCAG color palette, Real-time DAW vs Plugin dropout diagnosis & Live Ultra-Low-CPU Mode, and Dual-Tap Harmonic Purifier. Pauses v5.9+ Mic Repair & Carbon engine.",
           "assets/styles-5.0.0.png", 0, true, 6, 0, 4 },
 
-        { 9,  570, "v5.7.0",
+        { 10, 570, "v5.7.0",
           "12種J-Pop声質カルテ・AI倍音同期ノイズ純化・完パケ艶リリーフ",
           "12-Type J-Pop Vocal Karte, AI Harmonic Purifier & Auto Polish",
           "無音免疫12帯域・12タイプJ-Pop声質カルテ『うた自動』、6種ノイズ指紋学習＆歌唱中ピッチ同期ハーモニック声抽出、完パケ艶＆喉締めオートリリーフを搭載したv5.7世代です。",
           "v5.7 suite: 12-type J-Pop Vocal Karte Auto-Setup, 6-class AI Noise Fingerprint & Pitch-Sync Harmonic Voice Extractor, and Auto Vocal Polish & Throat-Strain Relief.",
           "assets/styles-5.0.0.png", 0, true, 14, 0, 6 },
 
-        { 10, 560, "v5.6.0",
+        { 11, 560, "v5.6.0",
           "統合マスタリング・4大スタジオ物理ライブSE＆全19テーマWCAG高視認UI",
           "Unified Mastering, 4 Studio Physical Live SE & 19-Theme WCAG UI",
           "4大スタジオライブSE物理合成（拍手・キラ・ドラム・ベル）、5列スタジオラック画面、全19テーマWCAG 4.5:1高コントラストUI、声量10割開放、Smart Sleep超軽量エンジン世代です。v5.7の完パケ艶リリーフピルを休止します。",
           "4 studio physical Live SE, 5-column Studio Rack layout, 19-theme WCAG >=4.5:1 high-contrast UI, 100% Vocal Dynamics & Smart Sleep generation.",
           "assets/styles-5.0.0.png", 0, true, 9, 2, 3 },
 
-        { 11, 550, "v5.5.0",
+        { 12, 550, "v5.5.0",
           "声量10割開放・Smart Sleep超軽量・配信ミニバー＆音ズレ補正",
           "Full Vocal Dynamics, Smart Sleep, Mini-Bar & Sync Offset",
           "天の川風景テーマ、声量10割ダイレクト開放、最終音量0〜250%無歪みゲイン、Smart Sleep超軽量エンジン、📌配信ミニバー、±300ms音ズレ補正、裏ホットキー、歌唱表現4種を搭載したv5.5世代です。",
           "v5.5 Milky Way flagship suite: 100% Vocal Dynamics mode, 0-250% clean Output Volume, Smart Sleep ultra-light engine, Streaming Mini-Bar, +/-300ms Sync Offset & Global Hotkeys.",
           "assets/styles-5.0.0.png", 0, true, 18, 0, 6 },
 
-        { 12, 541, "v5.4.1",
+        { 13, 541, "v5.4.1",
           "カスタムSE 4枠ポン出し・1080pスリム総合画面＆配信安定化",
           "Custom 4-Slot SE Pads, 1080p Decluttered Overview & Stability",
           "黄昏グラデーション景観と自作音源（.wav/.mp3/.flac/.ogg/.aiff）をセットできるカスタムSE 4枠パッド＆1080p整理済み総合画面世代。v5.5以降の配信ミニバー・音ズレ補正・歌唱表現4種を休止します。",
           "Twilight vista, custom 4-slot user SE pads, and decluttered 1080p overview generation. Pauses v5.5+ Mini-Bar, Sync Offset, Tail Vibrato, Vowel Align & Mix Bridge.",
           "assets/styles-5.0.0.png", 0, true, 16, 0, 6 },
 
-        { 13, 540, "v5.4.0",
+        { 14, 540, "v5.4.0",
           "総合画面すっきり整理・自作音源SEパッド＆操作レスポンス高速化",
           "Decluttered Overview, Custom Audio SE Pads & Fast UI Response",
           "深海ラグーン景観と情報密度を見直して見やすく整理した総合画面・自作音源SEポン出しパッド世代。v5.5の後発歌唱表現DSP（語尾ビブラート・母音統一・発音グルーヴ・ミックス接続）は完全スリープします。",
           "Deep Lagoon vista & streamlined overview layout with custom user SE pads and cached backdrop rendering. Post-v5.4 vocal expression DSP sleeps at 0 CPU.",
           "assets/styles-5.0.0.png", 0, true, 17, 0, 6 },
 
-        { 14, 530, "v5.3.0",
+        { 15, 530, "v5.3.0",
           "アップワード空気感・ピッチスイートスポット＆歌い手返しモニター",
           "Upward Air Shimmer, Pitch Sweet-Spot & Singer Cue Monitor",
           "夜明けオペラ景観、小声の息遣いを艶やかに持ち上げるアップワード空気感、心地よいピッチ補正スイートスポット、歌い手専用返しモニター世代。v5.4以降のカスタムSE枠・v5.5表現DSPを休止します。",
           "Opera dusk vista, Upward Air shimmer, musical Pitch Sweet-Spot tuning, and Singer Cue Monitor generation. Pauses v5.4+ Custom SE slots and v5.5 expression DSP.",
           "assets/styles-5.0.0.png", 0, true, 15, 0, 6 },
 
-        { 15, 520, "v5.2.0",
+        { 16, 520, "v5.2.0",
           "部屋反響カット・ブレス整音・BGM歌抜け＆自動ボーカルライダー",
           "Room De-Reverb, Breath Tamer, BGM Unmask & Auto Vocal Rider",
           "ミント・クチュールステージ配色と宅録の部屋鳴りを抑える反響カット、ブレス整音、カラオケBGM帯域アンマスク＆BGM連動ボーカルライダー世代。v5.3以降のアップワード空気感・返しモニター以降を休止します。",
           "Mint Couture Stage & Room De-Reverb, Breath Control, BGM Spectral Unmasking & BGM-linked Vocal Rider generation. Pauses v5.3+ Upward Air & Singer Cue.",
           "assets/styles-5.0.0.png", 0, true, 12, 1, 2 },
 
-        { 16, 510, "v5.1.0",
+        { 17, 510, "v5.1.0",
           "4大名機マイクモデリング・サビ自動検知＆18種ハモリ拡張",
           "4 Legendary Studio Mic Models, Auto-Chorus & 18-Mode Harmony",
           "ノワール・ステージ配色、U87/C800G/SM7B/251の名機マイクモデリング、サビ自動検知ディレクター、18種ユニゾン＆ボイチェンクイックスタジオ世代。v5.2以降の部屋反響カット・BGM連動系を休止します。",
           "Noir Stage, 4 legendary studio mic models, Auto-Chorus Director, 18-mode harmony & Voice Changer Quick Studio. Pauses v5.2+ De-Reverb & BGM Unmask.",
           "assets/styles-5.0.0.png", 0, true, 11, 1, 2 },
 
-        { 17, 500, "v5.0.0",
+        { 18, 500, "v5.0.0",
           "星空・海5景・3軸60種パレット・タッチ対応・サビ盛＆ライブSE",
           "Sky/Sea 5 Vistas, 3-Axis 60-Preset Palette, Touch & Live SE",
           "星空・海5景テーマ、3軸直交プリセット60種、指上特大ルーペ、1クリックサビ盛り、4種ライブSE、実測IR残響世代。v5.1以降のマイクモデリング＆サビ自動検知を休止します。",
           "5 Sky/Sea themes, 60 orthogonal 3-axis presets, touch loupe, manual Chorus Boost, Live SE pads, and IR reverb. Pauses v5.1+ Mic Modeler & Auto-Chorus.",
           "assets/styles-5.0.0.png", 0, true, 14, 0, 6 },
 
-        { 18, 490, "v4.9.0",
+        { 19, 490, "v4.9.0",
           "星空・海・黄昏 5景コレクション＆天球ガラスオーブ",
           "Sky, Ocean & Dusk 5 Vistas & Celestial Glass Orb",
           "天球ガラスオーブ＆アストロラーベ金環ダイヤルと星空・深海5景テーマ世代。v5.0以降のサビブースト・ライブSEパッド・フッタードックを休止します。",
           "Celestial glass orb & astrolabe gold dials with 5 sky/ocean themes. Pauses v5.0+ Chorus Boost & Live SE dock.",
           "assets/styles-4.9.0.png", 0, true, 14, 0, 6 },
 
-        { 19, 480, "v4.8.0",
+        { 20, 480, "v4.8.0",
           "歌枠ステージスタジオ（BGM・完パケ録音・声質診断）",
           "Stage Studio (BGM Player, FullMix WAV Rec & AI Voice Target)",
           "オーロラ・ティール Argon Cockpit 総合画面にBGMプレイヤー・30秒さかのぼり録音・5秒声質ターゲット診断を搭載した配信特化世代です。",
           "Aurora teal Argon Cockpit overview with BGM player, 30s retroactive WAV recording, and 5s AI voice target diagnosis.",
           "interface-compatibility-4.8.0.png", 0, true, 4, 0, 0 },
 
-        { 20, 460, "v4.6.0",
+        { 21, 460, "v4.6.0",
           "Argon 2D声質重力オーブ＆4種類の総合画面構成",
           "Argon 2D Voice Gravity Orb & 4 Overview Architectures",
           "2D声質重力オーブ（倍音・声芯・空気・立体）と4種類の画面構成（コックピット/ライバー/ラック/クラシック）が確立された世代です。",
           "2D Voice Gravity Orb (Velvet/Focus/Silk/Halo) and 4 switchable overview architectures.",
           "overview-ja-4.6.0.png", 0, true, 0, 0, 0 },
 
-        { 21, 440, "v4.4.0",
+        { 22, 440, "v4.4.0",
           "クチュール・コスメ 5色＆Vライバーステージ",
           "Couture Cosmetics 5 Palettes & V-Liver Stage",
           "女性Vライバー・歌い手向けのクチュール5色パレットと宝石ダイヤル・12連マカロンリボンを搭載した華やかな総合画面世代です。",
           "Couture Cosmetics 5 color palettes, jewel dials, and 12-dial ribbon tailored for V-Livers and singers.",
           "assets/archive-ui/v4.4.0_liver_stage.png", 0, true, 5, 1, 2 },
 
-        { 22, 433, "v4.3.3",
+        { 23, 433, "v4.3.3",
           "3ステップ総合画面（オートミキサー＆実測部屋残響）",
           "3-Step Classic Overview (Auto-Mixer & Room IR Convolution)",
           "「1 整える・2 声をつくる・3 空間をつくる」の3カード総合画面と6種の部屋IR畳み込みリバーブ世代。Argon 4軸DSPは完全スリープします。",
           "Classic 3-card overview (Clean / Shape / Space) and 6 room IR spaces. Argon 4-axis DSP sleeps at 0 CPU.",
           "assets/archive-ui/v4.3.3_overview.png", 0, true, 0, 3, 10 },
 
-        { 23, 400, "v4.0.0",
+        { 24, 400, "v4.0.0",
           "初代オーバービュー総合画面＆1クリックととのえる",
           "First-Gen Overview Screen & 1-Click Auto-Setup",
           "総合画面が初めて登場した記念すべき v4.0 世代。上部に大型チューナー、下部に3カードを並べたクラシック構成で軽快に動作します。",
           "The original v4.0 Overview generation with large top tuner, 3-card layout, and lightweight DSP.",
           "assets/archive-ui/v4.2.0_overview.png", 0, true, 0, 3, 10 },
 
-        { 24, 310, "v3.1.0",
+        { 25, 310, "v3.1.0",
           "「音のとおり道」左列常設＆詳細3列スタジオ画面",
           "Signal Path Rail & 3-Column Studio Detail View",
           "左端に「音のとおり道」8モジュール列を常設した詳細3列レイアウト世代。「つぶさない」保護・自動ノイズ再学習・アコギピック抑制を搭載。",
           "3-column detail layout with the 8-module Signal Path Rail, Anti-Crush guard, and auto noise re-learn.",
           "assets/archive-ui/v4.3.3_detail.png", 1, true, 0, 0, 7 },
 
-        { 25, 240, "v2.4.0",
+        { 26, 240, "v2.4.0",
           "かんたん1列モード（10秒おまかせ設定＋よく使う7ツマミ）",
           "Easy 1-Row Mode (10s Auto-Setup + 7 Essential Knobs)",
           "初めてでも迷わず触れる「かんたんモード」世代。10秒おまかせ設定・大型チューナー・よく使う7ツマミだけに絞った超低負荷レイアウトです。",
           "Easy 1-row mode with 10s Auto-Setup, large pitch tuner, and 7 essential giant knobs.",
           "assets/archive-ui/v2.4.0_simple.png", 1, false, 0, 0, 7 },
 
-        { 26, 200, "v2.0.0",
+        { 27, 200, "v2.0.0",
           "エモート表現（息・エモ・サビリフト）＆伝統2列詳細画面",
           "Emote Expression (Breath/Emo/Chorus Lift) & 2-Column UI",
           "左列「音のとおり道」以前の伝統的な2列詳細画面。息・エモ・サビリフト・ピッチ補正・5人ユニゾンまでの構成で軽快に動作します。",
           "Classic 2-column detail UI with Breath/Emo/Chorus Lift, Auto-Tune, and 5-Voice Unison.",
           "assets/archive-ui/v1.9.0_standard.png", 1, true, 0, 0, 7 },
 
-        { 27, 170, "v1.7.0",
+        { 28, 170, "v1.7.0",
           "ゆるふわパステル＆機械式ギア2列画面",
           "Yuru-Kawa Pastel & Mechanical Gear 2-Column UI",
           "大人気の「ゆるふわ」パステル配色と機械式デュアルギアツマミ・右下のジュースサーバーが登場した2列世代。ピッチ補正・ユニゾン休止で超低負荷。",
           "Beloved Yuru-Kawa pastel theme with dual-gear knobs and corner dispenser in a 2-column layout. Very low CPU.",
           "assets/archive-ui/v1.7.0_yurufuwa.png", 1, true, 1, 1, 7 },
 
-        { 28, 130, "v1.3.0",
+        { 29, 130, "v1.3.0",
           "ダーク・ネイビー2列スタジオ＆スマート動的EQ",
           "Dark Navy 2-Column Studio & Smart Dynamic EQ",
           "ダーク・ネイビー配色と3バンド手動/自動スマート動的EQが確立された初期2列スタジオ世代。基本ストリップのみで極小CPU負荷で動作します。",
           "Early 2-column dark navy studio UI with 3-band Smart Dynamic EQ and core vocal strip at minimal CPU load.",
           "assets/archive-ui/v1.3.0_ui.png", 1, true, 20, 2, 9 },
 
-        { 29, 100, "v1.0.0",
+        { 30, 100, "v1.0.0",
           "初代 クリーム・フラット1列縦積み（原点・最軽量モード）",
           "Original Cream Flat 1-Column Stack (Origin & Ultra-Light)",
           "記念すべき初代 VocalGzzio v1.0.0！明るいクリーム背景・フラットリングダイヤル・基本18ツマミ縦積み構成。後発DSPを全休止し最軽量で動作します。",
@@ -13406,8 +13413,8 @@ void VocalGzzioContent::applyLegacyVersion (int versionId, bool keepEcoGate)
     tuner.resized();
 
     const juce::String msg = (spec.id == 0)
-        ? language->T ("最新 v6.6.0 Obsidian Acoustic Console（SYNCROOM 吹かれ防御＆音程明瞭・夜小声フルボイス・ハウリング遮断）に戻しました。",
-                       "Restored latest v6.6.0 Obsidian Acoustic Console (SYNCROOM De-Plosive & Pitch-Focus, Night Full-Voice & Anti-Howl).")
+        ? language->T ("最新 v6.7.0 Obsidian Acoustic Console（SYNCROOM デュエット分離・子音スナップ・スマホ倍音・特別版BNモード）に戻しました。",
+                       "Restored latest v6.7.0 Obsidian Acoustic Console (SYNCROOM Duet Pocket, Rhythm Snap, Smartphone Bass & Special BN Mode).")
         : (language->T ("歴代バージョン再現: ", "Recalled Legacy Version: ")
            + juce::String (spec.verTag) + " — "
            + juce::String::fromUTF8 (language->english ? spec.titleEn : spec.titleJa)
@@ -13438,7 +13445,7 @@ public:
                                      ownerContent.processor.getLegacyVersionId()))
     {
         setComponentID ("legacyVersionPopup");
-        setSize (1260, 692);
+        setSize (1260, 704);
         loadPreviewOnDemand (inspectedId, true);
     }
 
@@ -13490,8 +13497,8 @@ public:
 
         g.setColour (kGold);
         g.setFont (GzzioLnF::uiFont (20.0f, true));
-        g.drawFittedText (language->T ("歴代バージョン呼び出し・世代タイムマシン (v1.0.0 〜 v6.6.0)",
-                                       "Legacy Version Time Machine (v1.0.0 - v6.6.0)"),
+        g.drawFittedText (language->T ("歴代バージョン呼び出し・世代タイムマシン (v1.0.0 〜 v6.7.0)",
+                                       "Legacy Version Time Machine (v1.0.0 - v6.7.0)"),
                           { hdr.getX() + 14, hdr.getY() + 2, 540, 24 },
                           juce::Justification::centredLeft, 1, 0.88f);
 
@@ -13523,15 +13530,15 @@ public:
                  ecoOn ? language->T ("世代別省負荷ゲート: ON", "Era Eco-Gate: ON")
                        : language->T ("世代別省負荷ゲート: OFF", "Era Eco-Gate: OFF"));
         drawBtn (latestBtnRect, kCyan, owner.processor.getLegacyVersionId() == 0,
-                 language->T ("↺ 最新 v6.6.0 へ", "↺ Latest v6.6.0"));
+                 language->T ("↺ 最新 v6.7.0 へ", "↺ Latest v6.7.0"));
         drawBtn (closeBtnRect, kSalmon, false,
                  language->T ("✕ 閉じる", "✕ Close"));
 
-        // ---- 2. 左カラム：全28世代カード一覧（3列×10段、動的rowHで文字はみ出しゼロ設計） ----
+        // ---- 2. 左カラム：全31世代カード一覧（3列×11段、動的rowHで文字はみ出しゼロ設計） ----
         const int leftX   = 16, leftY = 66, leftW = 616;
         const int colW    = (leftW - 16) / 3;
         const int numRows = (VocalGzzioContent::kLegacyVersionCount + 2) / 3;
-        const int rowH    = (numRows >= 10) ? 56 : 60;
+        const int rowH    = (numRows >= 11) ? 53 : ((numRows >= 10) ? 56 : 60);
         const int gapY    = 4;
         const int activeId = owner.processor.getLegacyVersionId();
 
@@ -13556,12 +13563,12 @@ public:
             g.drawRoundedRectangle (cf.reduced (0.5f), 9.0f, isInsp ? 2.2f : (isAct ? 1.6f : 1.0f));
 
             // バージョンタグピル
-            const juce::Rectangle<int> verPill (cardR.getX() + 7, cardR.getY() + 5, 68, 21);
+            const juce::Rectangle<int> verPill (cardR.getX() + 7, cardR.getY() + 4, 68, 20);
             g.setColour (accCol.withAlpha (0.22f));
             g.fillRoundedRectangle (verPill.toFloat(), 5.0f);
             g.setColour (accCol);
             g.drawRoundedRectangle (verPill.toFloat().reduced (0.5f), 5.0f, 1.1f);
-            g.setFont (GzzioLnF::uiFont (13.4f, true));
+            g.setFont (GzzioLnF::uiFont (13.2f, true));
             g.drawFittedText (sp.verTag, verPill.reduced (3, 0), juce::Justification::centred, 1, 0.85f);
 
             // 省負荷・画面種別バッジ
@@ -13579,16 +13586,16 @@ public:
                 ? language->T ("FULL", "FULL")
                 : (language->T ("省-", "ECO-") + juce::String (sleepPct) + "%");
             g.setColour (isAct ? kGold : kSoft);
-            g.setFont (GzzioLnF::uiFont (12.4f, true));
+            g.setFont (GzzioLnF::uiFont (12.2f, true));
             g.drawFittedText ((isAct ? juce::String::fromUTF8 ("✓") : juce::String()) + modeTag + "/" + ecoTag,
-                              { verPill.getRight() + 4, cardR.getY() + 5, cardR.getWidth() - 84, 21 },
+                              { verPill.getRight() + 4, cardR.getY() + 4, cardR.getWidth() - 84, 20 },
                               juce::Justification::centredRight, 1, 0.78f);
 
-            // 世代タイトル (27 + (rowH-29) <= rowH で枠外はみ出しゼロ)
+            // 世代タイトル (25 + (rowH-27) <= rowH で枠外はみ出しゼロ)
             g.setColour (kInk);
-            g.setFont (GzzioLnF::uiFont (12.0f, true));
+            g.setFont (GzzioLnF::uiFont (11.8f, true));
             g.drawFittedText (juce::String::fromUTF8 (language->english ? sp.titleEn : sp.titleJa),
-                              { cardR.getX() + 8, cardR.getY() + 27, cardR.getWidth() - 16, rowH - 29 },
+                              { cardR.getX() + 8, cardR.getY() + 25, cardR.getWidth() - 16, rowH - 27 },
                               juce::Justification::centredLeft, 2, 0.84f);
         }
 

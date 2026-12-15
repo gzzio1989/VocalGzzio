@@ -98,8 +98,9 @@ struct ReferenceMixPresetDef
     bool  harmonyOn;
     float harmonyMix;
     int   jpopPolish; // 0=OFF, 1=Modern Bright, 2=Silk Ballad
-    bool  syncroomOn { false }; // v6.3.0: SYNCROOM 0.0ms 合奏＆MC自動ドライ＆-1.0dBTPガード連動
-    bool  bnModeOn   { false }; // v6.6.0: ★特別版『BNモード』（冬バラード落ちサビ微熱近接〜ラスサビ50/58ms空間開花）
+    bool  syncroomOn    { false }; // v6.3.0: SYNCROOM 0.0ms 合奏＆MC自動ドライ＆-1.0dBTPガード連動
+    bool  bnModeOn      { false }; // v6.6.0: ★特別版『BNモード』（冬バラード落ちサビ微熱近接〜ラスサビ50/58ms空間開花）
+    int   syncGuardMode { 1 };     // v6.7.0: SYNCROOM ガーディアン種別（4=吹かれ防御＆音程明瞭, 5=デュエット分離＆スマホ明瞭）
 };
 
 inline constexpr ReferenceMixPresetDef kRefMixPresets[] =
@@ -168,18 +169,29 @@ inline constexpr ReferenceMixPresetDef kRefMixPresets[] =
       42.0f, 50.0f, 7.0f, 96.0f, 40.0f, 18.0f, 30.0f,
       2, 14.0f, 32.0f, 46.0f,
       46.0f, 32.0f, 28.0f, 12.0f, 18.0f, 22.0f, 34.0f,
-      30.0f, 64.0f, 54.0f, 16.0f, true, false, 0.0f, 1, true, false },
+      30.0f, 64.0f, 54.0f, 16.0f, true, false, 0.0f, 1, true, false, 4 },
 
     { "★特別 BNモード", "★ Special BN",
       "MIX 07｜★特別版 BNモード — 冬バラード切ない落ちサビ〜ラスサビ開放（30cm微熱近接・泣きミックス芯・50/58ms街灯ブルーム）",
       "MIX 07 | ★ Special Edition BN Mode — Winter Ballad Intimate Drop-Chorus to Soaring Climax Bloom",
-      "冬の名曲バラード終盤（落ちサビの30cm目の前で語りかける微熱チェスト＆生息ブレス ➔ ラスサビへ駆け上がる高音泣きミックス倍音芯＆50/58msプリディレイ冬ホール開花）を1クリックで完全再現する特別モードです。",
+      "冬の名曲バラード終盤（落ちサビの30cm目の前で語りかける微熱チェスト＆生息ブレス → ラスサビへ駆け上がる高音泣きミックス倍音芯＆50/58msプリディレイ冬ホール開花）を1クリックで完全再現する特別モードです。",
       "Recreates emotional winter-ballad climax vocals: 30cm intimate drop-chorus chest warmth & breath lift, tearful high-mix harmonic bridge with velvet glare cushion, and 50/58ms pre-delayed stereo hall bloom.",
       90.0f, -2.9f, -2.4f, 2.4f, 3.8f, 20.0f,
       32.0f, 42.0f, 12.0f, 148.0f, 40.0f, 24.0f, 24.0f,
       3, 26.0f, 64.0f, 48.0f,
       44.0f, 38.0f, 24.0f, 26.0f, 32.0f, 28.0f, 32.0f,
-      54.0f, 58.0f, 74.0f, 44.0f, true, false, 0.0f, 2, false, true }
+      54.0f, 58.0f, 74.0f, 44.0f, true, false, 0.0f, 2, false, true, 1 },
+
+    { "08 デュエット＆スマホ", "08 Duet & Phone",
+      "MIX 08｜SYNCROOM デュエット・ハモリ分離＆スマホ歌枠明瞭（子音リズムスナップ・声被り解消・小型スピーカー倍音）",
+      "MIX 08 | SYNCROOM 0.0ms Duet Separation, Consonant Rhythm Snap & Smartphone Bass Translation",
+      "追加遅延0.00msでP2P合奏の語頭リズム遅れを解消する非歯擦・子音スナップ、2人の声が重なる420Hz声被り分離ポケット、スマホ小型スピーカーでも低音が太く聴こえる2f0/3f0倍音翻訳を一括起動します。",
+      "Zero-latency 0.00ms SYNCROOM duet & mobile-stream setup: non-sibilant consonant rhythm snap, 420Hz vocal anti-collision pocket, and missing-fundamental 2f0/3f0 bass translation for smartphone listeners.",
+      114.0f, -3.5f, -1.8f, 3.8f, 3.2f, 16.0f,
+      40.0f, 48.0f, 8.0f, 108.0f, 40.0f, 18.0f, 32.0f,
+      2, 13.0f, 30.0f, 48.0f,
+      46.0f, 34.0f, 26.0f, 14.0f, 20.0f, 22.0f, 32.0f,
+      34.0f, 66.0f, 58.0f, 20.0f, true, false, 0.0f, 1, true, false, 5 }
 };
 inline constexpr int kNumRefMixPresets = (int) (sizeof (kRefMixPresets) / sizeof (kRefMixPresets[0]));
 

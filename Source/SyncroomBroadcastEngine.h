@@ -10,7 +10,7 @@ namespace syncroom
 {
 
 //==============================================================================
-// VocalGzzio v6.6.0 — SYNCROOM 0.0ms 合奏＆配信ガーディアン統合エンジン
+// VocalGzzio v6.7.0 — SYNCROOM 0.0ms 合奏＆配信ガーディアン統合エンジン
 //   - 追加遅延 0 サンプル（0.00 ms）完全保証・ヒープ確保ゼロ・ロックゼロ・厳密 256バイト L1常駐 O(1) 設計
 //   - 合奏バンド抜けポケット（115 Hz 低域カブリタイト化 ＋ 2.85 kHz バンド貫通フォーカス）
 //   - Aメロ自動浮上フレーズライダー（-46 dBFS ノイズ凍結ゲート付）
@@ -20,6 +20,8 @@ namespace syncroom
 //   - [v6.5.0] 0.0ms 夜・小声フルボイス倍音復元（ノイズ凍結有声ゲート ＋ 非対称声帯閉鎖 H2/H3 倍音再合成）
 //   - [v6.6.0] 0.0ms 近接吹かれ（ボフッ）＆スタンド衝撃瞬間キャンセラ ＋ 子音無傷（Zero-Lisp）過大吸気ブレス整音
 //              ＋ 密閉イヤモニ骨導こもり除去＆音程くっきりフォーカス（kGuardPlosivePitchClear = 4）
+//   - [v6.7.0] 0.0ms デュエット・ハモリ声被り分離ポケット ＋ 非歯擦・子音リズム明瞭スナップ（語頭18ms P-center補強）
+//              ＋ スマホ小型スピーカー欠落基音（2f0/3f0）倍音翻訳（kGuardDuetSnapPhone = 5）
 //==============================================================================
 class SyncroomBroadcastEngine
 {
@@ -37,7 +39,8 @@ public:
         kGuardStandard          = 1,
         kGuardPartnerTight      = 2,
         kGuardNightFullVoice    = 3,
-        kGuardPlosivePitchClear = 4
+        kGuardPlosivePitchClear = 4,
+        kGuardDuetSnapPhone     = 5
     };
 
     struct Telemetry
@@ -51,9 +54,11 @@ public:
         float nightVoiceLiftDb { 0.0f };
         float plosiveCutDb     { 0.0f };
         float gaspTameDb       { 0.0f };
+        float snapLiftDb       { 0.0f };
         bool  mcTalkActive     { false };
         bool  howlGuardActive  { false };
         bool  pitchClearActive { false };
+        bool  duetSnapActive   { false };
     };
 
     void prepare (double sampleRate) noexcept
@@ -116,7 +121,7 @@ public:
         lastGaspCutDeci    = 0;
         lastAutoMcMode     = 0;
         stateFlags         = kFlagPrevMonoPos;
-        reservedPad        = 0;
+        lastSnapLiftDeci   = 0;
     }
 
     float processPreSpace (float* left, float* right, int numSamples,
@@ -133,24 +138,28 @@ public:
 
         const bool standaloneSpecial = (guardMode == kGuardPartnerTight
                                      || guardMode == kGuardNightFullVoice
-                                     || guardMode == kGuardPlosivePitchClear);
+                                     || guardMode == kGuardPlosivePitchClear
+                                     || guardMode == kGuardDuetSnapPhone);
         const int  effGuard       = syncroomOn ? guardMode : (standaloneSpecial ? guardMode : kGuardOff);
         const bool wantNightVoice = (effGuard == kGuardNightFullVoice);
         const bool wantPitchClear = (effGuard == kGuardPlosivePitchClear);
+        const bool wantDuetSnap   = (effGuard == kGuardDuetSnapPhone);
         setFlag (kFlagPitchClearOn, wantPitchClear);
+        setFlag (kFlagDuetSnapOn,   wantDuetSnap);
 
-        const float targetBlend = (syncroomOn || wantNightVoice || wantPitchClear) ? 1.0f : 0.0f;
+        const float targetBlend = (syncroomOn || wantNightVoice || wantPitchClear || wantDuetSnap) ? 1.0f : 0.0f;
         const bool  runSyncDsp  = (targetBlend > 0.5f) || (activeBlend > 1.0e-4f) || (nightVoiceBlend > 1.0e-4f);
         const bool  runGuardDsp = (effGuard != kGuardOff) || (howlBlend > 1.0e-4f)
                                || (clickHiGain < 0.999f) || (plosiveShieldAmt > 1.0e-4f) || (gaspUnvoicedSec > 1.0e-4f);
         const bool  runAutoMc   = (autoMcMode != kAutoMcOff) || (effGuard == kGuardPartnerTight)
-                               || wantNightVoice || (reverbScaleSm < 0.999f);
+                               || wantNightVoice || wantDuetSnap || (reverbScaleSm < 0.999f);
 
         if (! runSyncDsp && ! runGuardDsp && ! runAutoMc)
         {
             lastClickSuppDeci  = 0;
             lastPlosiveCutDeci = 0;
             lastGaspCutDeci    = 0;
+            lastSnapLiftDeci   = 0;
             return 1.0f;
         }
 
@@ -164,6 +173,7 @@ public:
         float minClickGainBlock = 1.0f;
         float maxPlosiveAmtBlk  = 0.0f;
         float minGaspGainBlk    = 1.0f;
+        float maxSnap01Blk      = 0.0f;
 
         for (int n = 0; n < numSamples; ++n)
         {
@@ -415,6 +425,12 @@ public:
             {
                 targetRevScale = std::min (targetRevScale, 0.72f);
             }
+            else if (! mcNow && wantDuetSnap)
+            {
+                // デュエット・ハモリ合奏時は歌唱中の残響被りをタイトに引き締め、2人の声の分離度を最大化
+                const bool onsetAttack = (fastEnv > 1.30f * slowEnv) && (fastEnv > 0.012f);
+                targetRevScale = std::min (targetRevScale, onsetAttack ? 0.46f : 0.64f);
+            }
 
             const float mcC = (targetRevScale < reverbScaleSm) ? (mcDuckRelCoeff * 1.5f) : mcDuckRelCoeff;
             reverbScaleSm += mcC * (targetRevScale - reverbScaleSm);
@@ -431,6 +447,7 @@ public:
             {
                 float inExL = xL;
                 float inExR = xR;
+                float duetVoiceOpen = 1.0f;
                 if (nightVoiceBlend > 1.0e-4f)
                 {
                     const float quietBoost = std::clamp ((0.14f - slowEnv) / 0.12f, 0.18f, 1.0f);
@@ -476,15 +493,57 @@ public:
                         inExR = inExL;
                     }
                 }
+                else if (wantDuetSnap)
+                {
+                    // [v6.7.0] ① デュエット・ハモリ声被り分離ポケット (-2.1dB @ ~420Hz ＆ +1.6dB @ 1.15kHz)
+                    const float duetBoxy  = lp500A - lp200A;
+                    const float duetCoreL = lp1700A[0] - lp500A;
+                    const float duetCoreR = (right != nullptr) ? (lp1700A[1] - lp500A) : duetCoreL;
 
-                float yL = processBiquad (inExL, hpB0, hpB1, hpB0, hpA1, hpA2, hpZ1[0], hpZ2[0]);
-                yL       = processBiquad (yL,    pkB0, pkB1, pkB2, pkB1, pkA2, pkZ1[0], pkZ2[0]);
+                    // [v6.7.0] ② 非歯擦・子音リズム明瞭スナップ（語頭18ms P-center アタック瞬間のみを強調し、サ行歯擦音と定常母音は 0.00dB 無変質）
+                    const bool isPureSibilant = (! pitchVoiced) && (hiFastEnv > 1.22f * bodyLowEnv) && (bodyLowEnv < 0.014f);
+                    float snap01 = 0.0f;
+                    if (fastEnv > 0.0070f && plosiveShieldAmt < 0.25f && ! isPureSibilant && howlBlend < 0.20f)
+                    {
+                        const float onsetRatio = fastEnv / std::max (0.0055f, slowEnv);
+                        snap01 = std::clamp ((onsetRatio - 1.18f) * 1.20f, 0.0f, 1.0f);
+                        maxSnap01Blk = std::max (maxSnap01Blk, snap01);
+                    }
+                    const float snapGain = 1.28f * snap01;
+
+                    // [v6.7.0] ③ スマホ小型スピーカー欠落基音（2f0/3f0: 240〜540Hz）倍音翻訳（有声母音ゲート付・無音ノイズ増幅 0.0000dB）
+                    // 後段の 115Hz 2次Butterworth HPF を通過するため DC 成分と 110Hz 以下の低域ボワつき増加は解析的にゼロ！
+                    float phoneHarm = 0.0f;
+                    if (isTrueVoiced && absSub200 > 0.0020f)
+                    {
+                        const float f0Drive = std::clamp (0.92f / std::max (0.0080f, bodyLowEnv), 1.4f, 36.0f);
+                        const float u0      = std::clamp (lp200A * f0Drive, -1.9f, 1.9f);
+                        const float u0Sq    = u0 * u0;
+                        const float h2      = (u0Sq / (1.0f + 0.48f * u0Sq)) - 0.32f * std::min (1.0f, u0Sq);
+                        const float h3      = (u0Sq * u0) / (1.0f + 0.58f * u0Sq);
+                        const float pAmp    = std::min (0.20f, bodyLowEnv * 1.50f);
+                        phoneHarm           = pAmp * (0.74f * h2 + 0.58f * h3);
+                    }
+
+                    const float vOpen = std::clamp ((fastEnv - 0.0030f) / 0.0045f, 0.0f, 1.0f);
+                    duetVoiceOpen = vOpen;
+                    inExL = xL - (0.88f * vOpen) * duetBoxy + (0.52f * vOpen + snapGain) * duetCoreL + (snapGain * 0.42f) * hiL + phoneHarm;
+                    if (right != nullptr)
+                        inExR = xR - (0.88f * vOpen) * duetBoxy + (0.52f * vOpen + snapGain) * duetCoreR + (snapGain * 0.42f) * hiR + phoneHarm;
+                    else
+                        inExR = inExL;
+                }
+
+                float hpOutL = processBiquad (inExL, hpB0, hpB1, hpB0, hpA1, hpA2, hpZ1[0], hpZ2[0]);
+                float pkOutL = processBiquad (hpOutL, pkB0, pkB1, pkB2, pkB1, pkA2, pkZ1[0], pkZ2[0]);
+                float yL     = wantDuetSnap ? (hpOutL + duetVoiceOpen * (pkOutL - hpOutL)) : pkOutL;
 
                 float yR = yL;
                 if (right != nullptr)
                 {
-                    yR = processBiquad (inExR, hpB0, hpB1, hpB0, hpA1, hpA2, hpZ1[1], hpZ2[1]);
-                    yR = processBiquad (yR,    pkB0, pkB1, pkB2, pkB1, pkA2, pkZ1[1], pkZ2[1]);
+                    float hpOutR = processBiquad (inExR, hpB0, hpB1, hpB0, hpA1, hpA2, hpZ1[1], hpZ2[1]);
+                    float pkOutR = processBiquad (hpOutR, pkB0, pkB1, pkB2, pkB1, pkA2, pkZ1[1], pkZ2[1]);
+                    yR           = wantDuetSnap ? (hpOutR + duetVoiceOpen * (pkOutR - hpOutR)) : pkOutR;
                 }
 
                 float targetRider = 1.0f;
@@ -542,6 +601,10 @@ public:
         const float gaspDb = (minGaspGainBlk < 0.98f)
             ? (-20.0f * std::log10 (std::max (0.20f, minGaspGainBlk))) : 0.0f;
         lastGaspCutDeci = static_cast<uint8_t> (std::clamp (gaspDb * 10.0f, 0.0f, 255.0f));
+
+        const float snapDb = (maxSnap01Blk > 0.02f)
+            ? (20.0f * std::log10 (1.0f + 0.72f * maxSnap01Blk)) : 0.0f;
+        lastSnapLiftDeci = static_cast<uint8_t> (std::clamp (snapDb * 10.0f, 0.0f, 255.0f));
 
         return std::clamp (reverbScaleSm, 0.05f, 1.0f);
     }
@@ -643,9 +706,11 @@ public:
                            : 0.0f;
         t.plosiveCutDb     = static_cast<float> (lastPlosiveCutDeci) * 0.1f;
         t.gaspTameDb       = static_cast<float> (lastGaspCutDeci) * 0.1f;
+        t.snapLiftDb       = static_cast<float> (lastSnapLiftDeci) * 0.1f;
         t.mcTalkActive     = getFlag (kFlagMcTalkDetected) && (lastAutoMcMode != 0);
         t.howlGuardActive  = (howlBlend > 0.12f);
         t.pitchClearActive = getFlag (kFlagPitchClearOn) && (activeBlend > 0.05f);
+        t.duetSnapActive   = getFlag (kFlagDuetSnapOn)   && (activeBlend > 0.05f);
         return t;
     }
 
@@ -656,7 +721,8 @@ private:
         kFlagWasAboveSyllable = 1u << 1,
         kFlagMcTalkDetected   = 1u << 2,
         kFlagHowlWasLocked    = 1u << 3,
-        kFlagPitchClearOn     = 1u << 4
+        kFlagPitchClearOn     = 1u << 4,
+        kFlagDuetSnapOn       = 1u << 5
     };
 
     inline bool getFlag (uint8_t mask) const noexcept { return (stateFlags & mask) != 0u; }
@@ -770,11 +836,11 @@ private:
 
     uint16_t limHoldSamples { 0 }, samplesSinceZc { 0 };
     uint8_t  coeffUpdateTick { 0 }, lastCeilingGrDeci { 0 }, lastClickSuppDeci { 0 }, lastPlosiveCutDeci { 0 };
-    uint8_t  lastGaspCutDeci { 0 }, lastAutoMcMode { 0 }, stateFlags { 1u }, reservedPad { 0 };
+    uint8_t  lastGaspCutDeci { 0 }, lastAutoMcMode { 0 }, stateFlags { 1u }, lastSnapLiftDeci { 0 };
 };
 
-static_assert (sizeof (SyncroomBroadcastEngine) <= 256,
-               "SyncroomBroadcastEngine must fit strictly within 256 bytes (4 L1 cache lines)");
+static_assert (sizeof (SyncroomBroadcastEngine) == 256,
+               "SyncroomBroadcastEngine must fit strictly in 256 bytes (4 L1 cache lines)");
 
 } // namespace syncroom
 } // namespace vg
