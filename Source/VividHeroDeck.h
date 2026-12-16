@@ -478,6 +478,19 @@ inline void drawVocalAcousticStage (juce::Graphics& g, juce::Rectangle<float> bo
                        - 2.2f * std::exp (-0.5f * (dDuet * dDuet) / (0.46f * 0.46f))
                        + 2.5f * std::exp (-0.5f * (dSnap * dSnap) / (0.66f * 0.66f));
         }
+        else if (p.guardMode == 6)
+        {
+            // v6.8.0 防音室浄化＆高音鎮静：580 Hz 段ボール/防音室箱鳴りデボックス (-3.4 dB) ＋ 270 Hz 密閉こもり整理 (-1.6 dB)
+            //                          ＋ 3.15 kHz サビ高音耳刺さり動的シルク鎮静 (-2.2 dB) ＋ 8.5 kHz 開放エアー (+2.0 dB)
+            const float dBoothMud = std::log2 (hz / 270.0f);
+            const float dBox      = std::log2 (hz / 580.0f);
+            const float dBelt     = std::log2 (hz / 3150.0f);
+            const float dAir      = std::log2 (hz / 8500.0f);
+            syncDelta += -1.6f * std::exp (-0.5f * (dBoothMud * dBoothMud) / (0.48f * 0.48f))
+                       - 3.4f * std::exp (-0.5f * (dBox * dBox) / (0.34f * 0.34f))
+                       - 2.2f * std::exp (-0.5f * (dBelt * dBelt) / (0.52f * 0.52f))
+                       + 2.0f * std::exp (-0.5f * (dAir * dAir) / (0.72f * 0.72f));
+        }
         if (p.howlActive && p.howlNotchHz >= 650.0f)
         {
             const float dHowl = std::log2 (hz / p.howlNotchHz);
@@ -798,10 +811,11 @@ inline void drawVocalAcousticStage (juce::Graphics& g, juce::Rectangle<float> bo
 
             if (p.showAntiHowlControl)
             {
-                // v6.4.0..v6.7.0: ③ [ ハウリング＆音漏れ防御 / 相手送り: 合奏超タイト / 夜・小声フルボイス / 吹かれ防御＆音程明瞭 / デュエット＆スマホ明瞭 ] カプセル
+                // v6.4.0..v6.8.0: ③ [ ハウリング＆音漏れ防御 / 合奏超タイト / 夜・小声フルボイス / 吹かれ防御＆音程明瞭 / デュエット＆スマホ明瞭 / 防音室浄化＆高音鎮静 ] カプセル
                 const juce::Rectangle<float> gdPill (mcPill.getRight() + 5.0f, hudBar.getY() + 6.0f, 156.0f, 22.0f);
-                const bool gdEffective = (p.guardMode >= 2 && p.guardMode <= 5) || (p.guardMode == 1 && p.syncroomOn);
+                const bool gdEffective = (p.guardMode >= 2 && p.guardMode <= 6) || (p.guardMode == 1 && p.syncroomOn);
                 const juce::Colour gdCol = p.howlActive      ? (isCud ? juce::Colour (0xffd55e00) : juce::Colour (0xfff43f5e))
+                                         : (p.guardMode == 6) ? (isCud ? juce::Colour (0xffcc79a7) : juce::Colour (0xffe879f9))
                                          : (p.guardMode == 5) ? (isCud ? juce::Colour (0xfff0e442) : juce::Colour (0xff34d399))
                                          : (p.guardMode == 4) ? (isCud ? juce::Colour (0xff56b4e9) : juce::Colour (0xff2dd4bf))
                                          : (p.guardMode == 3) ? juce::Colour (0xff38bdf8)
@@ -820,6 +834,8 @@ inline void drawVocalAcousticStage (juce::Graphics& g, juce::Rectangle<float> bo
                 if (p.howlActive)
                     gdTxt = (p.english ? "HOWL CUT " : juce::String::fromUTF8 ("ハウリング遮断 "))
                           + juce::String (juce::roundToInt (p.howlNotchHz)) + "Hz";
+                else if (p.guardMode == 6)
+                    gdTxt = p.english ? "BOOTH DE-BOX & SILK" : juce::String::fromUTF8 ("防音室浄化＆高音鎮静");
                 else if (p.guardMode == 5)
                     gdTxt = p.english ? "DUET & PHONE CLEAR" : juce::String::fromUTF8 ("デュエット＆スマホ明瞭");
                 else if (p.guardMode == 4)

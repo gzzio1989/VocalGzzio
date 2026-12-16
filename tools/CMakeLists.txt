@@ -18,7 +18,7 @@ set(gz_integration_tests
     dsp_v570_karte_and_purifier dsp_v580_reaper_crackle_and_cpu dsp_v590_broken_mic_safu dsp_v590_singing_skill_upgrade dsp_v590_longrun_safu_audit
     dsp_v600_carbon_masterpiece_audit dsp_v630_syncroom_broadcast_audit dsp_v640_syncroom_antihowl_bleed_audit
     dsp_v650_syncroom_nightvoice_and_reset_audit dsp_v660_syncroom_deplosive_gasp_pitchfocus_audit
-    dsp_v670_syncroom_duet_snap_phone_audit)
+    dsp_v670_syncroom_duet_snap_phone_audit dsp_v680_syncroom_booth_debox_beltsilk_audit)
 if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/dsp_dnquality.cpp")
     list(APPEND gz_integration_tests dsp_dnquality)
 endif()

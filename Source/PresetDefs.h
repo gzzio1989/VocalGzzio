@@ -100,7 +100,7 @@ struct ReferenceMixPresetDef
     int   jpopPolish; // 0=OFF, 1=Modern Bright, 2=Silk Ballad
     bool  syncroomOn    { false }; // v6.3.0: SYNCROOM 0.0ms 合奏＆MC自動ドライ＆-1.0dBTPガード連動
     bool  bnModeOn      { false }; // v6.6.0: ★特別版『BNモード』（冬バラード落ちサビ微熱近接〜ラスサビ50/58ms空間開花）
-    int   syncGuardMode { 1 };     // v6.7.0: SYNCROOM ガーディアン種別（4=吹かれ防御＆音程明瞭, 5=デュエット分離＆スマホ明瞭）
+    int   syncGuardMode { 1 };     // v6.7.0..v6.8.0: SYNCROOM ガーディアン種別（4=吹かれ防御＆音程明瞭, 5=デュエット分離＆スマホ明瞭, 6=防音室浄化＆高音鎮静）
 };
 
 inline constexpr ReferenceMixPresetDef kRefMixPresets[] =
@@ -191,7 +191,18 @@ inline constexpr ReferenceMixPresetDef kRefMixPresets[] =
       40.0f, 48.0f, 8.0f, 108.0f, 40.0f, 18.0f, 32.0f,
       2, 13.0f, 30.0f, 48.0f,
       46.0f, 34.0f, 26.0f, 14.0f, 20.0f, 22.0f, 32.0f,
-      34.0f, 66.0f, 58.0f, 20.0f, true, false, 0.0f, 1, true, false, 5 }
+      34.0f, 66.0f, 58.0f, 20.0f, true, false, 0.0f, 1, true, false, 5 },
+
+    { "09 防音室＆高音鎮静", "09 Booth & Silk",
+      "MIX 09｜SYNCROOM 防音室・箱鳴り浄化＆サビ高音刺さりゼロ歌枠（だんぼっち・OTODASU・宅録ブース特化）",
+      "MIX 09 | SYNCROOM 0.0ms Soundproof-Booth De-Boxer, High-Belt Silk Tamer & Mic-Distance Balancer",
+      "簡易防音室や狭い部屋特有の580Hz段ボール箱鳴り・250Hz密閉こもりを0.00ms動的引き算で浄化し、サビ高音張り上げ時の3kHz耳刺さりをシルク鎮静＆のけぞり時の声痩せを自動補正します。",
+      "Zero-latency 0.00ms booth & belting vocal setup: eliminates 580Hz cardboard/booth boxiness and 250Hz closed mud, dynamically tames 3kHz high-chorus ear glare while opening 6kHz+ air, and stabilizes mic-distance body.",
+      110.0f, -3.8f, -2.2f, 3.2f, 3.8f, 18.0f,
+      38.0f, 46.0f, 9.0f, 118.0f, 42.0f, 20.0f, 28.0f,
+      2, 15.0f, 36.0f, 48.0f,
+      46.0f, 38.0f, 24.0f, 16.0f, 22.0f, 24.0f, 36.0f,
+      42.0f, 62.0f, 66.0f, 24.0f, true, false, 0.0f, 2, true, false, 6 }
 };
 inline constexpr int kNumRefMixPresets = (int) (sizeof (kRefMixPresets) / sizeof (kRefMixPresets[0]));
 

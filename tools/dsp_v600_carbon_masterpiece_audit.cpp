@@ -77,46 +77,52 @@ int main()
     // 1. バージョン 6.6.0・全30世代タイムマシン・6大リファレンスMIX（SYNCROOM合奏含む）・状態保存/復元
     // =========================================================================
     {
-        check (juce::String (JucePlugin_VersionString) == "6.7.0",
-               "v6.7.0 JucePlugin_VersionString is strictly 6.7.0");
-        check (VocalGzzioContent::kLegacyVersionCount == 31,
-               "v6.7.0 Legacy Version Time Machine has 31 generations (v1.0.0..v6.7.0)");
-        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (0).verTag) == "v6.7.0"
-               && VocalGzzioContent::getLegacyVersionSpec (0).era == 670
+        check (juce::String (JucePlugin_VersionString) == "6.8.0",
+               "v6.8.0 JucePlugin_VersionString is strictly 6.8.0");
+        check (VocalGzzioContent::kLegacyVersionCount == 32,
+               "v6.8.0 Legacy Version Time Machine has 32 generations (v1.0.0..v6.8.0)");
+        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (0).verTag) == "v6.8.0"
+               && VocalGzzioContent::getLegacyVersionSpec (0).era == 680
                && VocalGzzioContent::getLegacyVersionSpec (0).ovLayout == 4,
-               "v6.7.0 Slot 0 is v6.7.0 Obsidian Acoustic Console SYNCROOM Duet & Smartphone Edition (era=670, ovLayout=4)");
-        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (1).verTag) == "v6.6.0"
-               && VocalGzzioContent::getLegacyVersionSpec (1).era == 660,
-               "v6.7.0 Slot 1 preserves v6.6.0 Special BN Mode & Plosive/Pitch-Focus Edition (era=660)");
-        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (2).verTag) == "v6.5.0"
-               && VocalGzzioContent::getLegacyVersionSpec (2).era == 650,
-               "v6.7.0 Slot 2 preserves v6.5.0 SYNCROOM Night Full-Voice Edition (era=650)");
-        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (3).verTag) == "v6.4.0"
-               && VocalGzzioContent::getLegacyVersionSpec (3).era == 640,
-               "v6.7.0 Slot 3 preserves v6.4.0 SYNCROOM Anti-Howl Edition (era=640)");
-        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (4).verTag) == "v6.3.0"
-               && VocalGzzioContent::getLegacyVersionSpec (4).era == 630,
-               "v6.7.0 Slot 4 preserves v6.3.0 SYNCROOM Live Edition (era=630)");
-        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (5).verTag) == "v6.2.0"
-               && VocalGzzioContent::getLegacyVersionSpec (5).era == 620,
-               "v6.7.0 Slot 5 preserves v6.2.0 Obsidian Acoustic Console (era=620)");
-        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (6).verTag) == "v6.1.1"
-               && VocalGzzioContent::getLegacyVersionSpec (6).era == 610,
-               "v6.7.0 Slot 6 preserves v6.1.1 Vivid Tactile Studio (era=610)");
-        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (7).verTag) == "v6.0.0"
-               && VocalGzzioContent::getLegacyVersionSpec (7).era == 600,
-               "v6.7.0 Slot 7 preserves v6.0.0 Carbon Edition (era=600)");
-        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (30).verTag) == "v1.0.0"
-               && VocalGzzioContent::getLegacyVersionSpec (30).era == 100,
-               "v6.7.0 Slot 30 preserves original v1.0.0 (era=100)");
-        check (gzzio::kNumRefMixPresets == 8 && gzzio::kRefMixPresets[6].bnModeOn && gzzio::kRefMixPresets[7].syncGuardMode == 5,
-               "v6.7.0 Exposes all 8 dedicated Reference Vocal, SYNCROOM, Special BN & Duet/Phone presets (MIX 01..08)");
+               "v6.8.0 Slot 0 is v6.8.0 Obsidian Acoustic Console SYNCROOM Booth De-Box & Belt Silk Edition (era=680, ovLayout=4)");
+        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (1).verTag) == "v6.7.0"
+               && VocalGzzioContent::getLegacyVersionSpec (1).era == 670,
+               "v6.8.0 Slot 1 preserves v6.7.0 SYNCROOM Duet & Smartphone Edition (era=670)");
+        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (2).verTag) == "v6.6.0"
+               && VocalGzzioContent::getLegacyVersionSpec (2).era == 660,
+               "v6.8.0 Slot 2 preserves v6.6.0 Special BN Mode & Plosive/Pitch-Focus Edition (era=660)");
+        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (3).verTag) == "v6.5.0"
+               && VocalGzzioContent::getLegacyVersionSpec (3).era == 650,
+               "v6.8.0 Slot 3 preserves v6.5.0 SYNCROOM Night Full-Voice Edition (era=650)");
+        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (4).verTag) == "v6.4.0"
+               && VocalGzzioContent::getLegacyVersionSpec (4).era == 640,
+               "v6.8.0 Slot 4 preserves v6.4.0 SYNCROOM Anti-Howl Edition (era=640)");
+        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (5).verTag) == "v6.3.0"
+               && VocalGzzioContent::getLegacyVersionSpec (5).era == 630,
+               "v6.8.0 Slot 5 preserves v6.3.0 SYNCROOM Live Edition (era=630)");
+        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (6).verTag) == "v6.2.0"
+               && VocalGzzioContent::getLegacyVersionSpec (6).era == 620,
+               "v6.8.0 Slot 6 preserves v6.2.0 Obsidian Acoustic Console (era=620)");
+        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (7).verTag) == "v6.1.1"
+               && VocalGzzioContent::getLegacyVersionSpec (7).era == 610,
+               "v6.8.0 Slot 7 preserves v6.1.1 Vivid Tactile Studio (era=610)");
+        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (8).verTag) == "v6.0.0"
+               && VocalGzzioContent::getLegacyVersionSpec (8).era == 600,
+               "v6.8.0 Slot 8 preserves v6.0.0 Carbon Edition (era=600)");
+        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (31).verTag) == "v1.0.0"
+               && VocalGzzioContent::getLegacyVersionSpec (31).era == 100,
+               "v6.8.0 Slot 31 preserves original v1.0.0 (era=100)");
+        check (gzzio::kNumRefMixPresets == 9
+               && gzzio::kRefMixPresets[6].bnModeOn
+               && gzzio::kRefMixPresets[7].syncGuardMode == 5
+               && gzzio::kRefMixPresets[8].syncGuardMode == 6,
+               "v6.8.0 Exposes all 9 dedicated Reference Vocal, SYNCROOM, Special BN, Duet/Phone & Booth/Silk presets (MIX 01..09)");
 
         VocalGzzioProcessor p1, p2;
         p1.prepareToPlay (48000.0, 256);
         p2.prepareToPlay (48000.0, 256);
-        check (p1.getLegacyVersionId() == 0 && p1.getLegacyVersionEra() == 670 && p1.getCarbonEngineOn(),
-               "v6.7.0 Processor starts on era=670 with Carbon Engine enabled");
+        check (p1.getLegacyVersionId() == 0 && p1.getLegacyVersionEra() == 680 && p1.getCarbonEngineOn(),
+               "v6.8.0 Processor starts on era=680 with Carbon Engine enabled");
 
         // Verify all 6 Reference MIX presets apply cleanly, MIX 05 enables 3rd harmony, and MIX 06 flags SYNCROOM mode
         for (int rmIdx = 0; rmIdx < gzzio::kNumRefMixPresets; ++rmIdx)
@@ -144,10 +150,10 @@ int main()
         juce::MemoryBlock blob;
         p1.getStateInformation (blob);
         p2.setStateInformation (blob.getData(), (int) blob.getSize());
-        check (! p2.getCarbonEngineOn() && p2.getLegacyVersionEra() == 670
+        check (! p2.getCarbonEngineOn() && p2.getLegacyVersionEra() == 680
                && p2.getMasteringPrismMode() == 4 && p2.getJpopPolishMode() == 2
                && p2.getSyncroomLiveMode() && p2.getAutoMcMode() == 2 && p2.getSyncroomGuardMode() == 2,
-               "v6.7.0 carbonEngineOn, syncroomLiveMode, autoMcMode, syncroomGuardMode & era=670 round-trip cleanly through VST3 state XML");
+               "v6.8.0 carbonEngineOn, syncroomLiveMode, autoMcMode, syncroomGuardMode & era=680 round-trip cleanly through VST3 state XML");
         p1.releaseResources();
         p2.releaseResources();
     }
