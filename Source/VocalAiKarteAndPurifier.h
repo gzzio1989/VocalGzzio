@@ -586,7 +586,8 @@ public:
     {
         sr = std::clamp (sampleRate, 8000.0, 192000.0);
         const float srF = (float) sr;
-        combAlphaSlew = 1.0f - std::exp (-1.0f / (0.008f * srF)); // 8ms 滑らか遷移
+        combAlphaSlew = 1.0f - std::exp (-1.0f / (0.008f * srF)); // 8ms 子音保護の素早い解放
+        combRiseSlew  = 1.0f - std::exp (-1.0f / (0.026f * srF)); // v6.9.0: 26ms 滑らかな有声フェードイン（コム開閉シャフシャフ防止）
         f0Slew        = 1.0f - std::exp (-1.0f / (0.004f * srF)); // 4ms ピッチ追従
         crossfadeStep = 1.0f / std::max (32.0f, 0.0065f * srF);   // v5.8.0: 6.5ms 2タップ静止クロスフェード
         clickFastAtk  = 1.0f - std::exp (-1.0f / (0.0004f * srF));
@@ -607,6 +608,8 @@ public:
         tapCrossfade   = 0.0f;
         tapCrossfading = false;
         prevBlockF0Hz  = 0.0f;
+        glideDeltaEnv  = 0.0f;
+        stablePitchBlocks = 0;
         combMixAlpha   = 0.0f;
         fastPeakEnv    = 0.0f;
         slowRmsEnv     = 1.0e-5f;
@@ -738,34 +741,60 @@ public:
 
         const bool validPitch = (f0Hz >= 72.0f && f0Hz <= 950.0f && f0Conf >= 0.58f);
         // ビブラートやピッチグライドの速さを測定し、速いピッチ変化中はコム干渉を防ぐため自動で緩める
-        float glideGuard = 1.0f;
-        if (validPitch && prevBlockF0Hz > 50.0f)
-        {
-            const float relDelta = std::abs (f0Hz - prevBlockF0Hz) / prevBlockF0Hz;
-            // 1ブロックあたり 1.8% (~30 cents) 以上の急速グライド時は滑らかに解放
-            glideGuard = std::clamp (1.0f - (relDelta - 0.006f) / 0.018f, 0.0f, 1.0f);
-        }
+        // （sharedVocalF0Hz は約30ms周期で離散更新されるため、更新間のブロックでも95ms包絡保持して自然ビブラート倍音の削れ・シュワシュワ変調を防ぐ）
         if (validPitch)
-            prevBlockF0Hz = f0Hz;
+        {
+            if (prevBlockF0Hz > 50.0f)
+            {
+                const float rawDiff = std::abs (f0Hz - prevBlockF0Hz);
+                if (rawDiff > 1.0e-4f)
+                {
+                    const float relDelta = rawDiff / prevBlockF0Hz;
+                    glideDeltaEnv = std::max (glideDeltaEnv, relDelta);
+                    prevBlockF0Hz = f0Hz;
+                }
+                else
+                {
+                    const float blockDecay = std::exp (-(float) numSamples / (0.095f * (float) std::max (16000.0, sr)));
+                    glideDeltaEnv *= blockDecay;
+                }
+            }
+            else
+            {
+                prevBlockF0Hz = f0Hz;
+                glideDeltaEnv = 0.0f;
+            }
+        }
         else
+        {
             prevBlockF0Hz = 0.0f;
+            glideDeltaEnv = 0.0f;
+        }
+        const float glideGuard = std::clamp (1.0f - (glideDeltaEnv - 0.0028f) / 0.0095f, 0.0f, 1.0f);
+        if (validPitch && ! hfConsonantOnset && glideGuard > 0.20f)
+            stablePitchBlocks = std::min (stablePitchBlocks + 1, 32);
+        else if (! validPitch || hfConsonantOnset)
+            stablePitchBlocks = 0;
 
         // 背景ノイズ床が実際に明確に存在するときだけ歌唱中FIR倍音純化を働かせる
-        // （通常の静穏部屋や軽度設定では無用なコム変調・CPU負荷を完全ゼロにする！）
-        const float midHighFloor = dnFloor[1] * 0.35f + dnFloor[2] * 0.40f + dnFloor[3] * 0.25f;
+        // （低域空調ランブルだけの部屋で高域ヒス床が静かな場合に1.2〜5kHzコムを誤稼働させないよう dnFloor[1] の寄与を上限制限）
+        const float f1ForComb    = std::min (dnFloor[1], std::max (dnFloor[2] * 1.5f, 3.0e-4f));
+        const float midHighFloor = f1ForComb * 0.30f + dnFloor[2] * 0.45f + dnFloor[3] * 0.25f;
         const float midHighEnv   = dnEnv[1]   * 0.35f + dnEnv[2]   * 0.40f + dnEnv[3]   * 0.25f + 1.0e-7f;
-        // ノイズ床が -64 dBFS (6.0e-4) 以上あり、かつ denoise >= 30% の環境でのみ無条件安定1次FIR倍音フィルタを稼働
-        const float floorPresence = std::clamp ((midHighFloor - 6.0e-4f) / 1.4e-3f, 0.0f, 1.0f);
+        // ノイズ床が明確に大きい騒音環境(midHighFloor > 1.35e-3 ≈ -57dBFS帯域床)かつ denoise >= 30% のときのみFIR倍音フィルタを稼働
+        // （-50dBFS以下の通常部屋では不要なビブラート倍音コム干渉とCPU負荷を完全ゼロにし、dsp_v570基準床2.25e-3では100%フル稼働）
+        const float floorPresence = std::clamp ((midHighFloor - 1.35e-3f) / 0.85e-3f, 0.0f, 1.0f);
         const float snrNeed       = std::clamp ((midHighFloor * 24.0f) / midHighEnv, 0.0f, 1.0f);
 
         float wantAlpha = 0.0f;
         float targetPeriod = tapPeriodA;
-        if (validPitch && ! hfConsonantOnset && denoiseAmount01 >= 0.30f && floorPresence > 0.01f)
+        if (validPitch && stablePitchBlocks >= 3 && ! hfConsonantOnset && denoiseAmount01 >= 0.30f && floorPresence > 0.01f)
         {
             targetPeriod = std::clamp ((float) (sr / (double) f0Hz), 8.0f, (float) (kCombRingSize - 8));
-            const float confFactor = std::clamp ((f0Conf - 0.62f) / 0.28f, 0.0f, 1.0f);
+            const float confFactor = std::clamp ((f0Conf - 0.65f) / 0.25f, 0.0f, 1.0f);
+            const float lockFactor = std::clamp ((float) (stablePitchBlocks - 2) / 4.0f, 0.0f, 1.0f);
             // IIR再帰を廃止した無条件安定1次FIR倍音フィルタ（最大0.34 -> 倍音間ノイズ最大 -10dB 純化・声の倍音損失 0.000dB）
-            wantAlpha = std::clamp (0.34f * denoiseAmount01 * confFactor * glideGuard * floorPresence * (0.45f + 0.55f * snrNeed),
+            wantAlpha = std::clamp (0.34f * denoiseAmount01 * confFactor * lockFactor * glideGuard * floorPresence * (0.45f + 0.55f * snrNeed),
                                     0.0f, 0.34f);
 
             if (combMixAlpha < 0.0008f)
@@ -776,7 +805,7 @@ public:
                 tapCrossfade   = 0.0f;
                 tapCrossfading = false;
             }
-            else if (! tapCrossfading && std::abs (targetPeriod - tapPeriodA) > 1.25f)
+            else if (! tapCrossfading && std::abs (targetPeriod - tapPeriodA) > 0.35f)
             {
                 // 微小ゆらぎ(<=1.25サンプル)での頻繁な150Hzタップ切替ジッパーを禁止し、明確な音程移動時のみクロスフェード
                 tapPeriodB     = targetPeriod;
@@ -836,7 +865,8 @@ public:
         const int chCount = std::min (numCh, 2);
         for (int n = 0; n < numSamples; ++n)
         {
-            combMixAlpha += combAlphaSlew * (wantAlpha - combMixAlpha);
+            const float aSlew = (wantAlpha > combMixAlpha) ? combRiseSlew : combAlphaSlew;
+            combMixAlpha += aSlew * (wantAlpha - combMixAlpha);
 
             float xfadeMix = 0.0f;
             if (tapCrossfading)
@@ -962,8 +992,11 @@ private:
     bool  tapCrossfading   = false;
     float crossfadeStep    = 0.004f;
     float prevBlockF0Hz    = 0.0f;
+    float glideDeltaEnv    = 0.0f;
+    int   stablePitchBlocks = 0;
     float combMixAlpha     = 0.0f;
     float combAlphaSlew    = 0.002f;
+    float combRiseSlew     = 0.0008f;
     float f0Slew           = 0.005f;
     float clickFastAtk     = 0.05f;
     float clickFastRel     = 0.001f;

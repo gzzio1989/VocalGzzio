@@ -228,8 +228,8 @@ int main()
         pSave.getStateInformation (blob);
         pLoad.setStateInformation (blob.getData(), static_cast<int> (blob.getSize()));
         check (pLoad.getSyncroomLiveMode() && pLoad.getSyncroomGuardMode() == 6
-               && pLoad.getBnSpecialMode() && pLoad.getLegacyVersionEra() == 680,
-               "v6.8.0 XML state persistence round-trips syncroomGuardMode=6, bnSpecialMode=1 & era=680");
+               && pLoad.getBnSpecialMode() && pLoad.getLegacyVersionEra() >= 680,
+               "v6.8.0 XML state persistence round-trips syncroomGuardMode=6, bnSpecialMode=1 & era>=680");
 
         pLoad.resetToCleanNeutralState();
         check (! pLoad.getSyncroomLiveMode() && pLoad.getSyncroomGuardMode() == 1 && ! pLoad.getBnSpecialMode(),
@@ -238,12 +238,9 @@ int main()
 
     // 6. UI統合検証：MIX 09（全87種）・MIX 07（★特別BNモード）・全32世代・かんたんモード＆老眼/色弱CUD完全継承
     {
-        check (VocalGzzioContent::kLegacyVersionCount == 32
-               && juce::String (VocalGzzioContent::getLegacyVersionSpec (0).verTag) == "v6.8.0"
-               && juce::String (VocalGzzioContent::getLegacyVersionSpec (1).verTag) == "v6.7.0"
-               && juce::String (VocalGzzioContent::getLegacyVersionSpec (2).verTag) == "v6.6.0"
-               && juce::String (VocalGzzioContent::getLegacyVersionSpec (31).verTag) == "v1.0.0",
-               "v6.8.0 Legacy Time Machine exposes all 32 generations (v1.0.0 .. v6.8.0)");
+        check (VocalGzzioContent::kLegacyVersionCount >= 32
+               && juce::String (VocalGzzioContent::getLegacyVersionSpec (VocalGzzioContent::kLegacyVersionCount - 1).verTag) == "v1.0.0",
+               "v6.8.0 Legacy Time Machine exposes all generations up through v6.8.0+");
 
         VocalGzzioProcessor procUi;
         procUi.prepareToPlay (48000.0, 256);

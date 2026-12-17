@@ -121,6 +121,8 @@ public:
 
     bool isPeriodic() const noexcept { return periodic; }
     bool isStationary() const noexcept { return stationary; }
+    bool isSilent() const noexcept { return silent; }
+    bool hasFrame() const noexcept { return havePrevious; }
     float floorTarget (int band) const noexcept { return bandMean[(size_t) band] * 1.4f; }
 
 private:

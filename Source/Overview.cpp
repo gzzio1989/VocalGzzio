@@ -8514,7 +8514,7 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
         sp.pitchOn      = (rawVal ("at_on", 1.0f) > 0.5f) && (rawVal ("mod_henshin", 1.0f) > 0.5f) && ! processor.getSyncroomLiveMode();
         sp.harmonyOn    = harmonyOn;
         const bool ecoActive = (processor.getLegacyVersionId() != 0 && processor.getLegacyEcoGate());
-        const int  uiEra     = ecoActive ? processor.getLegacyVersionEra() : 680;
+        const int  uiEra     = ecoActive ? processor.getLegacyVersionEra() : 690;
         const int  rawGuardMode = processor.getSyncroomGuardMode();
         sp.showSyncroomControls = (processor.getLegacyVersionId() == 0 || processor.getLegacyVersionEra() >= 630);
         sp.showAntiHowlControl  = (processor.getLegacyVersionId() == 0 || processor.getLegacyVersionEra() >= 640);
@@ -8885,7 +8885,7 @@ bool VocalGzzioContent::handleVividHeroMouseDown (juce::Point<int> pt)
     {
         triggerVividRipple (pt, juce::Colour (0xffa78bfa));
         const bool ecoActive = (processor.getLegacyVersionId() != 0 && processor.getLegacyEcoGate());
-        const int  uiEra     = ecoActive ? processor.getLegacyVersionEra() : 680;
+        const int  uiEra     = ecoActive ? processor.getLegacyVersionEra() : 690;
         const int  maxModes  = (uiEra >= 680) ? 7 : ((uiEra >= 670) ? 6 : ((uiEra >= 660) ? 5 : ((uiEra >= 650) ? 4 : 3)));
         if (! processor.getSyncroomLiveMode() && processor.getSyncroomGuardMode() == 1)
         {

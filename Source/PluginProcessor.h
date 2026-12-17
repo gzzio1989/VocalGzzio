@@ -268,6 +268,7 @@ public:
     {
         dnLearnedShared.store (false);
         for (auto& f : dnFloorShared) f.store (1e-5f);
+        for (auto& w : dnWarmHintShared) w.store (0.0f);
         dnLearnResult.store (0);
         dnLearnCommand.store (-1, std::memory_order_release);
         markStateDirty();
@@ -1059,14 +1060,16 @@ public:
     }
 
     //== 🕰️ 歴代バージョン呼び出し（世代タイムマシン）＆ 世代別省負荷エコゲート ==
-    // id: 0 = v6.8.0 Obsidian Acoustic Console & SYNCROOM Booth De-Box / Belt Silk 最新版, 1..31 = 歴代全32世代（v1.0.0〜v6.7.0）
-    // era: 100(v1.0.0) .. 610(v6.1.1), 620(v6.2.0), 630(v6.3.0), 640(v6.4.0), 650(v6.5.0), 660(v6.6.0), 670(v6.7.0), 680(v6.8.0)
+    // id: 0 = v6.9.0 Obsidian Acoustic Console — Startup Zero-Drift & Silky Anti-Shafu Denoise 最新版, 1..32 = 歴代全33世代（v1.0.0〜v6.8.0）
+    // era: 100(v1.0.0) .. 610(v6.1.1), 620(v6.2.0), 630(v6.3.0), 640(v6.4.0), 650(v6.5.0), 660(v6.6.0), 670(v6.7.0), 680(v6.8.0), 690(v6.9.0)
     int   getLegacyVersionId() const noexcept  { return legacyVersionId.load (std::memory_order_relaxed); }
     int   getLegacyVersionEra() const noexcept { return legacyVersionEra.load (std::memory_order_relaxed); }
     void  setLegacyVersionState (int id, int era)
     {
-        legacyVersionId.store (juce::jlimit (0, 31, id), std::memory_order_relaxed);
-        legacyVersionEra.store (juce::jlimit (100, 680, era), std::memory_order_relaxed);
+        const int clampedId  = juce::jlimit (0, 32, id);
+        const int clampedEra = (clampedId == 0) ? 690 : juce::jlimit (100, 690, era);
+        legacyVersionId.store (clampedId, std::memory_order_relaxed);
+        legacyVersionEra.store (clampedEra, std::memory_order_relaxed);
         markStateDirty();
        #if ! VOCALGZZIO_TRIAL
         if (! restoringState && isStandalone())
@@ -1650,6 +1653,10 @@ private:
     // v3.1 「喋りはじめのさ行」検出用: 帯域3のゆっくり平均（τ≈0.15s）
     float dnEnvSlow3 = 0.0f;
     float dnEnvSlowCoef = 0.0f;
+    // v6.9.0 ラジオメータ対称包絡さ行オンセット検出（定常ヒスのガウスゆらぎ誤開放=0 と -40dBFS微弱語頭さ行100%保護を両立）
+    float dnMed3 = 0.0f, dnBase3 = 0.0f;
+    float dnMed3Coef = 0.0f, dnBase3Coef = 0.0f;
+    int   dnBase3WarmSamples = 0;
     // v3.1 「喋り出した瞬間にノイズがバッと出る」対策。
     //  声リンクで開けるだけのバンド（自分では音を持っていないバンド）を
     //  そっと開けるための、ゆっくりした立ち上がり係数。
@@ -1657,6 +1664,12 @@ private:
     // v3.1 母音中の高域抑えは「下げるのは速く・戻すのはゆっくり」
     float dnHfDuckCoef = 0.0f;      // τ≈0.08秒（下げる向きだけ）
     bool  dnLearned = false;
+    bool  dnBootSeeded = false;        // v6.9.0: 未学習起動時の最初の非周期フレームでノイズ床を即座にソフトシード済みか
+    int   dnBootRefineFrames = 0;      // v6.9.0: 定常確定前の初期数フレームで床推定精度を即座に収束させるカウンタ
+    int   dnPostVoiceCoolSamples = 0;  // v6.9.0: 発声直後の包絡減衰テール(220ms)を部屋ノイズ床と誤シードしない保護カウンタ
+    int   dnHfSustainCap = 0;          // v6.9.0: 語頭の長いさ行子音(最大220ms)を途中で削らず保護する上限カウンタ
+    float dnSilenceQuiet01 = 0.0f;     // v6.9.0: デノイズ無声抑圧中に後段アップワード回路の残留ヒス再増幅を抑える連動係数
+    std::atomic<float> dnWarmHintShared[4] { 0.0f, 0.0f, 0.0f, 0.0f }; // v6.9.0: 単体起動版の前回自動推定ウォーム床ヒント
     // ---- v2.12.0 / v5.8.0 サフサフ対策: 声が出ている帯域だけを正確に保護し、声のない中高域の部屋ノイズ開放を防ぐ ----
     int   dnVoiceHold = 0, dnHoldSamples = 0;
     int   dnMid2VoiceHold = 0;     // 1.2-5kHz 帯域そのものに倍音/子音があるときだけ開放保持
@@ -1665,6 +1678,7 @@ private:
     // ---- v2.12.0 張り保護(§6-2): いつもの声量 vs いまの声量 ----
     float beltFastDb = -60.0f, beltSlowDb = -60.0f, beltNow = 0.0f;
     bool  beltPrimed = false;   // v3.0 基準を最初の1回だけ「いまの声量」に合わせたか
+    int   beltPrimeHoldSamples = 0; // v6.9.0 初回発声立ち上がり65msの母音ピークへ基準をロックする窓
     // ---- v3.0「つぶさない」（音量が上がっても潰れないモード）----
     // beltNow(張り具合 0..1)を少しなめらかにしたもの。0=いつもの声量、1=張っている。
     // これを「圧縮のしきい値」「あたたかみ」「のび」「音量キープ」へ配って、
@@ -1810,6 +1824,10 @@ private:
     float inGainNow = 1.0f, inGainA = 0.0f;              // なめした入力ゲイン
     float rideEnv2 = 0.0f, rideGDb = 0.0f;               // ラウドネス^2 / 現在のゲイン(dB)
     float rideRmsA = 0.0f, rideSlewA = 0.0f;
+    bool  ridePrimed = false;                            // v6.9.0: 起動後初回発声でラウドネス包絡を即時プライミング済みか
+    int   ridePrimeSamples = 0;                          // v6.9.0: 初回発声の最初の12ms群遅延立ち上がりを除き12〜48ms平均で無偏ロックする窓
+    double ridePrimeSqSum = 0.0;
+    int   ridePrimeSqCount = 0;
     std::atomic<float> meterRide { 0 };                  // UI表示用(現在のゲインdB)
 
     // ---- v2.0.0 エモート(ポップス/バラード用の聴かせ系3機能) ----
@@ -1822,6 +1840,7 @@ private:
     // サビリフト(Chorus Lift): 直近の歌の強さ(速い平均)が曲全体(遅い平均)を
     // 上回る=サビと判定し、広がり・かさね・響きを自動で持ち上げる。
     float liftFastDb = -60.0f, liftSlowDb = -60.0f, liftVal = 0.0f;
+    bool  liftPrimed = false;                            // v6.9.0: 初回発声時に遅い基準(8s)を即時ロックしAメロ誤サビリフトを防ぐ
     std::atomic<float> liftUI { 0.0f };   // UI表示用 0..1
     // v3.0-c ひろがりが読む「このブロックの検出結果」。
     //  以前は processBlock のローカル変数だったが、キャラ声を関数へ出したので
@@ -1975,6 +1994,8 @@ private:
     std::atomic<bool> standaloneVirtualLoopBlocked { false }; // メイン入出力に VocalGzzio Driver が誤選択された際のデジタル発振遮断フラグ
     int               feedbackHoldSamples  { 0 };     // 連続発振サンプル数カウンタ
     std::atomic<int>  autoCenterCh   { 0 };        // 単体起動時の自動センターが現在掴んでいる入力ch (0..7)
+    int               inRouteCandidateCh { -1 };   // v6.9.0: 単発クリック誤吸着を防ぐ入力ch切替候補
+    int               inRouteHoldBlocks  { 0 };    // v6.9.0: 候補chの連続有効ブロック数
     double            inRouteEnergy[8] {};         // 自動センター判定用の平滑エネルギー (最大8ch)
 
     // ---- v4.7.0 歌枠⇄雑談MC瞬間切替 ＆ 5秒試聴ルーパー ＆ 声優先ダッキング表示 ----
@@ -2062,7 +2083,7 @@ private:
 
     // ---- 🕰️ 歴代バージョン呼び出し（世代タイムマシン）＆ 世代別省負荷エコゲート ----
     std::atomic<int>   legacyVersionId    { 0 };
-    std::atomic<int>   legacyVersionEra   { 680 };
+    std::atomic<int>   legacyVersionEra   { 690 };
     std::atomic<bool>  legacyEcoGate      { true };
 
     // ---- v5.0.0 柱④：サビ1クリック華やか演出（Chorus Boost） ----
@@ -2181,6 +2202,7 @@ private:
     std::atomic<bool>  onsetGrooveOn      { false };
     juce::dsp::IIR::Filter<float> onsetSnapL, onsetSnapR;
     float              onsetFastEnv       { 0.0f }, onsetSlowEnv { 0.0f };
+    bool               onsetPrimed        { false };
     float              onsetGainDb        { 0.0f }, onsetSnapDb { 0.0f }, onsetAppliedSnapDb { -99.0f };
     std::atomic<float> meterOnsetGrooveDb { 0.0f };
 

@@ -105,6 +105,9 @@ public:
         smooth = std::exp (-1.0f / (float) (sr * 0.250));
         // 基準の学習: 40秒。歌い出しの数フレーズでは動かない。
         learn  = std::exp (-1.0f / (float) (sr * 40.0));
+        // v6.9.0 起動0秒プライミング: 包絡(50ms)が立ち上がった直後(~65ms)の最初の安定発声比で初期基準を即ロックし、
+        // 起動直後の refRatio=0 仮置きによる見当違いなローシェルフ揺れと起動条件依存の音質差を根絶する。
+        primeSamples = std::max (64L, (long) (sr * 0.065));
 
         reset();
         shelfL.set (sr, kShelfHz, 0.0f);
@@ -119,6 +122,7 @@ public:
         lowEnv = midEnv = 1.0e-6f;
         ratioNow = 0.0f;
         refRatio = 0.0f;
+        refPrimed = false;
         refReady = false;
         refSamples = 0;
         corrDb = 0.0f;
@@ -170,20 +174,31 @@ public:
                 const float r = 10.0f * std::log10 ((lowEnv + 1.0e-12f) / (midEnv + 1.0e-12f));
                 ratioNow = r;
 
-                if (! refReady)
+                if (! refPrimed)
                 {
-                    // 立ち上がり: 最初の数秒は素直に平均へ寄せる
-                    refRatio += (r - refRatio) * 0.0004f;
-                    if (++refSamples > (long) (sr * 3.0)) refReady = true;
+                    // 起動後最初の発声立ち上がり(0〜65ms): フィルタ包絡の収束を待ちつつ基準を直接シードし、誤補正を掛けない
+                    refRatio = r;
+                    if (++refSamples >= primeSamples)
+                        refPrimed = true;
+                    corrDb = corrDb + (1.0f - smooth) * (0.0f - corrDb);
                 }
                 else
                 {
-                    refRatio = refRatio + (1.0f - learn) * (r - refRatio);
-                }
+                    if (! refReady)
+                    {
+                        // 立ち上がり: 最初の数秒は素直に平均へ寄せる
+                        refRatio += (r - refRatio) * 0.0004f;
+                        if (++refSamples > (long) (sr * 3.0)) refReady = true;
+                    }
+                    else
+                    {
+                        refRatio = refRatio + (1.0f - learn) * (r - refRatio);
+                    }
 
-                // 基準からのずれを打ち消す向きへ。効き過ぎないよう ±6dB で頭打ち。
-                const float want = std::clamp (-(r - refRatio) * amount, -6.0f, 6.0f);
-                corrDb = corrDb + (1.0f - smooth) * (want - corrDb);
+                    // 基準からのずれを打ち消す向きへ。効き過ぎないよう ±6dB で頭打ち。
+                    const float want = std::clamp (-(r - refRatio) * amount, -6.0f, 6.0f);
+                    corrDb = corrDb + (1.0f - smooth) * (want - corrDb);
+                }
             }
             else
             {
@@ -222,8 +237,10 @@ private:
     float ratioNow = 0.0f, refRatio = 0.0f;
     float corrDb = 0.0f, gainNow = 1.0f;
     float smooth = 0.0f, learn = 0.0f;
+    bool  refPrimed = false;
     bool  refReady = false;
     long  refSamples = 0;
+    long  primeSamples = 3120;
 };
 
 } // namespace gz::prox
