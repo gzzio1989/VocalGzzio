@@ -42,7 +42,7 @@ VocalGzzioProcessor::VocalGzzioProcessor()
     if (gz::isTestDataIsolated())
     {
         legacyVersionId.store  (0,    std::memory_order_relaxed);
-        legacyVersionEra.store (690,  std::memory_order_relaxed);
+        legacyVersionEra.store (700,  std::memory_order_relaxed);
         legacyEcoGate.store    (true, std::memory_order_relaxed);
     }
    #endif
@@ -1390,7 +1390,9 @@ void VocalGzzioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     susEnvRel = 1.0f - std::exp (-1.0f / (0.180f * (float) sampleRate));
     susEnv = 0; susLift = 0;
     warmPrevU[0] = warmPrevU[1] = 0.0f;
+    warmPrevF1[0] = warmPrevF1[1] = 0.0f;
     susPrevU[0] = susPrevU[1] = 0.0f;
+    susPrevF1[0] = susPrevF1[1] = 0.0f;
 
     // ---- v2.0.0 エモート ----
     {
@@ -1597,6 +1599,7 @@ void VocalGzzioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     }
     retroWritePos.store (0, std::memory_order_relaxed);
     retroFilled.store (0, std::memory_order_relaxed);
+    retroBgmDirty = false;
 
     wavRecMaxSamples = juce::jmax (96000, (int) std::lround (120.0 * sampleRate));
     if (wavRecording.load (std::memory_order_relaxed) && wavRecDryBuf.getNumSamples() < wavRecMaxSamples)
@@ -1893,6 +1896,7 @@ void VocalGzzioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     emptyMidiScratch.clear();
     prismRearHpL = prismRearHpR = prismRearLpL = prismRearLpR = prismRearEnv = 0.0f;
     prismRearPrevU[0] = prismRearPrevU[1] = 0.0f;
+    prismRearPrevF1[0] = prismRearPrevF1[1] = 0.0f;
     prismSootheLp1L = prismSootheLp1R = prismSootheLp2L = prismSootheLp2R = 0.0f;
     prismHarshEnv = prismBroadEnv = 0.0f;
     tpHistL[0] = tpHistL[1] = tpHistR[0] = tpHistR[1] = 0.0f;
@@ -2687,7 +2691,7 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
     // 🕰️ 世代タイムマシン・省負荷ゲート: 旧バージョンが選ばれているときは、
     // その世代以降に追加されたDSPステージを丸ごと休止させて当時の軽快なCPU負荷を再現する。
     const int   eraNow  = (legacyEcoGate.load (std::memory_order_relaxed) && legacyVersionId.load (std::memory_order_relaxed) > 0)
-                              ? legacyVersionEra.load (std::memory_order_relaxed) : 690;
+                              ? legacyVersionEra.load (std::memory_order_relaxed) : 700;
     const bool  dawEcoNow = dawLiveEcoMode.load (std::memory_order_relaxed)
                          && ! selfTestRunning.load (std::memory_order_relaxed);
     const bool  crushOn = (eraNow >= 300) && (apvts.getRawParameterValue ("crush_on")->load() > 0.5f);
@@ -3296,7 +3300,7 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
                     }
                     else if (mm == 2) // 👑 U87 王道: トランスフォーマーの温かみある奇数次ソフト飽和（v6.0.0: 1次ADAAアンチエイリアシング）
                     {
-                        if (eraNow >= 600 && carbonEngineOn.load (std::memory_order_relaxed))
+                        if (eraNow >= 600 && ! dawEcoNow && carbonEngineOn.load (std::memory_order_relaxed))
                             x = carbonMicAdaa[ch].processTanh (x, 1.18f);
                         else
                             x = std::tanh (1.18f * x) * 0.8474576f;
@@ -3329,7 +3333,7 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
                     float x = b2.processSample (b1.processSample (b0.processSample (inS)));
                     if (vcp == 4) // 🔥 パワフルロック: 奇数次ソフト倍音ドライブで太い芯を付与（v6.0.0: 1次ADAAアンチエイリアシング）
                     {
-                        if (eraNow >= 600 && carbonEngineOn.load (std::memory_order_relaxed))
+                        if (eraNow >= 600 && ! dawEcoNow && carbonEngineOn.load (std::memory_order_relaxed))
                             x = carbonCharAdaa[ch].processTanh (x, 1.22f);
                         else
                             x = std::tanh (1.22f * x) * 0.82f;
@@ -4476,7 +4480,7 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
 
             const bool needAuxPitch = (lease > 0)
                 || (autoSetupCountdown.load (std::memory_order_relaxed) > 0)
-                || (! selfTestRunning.load (std::memory_order_relaxed)
+                || (! dawEcoNow && ! selfTestRunning.load (std::memory_order_relaxed)
                     && ((eraNow >= 590 && (intonationStabOn.load (std::memory_order_relaxed)
                                         || micSafuMode.load (std::memory_order_relaxed) > 0
                                         || autoSafuSentinelForceTest.load (std::memory_order_relaxed)))
@@ -4840,7 +4844,8 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
                         voiceGain[v]  = (skipUnisonPair && isUnisonVoice) ? 0.0f
                                       : (skipUnisonPair ? 0.64f : 0.45f) * jmix;
                         pureUnison[v] = (std::abs (hSemi[v]) < 0.001f);
-                        const bool useVocoder = (voiceGain[v] > 0.0001f && ! pureUnison[v]
+                        // v7.0.0 ⚡軽量モード時は2048点STFT位相ボコーダのスパイクを完全休止し、ゼロFFT変調ADTダブラーへ自動切替
+                        const bool useVocoder = (! dawEcoNow && voiceGain[v] > 0.0001f && ! pureUnison[v]
                                                  && (int) multiHarmOut[v].size() >= n);
                         multiHarmSh.setVoiceParams (v, useVocoder, dCents[v] / 100.0f + hSemi[v], dForm[v]);
                         unVocoderActive[v] = useVocoder;
@@ -4878,7 +4883,7 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
                         // v5.5.0 Smart Sleep: 度数シフトの無い純ユニゾン声部（harm==0 の全4声、3度ハモ等の厚み用2声）は
                         // 重い 2048点 FFT 位相ボコーダを回さず、ゼロFFTの分数遅延モジュレーションADT＋1次フォルマント傾きで
                         // アタックの鮮度と厚みを保ったまま CPU 負荷を最大 60% 以上削減する。
-                        if (pureUnison[v])
+                        if (pureUnison[v] || dawEcoNow)
                         {
                             const float baseD = (float) ((harm > 0) ? juce::jmax (8, (unDelaySmp[v] * 45) / 100)
                                                                     : juce::jmax (16, unDelaySmp[v]));
@@ -5659,7 +5664,7 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
     if (neiroRun)
     {
         const bool ptSw = (eraNow >= 530) && pitchSweetSpotOn.load (std::memory_order_relaxed)
-                       && ! selfTestRunning.load (std::memory_order_relaxed);
+                       && ! dawEcoNow && ! selfTestRunning.load (std::memory_order_relaxed);
         if (ptSw)
         {
             const double safeSr = juce::jmax (16000.0, currentSampleRate);
@@ -5761,7 +5766,7 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
         //    滑らかに制振し、意図的な 5〜8Hz の歌唱ビブラートやしゃくり・子音は 100% 自然に保護する。
         const bool intStabSw = (eraNow >= 590)
                             && intonationStabOn.load (std::memory_order_relaxed)
-                            && noTest
+                            && noTest && ! dawEcoNow
                             && (srcModeNow == 0)
                             && ! liveTalkMode.load (std::memory_order_relaxed)
                             && (apvts.getRawParameterValue ("at_on")->load() < 0.5f)
@@ -5786,7 +5791,7 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
         // 1) 柱③：⚡ 歌い出し発声アタック＆グルーヴ整形 (Vocal Onset & Groove Articulator)
         //    フレーズや言葉の頭（最初の0〜35ms）をミリ秒単位で検知し、弱く遅れがちな歌い出しには
         //    1.85kHzの芯スナップ＋最大+2.8dBの立ち上がり補助を与え、逆に強すぎて割れる声門破裂アタックは最大-3.4dBクッションする。
-        const bool onsetSw = (eraNow >= 540) && onsetGrooveOn.load (std::memory_order_relaxed) && noTest;
+        const bool onsetSw = (eraNow >= 540) && onsetGrooveOn.load (std::memory_order_relaxed) && noTest && ! dawEcoNow;
         if (onsetSw)
         {
             const float fastAtk  = 1.0f - std::exp (-1.0f / (0.0025f * (float) safeSr)); // 2.5 ms
@@ -6054,7 +6059,7 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
         //    5.6Hz の「微細ピッチ揺らぎ(±15cent) ＋ 2.65kHz 喉フォルマント揺らぎ(±1.8dB) ＋ 声門振幅シマー(±0.85dB)」を
         //    滑らかにフェードイン付加し、棒歌いの語尾をプロ歌手の豊かな自然ビブラートへ昇華させる。
         const bool vibSw = (eraNow >= 540) && tailVibratoOn.load (std::memory_order_relaxed)
-                        && noTest && (srcModeNow != 2) && ! liveTalkMode.load (std::memory_order_relaxed)
+                        && noTest && ! dawEcoNow && (srcModeNow != 2) && ! liveTalkMode.load (std::memory_order_relaxed)
                         && (apvts.getRawParameterValue ("at_on")->load() < 0.5f)
                         && (apvts.getRawParameterValue ("vc_on")->load() < 0.5f)
                         && (apvts.getRawParameterValue ("mix")->load() >= 98.0f);
@@ -6255,13 +6260,16 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
             const int chIdx = juce::jlimit (0, 1, ch);
             if (driveAmt > 0.001f)
             {
-                const float satW = gz::argon::VelvetEngine::adaaTanh (x * k, warmPrevU[chIdx]) / k;
+                const float satW = gz::argon::VelvetEngine::adaaTanh (x * k, warmPrevU[chIdx], warmPrevF1[chIdx]) / k;
                 // 小〜中音量の温かみ倍音はそのまま保ち、大音量時のみ 1/k 天井で頭打ちにならないよう原音の伸びを滑らかに還流
                 const float cleanHead = (0.34f + 0.36f * effNeiroCg) * juce::jlimit (0.0f, 1.0f, std::abs (x) * 1.45f);
                 x = satW + (x - satW) * cleanHead;
             }
             else
-                warmPrevU[chIdx] = x * k;
+            {
+                warmPrevU[chIdx]  = x * k;
+                warmPrevF1[chIdx] = gz::argon::VelvetEngine::adaaTanhF1 (warmPrevU[chIdx]);
+            }
             buffer.setSample (ch, n, x);
             pk = juce::jmax (pk, std::abs (x));
         }
@@ -6287,7 +6295,7 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
                 const float x = buffer.getSample (ch, n);
                 const int chIdx = juce::jlimit (0, 1, ch);
                 const float u = x * lg * (1.0f + susAmt) + bias;
-                const float sat  = gz::argon::VelvetEngine::adaaTanh (u, susPrevU[chIdx]) - tanhBias;
+                const float sat  = gz::argon::VelvetEngine::adaaTanh (u, susPrevU[chIdx], susPrevF1[chIdx]) - tanhBias;
                 buffer.setSample (ch, n, x * (1.0f - 0.5f * susAmt)
                     + sat * 0.5f * susAmt + x * (lg - 1.0f) * 0.6f);
             }
@@ -6295,6 +6303,7 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
         else
         {
             susPrevU[0] = susPrevU[1] = 0.0f;
+            susPrevF1[0] = susPrevF1[1] = 0.0f;
         }
     }
     // v5.0.0 柱④ ＆ v5.1.0 柱②：サビ1クリック華やか演出（Chorus Boost）＋ 🤖 サビ自動検知オートブースト（Auto-Chorus Director）
@@ -6334,7 +6343,7 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
 
     if (neiroRun)
     {
-        if (eraNow >= 440)
+        if (eraNow >= 440 && ! dawEcoNow)
         {
             const bool monoOpt = (outputMonoMode.load (std::memory_order_relaxed)
                                || liveTalkMode.load (std::memory_order_relaxed))
@@ -6560,9 +6569,9 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
                             {
                                 fetGain = 1.68f; // 小さな声の芯を +4.5 dB 支える
                             }
-                            const float satL = gz::argon::VelvetEngine::adaaTanh (midCoreL * fetGain * 1.45f, prismRearPrevU[0]) * 0.78f;
+                            const float satL = gz::argon::VelvetEngine::adaaTanh (midCoreL * fetGain * 1.45f, prismRearPrevU[0], prismRearPrevF1[0]) * 0.78f;
                             const float satR = (R != nullptr)
-                                ? gz::argon::VelvetEngine::adaaTanh (midCoreR * fetGain * 1.45f, prismRearPrevU[1]) * 0.78f
+                                ? gz::argon::VelvetEngine::adaaTanh (midCoreR * fetGain * 1.45f, prismRearPrevU[1], prismRearPrevF1[1]) * 0.78f
                                 : satL;
                             const float dryKeep = 1.0f - rearBusMix * 0.06f;
                             xL = xL * dryKeep + satL * (rearBusMix * 0.42f);
@@ -6621,6 +6630,8 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
             meterArgonSilk.store   (0.0f, std::memory_order_relaxed);
             meterArgonHalo.store   (0.0f, std::memory_order_relaxed);
             meterArgonVoiced.store (0.0f, std::memory_order_relaxed);
+            meterMasteringDensityDb.store (0.0f, std::memory_order_relaxed);
+            meterRearBusDb.store (0.0f, std::memory_order_relaxed);
         }
         mods.restore (gz::ModuleChain::Neiro, buffer);
     }
@@ -7189,7 +7200,7 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
 
             // v6.0.0 Carbon M/S Reverb Vocal Pocket:
             // 発声中は残響のセンター(Mid)のみ最大 -3.6dB 掘り下げて歌詞の輪郭を最前面に保ち、左右の立体感(Side)は包み込むよう残す。
-            if (eraNow >= 600 && carbonEngineOn.load (std::memory_order_relaxed)
+            if (eraNow >= 600 && ! dawEcoNow && carbonEngineOn.load (std::memory_order_relaxed)
                 && numCh >= 2 && revWet.getNumChannels() >= 2
                 && ! outputMonoMode.load (std::memory_order_relaxed)
                 && ! selfTestRunning.load (std::memory_order_relaxed))
@@ -7582,7 +7593,7 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
     }
 
     // ---- 次世代進化⑧：🏆 リアルタイム「歌唱スコア＆声質カルテ診断レポート」ロックフリー O(1) 集計 ----
-    if (eraNow >= 550 && ! selfTestRunning.load (std::memory_order_relaxed) && ! compareBypass.load (std::memory_order_relaxed))
+    if (eraNow >= 550 && ! dawEcoNow && ! selfTestRunning.load (std::memory_order_relaxed) && ! compareBypass.load (std::memory_order_relaxed))
     {
         const float blockSec = (float) numSamples / (float) juce::jmax (8000.0, currentSampleRate);
         const float f0Hz     = juce::jmax (atDetectedHz.load (std::memory_order_relaxed),
@@ -8137,6 +8148,7 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
 
         if (anyModActive
             && eraNow >= 480
+            && ! dawEcoNow
             && ! compareBypass.load (std::memory_order_relaxed)
             && ! retroFreeze.load (std::memory_order_acquire)
             && retroDryBuf.getNumSamples() >= retroMaxSamples
@@ -8144,25 +8156,43 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
             && retroBgmBuf.getNumSamples() >= retroMaxSamples
             && retroMaxSamples > 0)
         {
-            int wp = retroWritePos.load (std::memory_order_relaxed);
-            int fl = retroFilled.load (std::memory_order_relaxed);
-            float* rdL = retroDryBuf.getWritePointer (0);
-            float* rdR = retroDryBuf.getWritePointer (1);
-            float* rwL = retroWetBuf.getWritePointer (0);
-            float* rwR = retroWetBuf.getWritePointer (1);
-            float* rbL = retroBgmBuf.getWritePointer (0);
-            float* rbR = retroBgmBuf.getWritePointer (1);
-            for (int n = 0; n < numSamples; ++n)
+            // v7.0.0: 6配列インタリーブ書き込みによるL3キャッシュミスを排除し、SIMD連続ブロック転送＋BGM未使用時の11.5MBゼロ書き込み省略へ最適化
+            const int wp = retroWritePos.load (std::memory_order_relaxed);
+            const int fl = retroFilled.load (std::memory_order_relaxed);
+            const int c1 = juce::jmin (numSamples, retroMaxSamples - wp);
+            const int c2 = numSamples - c1;
+
+            auto copyRing = [wp, c1, c2] (float* dst, const float* src) noexcept
             {
-                rdL[wp] = dryL[n];
-                rdR[wp] = dryR[n];
-                rwL[wp] = wetL[n];
-                rwR[wp] = wetR[n];
-                rbL[wp] = bgmL ? bgmL[n] : 0.0f;
-                rbR[wp] = bgmR ? bgmR[n] : 0.0f;
-                if (++wp >= retroMaxSamples) wp = 0;
+                if (c1 > 0) juce::FloatVectorOperations::copy (dst + wp, src, c1);
+                if (c2 > 0) juce::FloatVectorOperations::copy (dst, src + c1, c2);
+            };
+            auto clearRing = [wp, c1, c2] (float* dst) noexcept
+            {
+                if (c1 > 0) juce::FloatVectorOperations::clear (dst + wp, c1);
+                if (c2 > 0) juce::FloatVectorOperations::clear (dst, c2);
+            };
+
+            copyRing (retroDryBuf.getWritePointer (0), dryL);
+            copyRing (retroDryBuf.getWritePointer (1), dryR);
+            copyRing (retroWetBuf.getWritePointer (0), wetL);
+            copyRing (retroWetBuf.getWritePointer (1), wetR);
+
+            if (bgmL != nullptr && bgmR != nullptr)
+            {
+                copyRing (retroBgmBuf.getWritePointer (0), bgmL);
+                copyRing (retroBgmBuf.getWritePointer (1), bgmR);
+                retroBgmDirty = true;
             }
-            retroWritePos.store (wp, std::memory_order_relaxed);
+            else if (retroBgmDirty)
+            {
+                clearRing (retroBgmBuf.getWritePointer (0));
+                clearRing (retroBgmBuf.getWritePointer (1));
+            }
+
+            int nextWp = wp + numSamples;
+            while (nextWp >= retroMaxSamples) nextWp -= retroMaxSamples;
+            retroWritePos.store (nextWp, std::memory_order_relaxed);
             retroFilled.store (juce::jmin (retroMaxSamples, fl + numSamples), std::memory_order_relaxed);
         }
 
@@ -8320,7 +8350,8 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
         }
     }
 
-    // analyzer feed (post-processing mono mix, zero latency: read-only tap)
+    // analyzer feed (post-processing mono mix, zero latency: read-only tap; paused in Ultra-Lite Eco mode)
+    if (! dawEcoNow)
     {
         const float* ol = buffer.getReadPointer (0);
         const float* om = buffer.getReadPointer (juce::jmin (1, numCh - 1));
@@ -9589,19 +9620,19 @@ void VocalGzzioProcessor::applyStateXml (const juce::XmlElement& xml)
 
             if (auto* lv = xml.getChildByName ("LEGACY_VER"))
             {
-                static constexpr int kEraMap[33] = { 690, 680, 670, 660, 650, 640, 630, 620, 610, 600, 590, 580, 570, 560, 550, 541, 540, 530, 520, 510, 500, 490, 480, 460, 440, 433, 400, 310, 240, 200, 170, 130, 100 };
+                static constexpr int kEraMap[34] = { 700, 690, 680, 670, 660, 650, 640, 630, 620, 610, 600, 590, 580, 570, 560, 550, 541, 540, 530, 520, 510, 500, 490, 480, 460, 440, 433, 400, 310, 240, 200, 170, 130, 100 };
                 const int rawId     = lv->getIntAttribute ("id",  0);
-                int       loadedEra = juce::jlimit (100, 690, lv->getIntAttribute ("era", 690));
-                int       loadedId  = juce::jlimit (0, 32, rawId);
+                int       loadedEra = juce::jlimit (100, 700, lv->getIntAttribute ("era", 700));
+                int       loadedId  = juce::jlimit (0, 33, rawId);
                 if (rawId <= 0)
                 {
                     loadedId  = 0;
-                    loadedEra = 690; // 最新版(id=0)が選ばれていた場合は v6.9.0 (era=690) へ自然昇格
+                    loadedEra = 700; // 最新版(id=0)が選ばれていた場合は v7.0.0 (era=700) へ自然昇格
                 }
                 else if (lv->hasAttribute ("era"))
                 {
-                    // 旧構成で保存されたプロジェクトも era 番号から現在の33世代IDへ正確にマッピングする
-                    for (int i = 1; i < 33; ++i)
+                    // 旧構成で保存されたプロジェクトも era 番号から現在の34世代IDへ正確にマッピングする
+                    for (int i = 1; i < 34; ++i)
                     {
                         if (kEraMap[i] == loadedEra)
                         {
@@ -9621,7 +9652,7 @@ void VocalGzzioProcessor::applyStateXml (const juce::XmlElement& xml)
             else if (gz::isTestDataIsolated())
             {
                 legacyVersionId.store  (0,    std::memory_order_relaxed);
-                legacyVersionEra.store (690,  std::memory_order_relaxed);
+                legacyVersionEra.store (700,  std::memory_order_relaxed);
                 legacyEcoGate.store    (true, std::memory_order_relaxed);
             }
 

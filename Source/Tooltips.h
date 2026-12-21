@@ -1,15 +1,34 @@
 #pragma once
 #include <juce_core/juce_core.h>
+#include "GlobalI18n.h"
 
 namespace tip
 {
 // 各画面が所有し、子部品だけで共有する辞書。別のプラグインへ言語を漏らさない。
 struct Language
 {
-    // ---- v1.8.0 language system (Brand mode = full English UI) ----
+    // ---- v1.8.0 / v7.0.0 10言語グローバル翻訳システム ----
+    // langId: 0=日本語, 1=English, 2=简体中文, 3=繁體中文, 4=한국어, 5=Español, 6=Português, 7=Français, 8=Deutsch, 9=Indonesia
     bool english = false;
+    int  langId  = 0;
+    bool manualOverride = false; // ユーザーが🌐メニューから明示選択した言語をテーマ切替時も保持するフラグ
+
+    inline void setLangId (int id, bool manual = false) noexcept
+    {
+        langId  = juce::jlimit (0, (int) gz::i18n::Count - 1, id);
+        english = (langId != 0);
+        if (manual)
+            manualOverride = true;
+    }
+
+    inline int effectiveLangId() const noexcept
+    {
+        if (! english) return 0;
+        return (langId > 0) ? langId : 1;
+    }
+
     inline juce::String T (const char* jp, const char* en) const {
-        return juce::String::fromUTF8 (english ? en : jp);
+        return gz::i18n::translate (effectiveLangId(), jp, en);
     }
 
     inline juce::String title() const { return T ("\xe3\x83\x9c\xe3\x83\xbc\xe3\x82\xab\xe3\x83\xab\xe3\x82\xb0\xe3\x83\x83\xe3\x82\xb8\xe3\x82\xaa", "VocalGzzio"); }

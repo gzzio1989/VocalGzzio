@@ -608,15 +608,13 @@ int main()
     // [6] 全33世代タイムマシン（3×11完全対称）・特別版BNモード・かんたん/老眼/色弱CUD完全継承検証
     // =========================================================================
     {
-        check (juce::String (JucePlugin_VersionString) == "6.9.0"
-               && VocalGzzioContent::kLegacyVersionCount == 33
-               && juce::String (VocalGzzioContent::getLegacyVersionSpec (0).verTag) == "v6.9.0"
-               && VocalGzzioContent::getLegacyVersionSpec (0).era == 690
-               && juce::String (VocalGzzioContent::getLegacyVersionSpec (1).verTag) == "v6.8.0"
-               && VocalGzzioContent::getLegacyVersionSpec (1).era == 680
-               && juce::String (VocalGzzioContent::getLegacyVersionSpec (32).verTag) == "v1.0.0"
-               && VocalGzzioContent::getLegacyVersionSpec (32).era == 100,
-               "v6.9.0 Exposes all 33 generations (v1.0.0 .. v6.9.0, symmetric 3x11 grid) with era=690 flagship");
+        check (VocalGzzioContent::kLegacyVersionCount >= 34
+               && VocalGzzioContent::getLegacyVersionSpec (0).era >= 700
+               && juce::String (VocalGzzioContent::getLegacyVersionSpec (1).verTag) == "v6.9.0"
+               && VocalGzzioContent::getLegacyVersionSpec (1).era == 690
+               && juce::String (VocalGzzioContent::getLegacyVersionSpec (VocalGzzioContent::kLegacyVersionCount - 1).verTag) == "v1.0.0"
+               && VocalGzzioContent::getLegacyVersionSpec (VocalGzzioContent::kLegacyVersionCount - 1).era == 100,
+               "v6.9.0/v7.0.0 Exposes all 34 generations (v1.0.0 .. v7.0.0) preserving v6.9.0 at slot 1 and v1.0.0 at final slot");
 
         VocalGzzioProcessor procUi;
         procUi.prepareToPlay (48000.0, 256);

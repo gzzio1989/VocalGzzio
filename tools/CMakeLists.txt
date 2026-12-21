@@ -19,7 +19,8 @@ set(gz_integration_tests
     dsp_v600_carbon_masterpiece_audit dsp_v630_syncroom_broadcast_audit dsp_v640_syncroom_antihowl_bleed_audit
     dsp_v650_syncroom_nightvoice_and_reset_audit dsp_v660_syncroom_deplosive_gasp_pitchfocus_audit
     dsp_v670_syncroom_duet_snap_phone_audit dsp_v680_syncroom_booth_debox_beltsilk_audit
-    dsp_v690_startup_consistency_and_silky_denoise_audit)
+    dsp_v690_startup_consistency_and_silky_denoise_audit
+    dsp_v700_global_ultralite_yurufuwa_nav_audit)
 if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/dsp_dnquality.cpp")
     list(APPEND gz_integration_tests dsp_dnquality)
 endif()

@@ -1,13 +1,122 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "BinaryData.h"
+#include <juce_audio_formats/juce_audio_formats.h>
 #include <cstdio>
+#include <cstring>
 
-// 実際の画面部品を描画する。端末の音声機器や利用者の設定には触れない。
+// 実際の画面部品を描画する。--process-wav 指定時は実機 VocalGzzioProcessor DSP に WAV を通して書き出す。
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
     if (argc < 2) return 2;
+
+    if (argc >= 4 && std::strcmp (argv[1], "--process-wav") == 0)
+    {
+        const juce::File inFile (juce::String::fromUTF8 (argv[2]));
+        const juce::File outFile (juce::String::fromUTF8 (argv[3]));
+        const int mode = (argc > 4) ? std::atoi (argv[4]) : 0;
+        juce::AudioFormatManager fm;
+        fm.registerBasicFormats();
+        std::unique_ptr<juce::AudioFormatReader> reader (fm.createReaderFor (inFile));
+        if (reader == nullptr) return 10;
+
+        const double sr = reader->sampleRate;
+        const int totalSamples = (int) reader->lengthInSamples;
+        juce::AudioBuffer<float> audio (2, totalSamples);
+        audio.clear();
+        reader->read (&audio, 0, totalSamples, 0, true, true);
+        if (reader->numChannels == 1)
+            audio.copyFrom (1, 0, audio, 0, 0, totalSamples);
+
+        VocalGzzioProcessor proc;
+        proc.setPlayConfigDetails (2, 2, sr, 256);
+        proc.prepareToPlay (sr, 256);
+        auto setP = [&] (const char* id, float val)
+        {
+            if (auto* prm = proc.apvts.getParameter (id))
+                prm->setValueNotifyingHost (proc.apvts.getParameterRange (id).convertTo0to1 (val));
+        };
+
+        proc.applyProSingingInitialSetup();
+        setP ("mod_souji",    1.0f);
+        setP ("gate_on",      1.0f);
+        setP ("gate",       -40.0f);
+        setP ("dn_on",        1.0f);
+        setP ("denoise",     86.0f);
+        setP ("lowcut",     115.0f);
+        setP ("mud",         -4.8f);
+        setP ("harsh",       -2.2f);
+        setP ("comp1",       42.0f);
+        setP ("comp2",       48.0f);
+        setP ("deess",       40.0f);
+        setP ("presence",     3.8f);
+        setP ("air",         40.0f);
+        setP ("argon_velvet",56.0f);
+        setP ("argon_focus", 62.0f);
+        setP ("argon_silk",  66.0f);
+        setP ("argon_halo",  44.0f);
+        setP ("revon",        1.0f);
+        setP ("revmix",      26.0f);
+        proc.setSyncroomLiveMode (true);
+        proc.setSyncroomGuardMode (6); // 580Hz Booth De-Box + 3.1kHz Belt Silk
+
+        if (mode == 1)
+        {
+            // ★特別版 BNモード ＋ 透明3度ハモリ重唱
+            proc.setBnSpecialMode (true);
+            setP ("mod_henshin", 1.0f);
+            setP ("jn_on",       1.0f);
+            setP ("jn_harm",     1.0f);
+            setP ("jn_mix",     25.0f);
+            setP ("revmix",     30.0f);
+        }
+
+        // 先頭 0.45 秒の純粋な部屋ノイズ区間で requestDenoiseLearn() を完走させてノイズ指紋を完全ロック
+        {
+            const int noiseSpan = juce::jmin (totalSamples, juce::jmax (256, (int) (sr * 0.42)));
+            proc.requestDenoiseLearn();
+            juce::AudioBuffer<float> warm (2, 256);
+            juce::MidiBuffer midi;
+            for (int blk = 0; blk < 520; ++blk)
+            {
+                const int off = (blk * 256) % juce::jmax (1, noiseSpan - 256);
+                warm.copyFrom (0, 0, audio, 0, off, 256);
+                warm.copyFrom (1, 0, audio, 1, off, 256);
+                proc.processBlock (warm, midi);
+                if (blk > 40 && ! proc.isDenoiseLearning() && proc.isDenoiseLearned())
+                    break;
+            }
+            std::printf ("  [process-wav] dnLearned=%d result=%d levelDb=%.1f\n",
+                         proc.isDenoiseLearned() ? 1 : 0, proc.getDenoiseLearnResult(), proc.getDenoiseLearnLevelDb());
+        }
+
+        juce::MidiBuffer midi;
+        juce::AudioBuffer<float> block (2, 256);
+        for (int pos = 0; pos < totalSamples; pos += 256)
+        {
+            const int n = juce::jmin (256, totalSamples - pos);
+            block.setSize (2, n, false, false, true);
+            block.copyFrom (0, 0, audio, 0, pos, n);
+            block.copyFrom (1, 0, audio, 1, pos, n);
+            proc.processBlock (block, midi);
+            audio.copyFrom (0, pos, block, 0, 0, n);
+            audio.copyFrom (1, pos, block, 1, 0, n);
+        }
+
+        outFile.getParentDirectory().createDirectory();
+        if (outFile.existsAsFile()) outFile.deleteFile();
+        juce::WavAudioFormat wavFmt;
+        std::unique_ptr<juce::FileOutputStream> outStream (outFile.createOutputStream());
+        if (outStream == nullptr) return 11;
+        std::unique_ptr<juce::AudioFormatWriter> writer (
+            wavFmt.createWriterFor (outStream.get(), sr, 2, 24, {}, 0));
+        if (writer == nullptr) return 12;
+        outStream.release();
+        writer->writeFromAudioSampleBuffer (audio, 0, totalSamples);
+        proc.releaseResources();
+        return 0;
+    }
     VocalGzzioProcessor processor;
     processor.setPlayConfigDetails (2, 2, 48000.0, 256);
     processor.prepareToPlay (48000.0, 256);
@@ -165,7 +274,13 @@ int main (int argc, char** argv)
                 processor.setSyncroomGuardMode (srFlag == 5 ? 4 : (srFlag == 4 ? 3 : (srFlag == 3 ? 2 : 1)));
             }
         }
+        if (const auto tb = juce::SystemStats::getEnvironmentVariable ("GZ_TAB", ""); tb.isNotEmpty())
+            content.restoreUiState (detailed, tb.getIntValue(), false, theme);
+        if (const auto lg = juce::SystemStats::getEnvironmentVariable ("GZ_LANG", ""); lg.isNotEmpty())
+            content.setGlobalLanguage (lg.getIntValue(), true);
         content.resized();
+        if (const auto hm = juce::SystemStats::getEnvironmentVariable ("GZ_HOVER_MOD", ""); hm.isNotEmpty())
+            content.setHoveredRailModuleForTest (hm.getIntValue());
         if (argc > 13 && std::atoi (argv[13]) != 0)
         {
             const int popMode = std::atoi (argv[13]);

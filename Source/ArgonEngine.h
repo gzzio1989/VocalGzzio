@@ -106,15 +106,30 @@ public:
         return y;
     }
 
+    // v7.0.0 超越関数半減キャッシュ版 1次ADAA: 前サンプルの F1(uPrev) を再利用し、音質誤差ゼロで log+exp 演算を50%削減
+    static inline float adaaTanh (float u, float& uPrev, float& f1Prev) noexcept
+    {
+        const float f1 = adaaTanhF1 (u);
+        const float du = u - uPrev;
+        const float y = (std::abs (du) > 1.0e-4f)
+            ? ((f1 - f1Prev) / du)
+            : std::tanh (0.5f * (u + uPrev));
+        uPrev  = u;
+        f1Prev = f1;
+        return y;
+    }
+
     void reset() noexcept
     {
         vLp = vHp = sHp = 0.0f;
         vEnv = sEnv = fEnv = voicedRatio = 0.0f;
+        const float initF1 = adaaTanhF1 (0.24f);
         for (int ch = 0; ch < 2; ++ch)
         {
             chestHp[ch] = chestLp[ch] = chestDc[ch] = 0.0f;
             triLp[ch] = triDc[ch] = 0.0f;
-            triPrevU[ch] = 0.24f;
+            triPrevU[ch]  = 0.24f;
+            triPrevF1[ch] = initF1;
             focHp[ch] = focLp[ch] = 0.0f;
             airHp1[ch] = airHp2[ch] = airNyqLp[ch] = 0.0f;
             silkPrevX[ch] = silkPrevF[ch] = 0.0f;
@@ -212,10 +227,10 @@ public:
                     chestDc[ch] += cChestDc * (evenRect - chestDc[ch]);
                     const float chestHarm = (evenRect - chestDc[ch]) * (0.42f * effVelvet);
 
-                    // Mid-band asymmetric triode 2nd harmonic (1st-order ADAA anti-aliased)
+                    // Mid-band asymmetric triode 2nd harmonic (1st-order ADAA anti-aliased, cached F1)
                     triLp[ch] += cTriodeLp * (x - triLp[ch]);
                     const float mid = triLp[ch];
-                    const float tri = (adaaTanh (mid * drive + bias, triPrevU[ch]) - tanhBias) / drive;
+                    const float tri = (adaaTanh (mid * drive + bias, triPrevU[ch], triPrevF1[ch]) - tanhBias) / drive;
                     triDc[ch] += cTriodeDc * (tri - triDc[ch]);
                     const float triClean = tri - triDc[ch];
 
@@ -391,7 +406,7 @@ private:
     float vLp = 0.0f, vHp = 0.0f, sHp = 0.0f;
     float vEnv = 0.0f, sEnv = 0.0f, fEnv = 0.0f, voicedRatio = 0.0f;
     float chestHp[2] {}, chestLp[2] {}, chestDc[2] {};
-    float triLp[2] {}, triDc[2] {}, triPrevU[2] { 0.24f, 0.24f };
+    float triLp[2] {}, triDc[2] {}, triPrevU[2] { 0.24f, 0.24f }, triPrevF1[2] {};
     float focHp[2] {}, focLp[2] {};
     float airHp1[2] {}, airHp2[2] {}, airNyqLp[2] {}, silkPrevX[2] {}, silkPrevF[2] {};
 

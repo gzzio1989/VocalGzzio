@@ -1060,14 +1060,21 @@ public:
     }
 
     //== 🕰️ 歴代バージョン呼び出し（世代タイムマシン）＆ 世代別省負荷エコゲート ==
-    // id: 0 = v6.9.0 Obsidian Acoustic Console — Startup Zero-Drift & Silky Anti-Shafu Denoise 最新版, 1..32 = 歴代全33世代（v1.0.0〜v6.8.0）
-    // era: 100(v1.0.0) .. 610(v6.1.1), 620(v6.2.0), 630(v6.3.0), 640(v6.4.0), 650(v6.5.0), 660(v6.6.0), 670(v6.7.0), 680(v6.8.0), 690(v6.9.0)
+    // id: 0 = v7.0.0 Global 10-Language & True Ultra-Lite & Yurufuwa Revival 最新版, 1..33 = 歴代全34世代（v1.0.0〜v6.9.0）
+    // era: 100(v1.0.0) .. 610(v6.1.1), 620(v6.2.0), 630(v6.3.0), 640(v6.4.0), 650(v6.5.0), 660(v6.6.0), 670(v6.7.0), 680(v6.8.0), 690(v6.9.0), 700(v7.0.0)
     int   getLegacyVersionId() const noexcept  { return legacyVersionId.load (std::memory_order_relaxed); }
     int   getLegacyVersionEra() const noexcept { return legacyVersionEra.load (std::memory_order_relaxed); }
+    // UI表示専用: Eco-GateのON/OFFに関わらず、過去バージョン選択中は常にその世代の本物のUIレイアウト・配色・ツマミを維持する
+    int   getActiveUiEra() const noexcept
+    {
+        return (legacyVersionId.load (std::memory_order_relaxed) > 0)
+                   ? legacyVersionEra.load (std::memory_order_relaxed)
+                   : 700;
+    }
     void  setLegacyVersionState (int id, int era)
     {
-        const int clampedId  = juce::jlimit (0, 32, id);
-        const int clampedEra = (clampedId == 0) ? 690 : juce::jlimit (100, 690, era);
+        const int clampedId  = juce::jlimit (0, 33, id);
+        const int clampedEra = (clampedId == 0) ? 700 : juce::jlimit (100, 700, era);
         legacyVersionId.store (clampedId, std::memory_order_relaxed);
         legacyVersionEra.store (clampedEra, std::memory_order_relaxed);
         markStateDirty();
@@ -1729,8 +1736,8 @@ private:
     float susEnv = 0.0f;
     float susEnvAtk = 0, susEnvRel = 0;
     float susLift = 0.0f;           // smoothed lift gain (dB)
-    float warmPrevU[2] {};          // 1st-Order ADAA state for Warmth saturation
-    float susPrevU[2] { 0.35f, 0.35f }; // 1st-Order ADAA state for Sustain tube stage
+    float warmPrevU[2] {}, warmPrevF1[2] {};          // 1st-Order ADAA state & cached F1 for Warmth saturation
+    float susPrevU[2] { 0.35f, 0.35f }, susPrevF1[2] {}; // 1st-Order ADAA state & cached F1 for Sustain tube stage
 
     // ---- v2.3.0 ポップ(破裂音) / リップ(口の粘着音) 除去 ----
     // どちらも「平行して走らせたフィルタへ、必要な瞬間だけ滑らかに寄せる」方式。
@@ -2055,6 +2062,7 @@ private:
     std::atomic<int>   retroWritePos      { 0 };
     std::atomic<int>   retroFilled        { 0 };
     std::atomic<bool>  retroFreeze        { false };
+    bool               retroBgmDirty      { false };
     juce::AudioBuffer<float> wavRecDryBuf, wavRecWetBuf, wavRecBgmBuf;
     int                wavRecMaxSamples   { 5760000 }; // 最大120秒分を事前確保
     std::atomic<int>   wavRecPos          { 0 };
@@ -2083,7 +2091,7 @@ private:
 
     // ---- 🕰️ 歴代バージョン呼び出し（世代タイムマシン）＆ 世代別省負荷エコゲート ----
     std::atomic<int>   legacyVersionId    { 0 };
-    std::atomic<int>   legacyVersionEra   { 690 };
+    std::atomic<int>   legacyVersionEra   { 700 };
     std::atomic<bool>  legacyEcoGate      { true };
 
     // ---- v5.0.0 柱④：サビ1クリック華やか演出（Chorus Boost） ----
@@ -2335,6 +2343,7 @@ private:
     float                         prismRearLpL            { 0.0f }, prismRearLpR { 0.0f };
     float                         prismRearEnv            { 0.0f };
     float                         prismRearPrevU[2]       { 0.0f, 0.0f };
+    float                         prismRearPrevF1[2]      { 0.0f, 0.0f };
     float                         prismSootheLp1L         { 0.0f }, prismSootheLp1R { 0.0f };
     float                         prismSootheLp2L         { 0.0f }, prismSootheLp2R { 0.0f };
     float                         prismHarshEnv           { 0.0f }, prismBroadEnv   { 0.0f };

@@ -105,26 +105,26 @@ namespace Palette
         mirrorTop = juce::Colour (0xff243042);
         mirrorBot = juce::Colour (0xff0f141d);
 
-        if (mode == 1)   // ゆるふわ (Daylight Soft Studio): 清潔でモダンなエアリー・ライトスタジオ配色
+        if (mode == 1)   // 🌸 ゆるふわ (Patisserie Strawberry & Mascarpone Pastel): 温かみのある苺ミルク＆クリーム配色（全5アクセントWCAG AA >=4.5:1 ＆ 本文AAA >=12:1 完全適合）
         {
-            bgTop    = juce::Colour (0xfff4f6fa);   // エアリー・アラバスター上端
-            bgBot    = juce::Colour (0xffebeef5);   // ソフト・クールミスト下端
-            panel    = juce::Colour (0xffffffff);   // ピュア・スタジオホワイトカード
-            panel2   = juce::Colour (0xffeef2f8);   // クール・スレートティント操作面
-            panelLn  = juce::Colour (0xffcfd8e6);   // 繊細な1pxクールグレー境界線
-            ink      = juce::Colour (0xff1b2432);   // ディープ・インクネイビー文字 (15.5:1)
-            inkSoft  = juce::Colour (0xff505e73);   // スレート・セカンダリ文字 (WCAG AA >5.6:1)
-            yellow   = juce::Colour (0xffb0550c);   // リッチ・アンバー主CTA (白文字 5.0:1 & 白地 5.0:1 両立)
-            yellowDk = juce::Colour (0xff8f4306);
-            green    = juce::Colour (0xff0f7b66);   // ディープ・ティールミント (白文字 5.2:1)
-            salmon   = juce::Colour (0xffc83750);   // クリスプ・コーラルローズ (白文字 5.1:1)
-            blue     = juce::Colour (0xff265ec2);   // スタジオ・アズールブルー (白文字 6.1:1)
-            ice      = juce::Colour (0xff1372a3);   // ディープ・スカイシアン (白文字 5.3:1)
-            track    = juce::Colour (0xffdfe6f0);   // ニュートラル・ライトトラック溝
-            badge    = juce::Colour (0xffffffff);
-            metalHi   = juce::Colour (0xffffffff);
-            metalMid  = juce::Colour (0xff94a3b8);
-            metalDark = juce::Colour (0xff475569);
+            bgTop    = juce::Colour (0xfffceee6);   // 苺ミルククリーム上端
+            bgBot    = juce::Colour (0xfff5dfd3);   // ウォーム・ピーチベージュ下端
+            panel    = juce::Colour (0xfffffaf6);   // マスカルポーネ・クリーム白パネル (L=0.963)
+            panel2   = juce::Colour (0xfff8e6dc);   // ピーチタルト・ソフト操作面 (L=0.822)
+            panelLn  = juce::Colour (0xffdfb5a4);   // やわらかいローズキャラメル境界線
+            ink      = juce::Colour (0xff381e18);   // 深煎りエスプレッソ・カカオ文字 (14.5:1)
+            inkSoft  = juce::Colour (0xff6b4238);   // シナモン・ココア補助文字 (8.3:1)
+            yellow   = juce::Colour (0xffa3480e);   // 焦がしキャラメル主CTA (白文字 6.0:1 & 白地 5.8:1 両立)
+            yellowDk = juce::Colour (0xff823808);
+            green    = juce::Colour (0xff16704e);   // ピスタチオ・ミント (白文字 6.0:1 & 白地 5.8:1)
+            salmon   = juce::Colour (0xffb82e52);   // フランボワーズ苺ベリー (白文字 5.9:1 & 白地 5.7:1)
+            blue     = juce::Colour (0xff4b50b2);   // ブルーベリー・ラベンダー (白文字 6.8:1 & 白地 6.5:1)
+            ice      = juce::Colour (0xff146c72);   // クリームソーダ・ティール (白文字 6.1:1 & 白地 5.9:1)
+            track    = juce::Colour (0xffefd6ca);   // ミルクティー・トラック溝
+            badge    = juce::Colour (0xfffffcf9);
+            metalHi   = juce::Colour (0xfffff5ee);
+            metalMid  = juce::Colour (0xffc49380);
+            metalDark = juce::Colour (0xff7d5244);
         }
         else if (mode == 8)   // v2.11.0 ゆるふわ・よる: 夜でも目が痛くならない落ち着いたダuskスレート
         {
@@ -892,29 +892,39 @@ public:
     static bool getKnobInnerArt   () noexcept              { return s_knobInnerArt; }
     static void setAccessMode     (int m) noexcept         { s_accessMode = juce::jlimit (0, 3, m); }
     static int  getAccessMode     () noexcept              { return s_accessMode; }
+    static void setLangId         (int id) noexcept        { s_langId     = juce::jlimit (0, 9, id); }
+    static int  getLangId         () noexcept              { return s_langId; }
     static void bumpJuicePhase    (float d)                { s_juicePhase = std::fmod (s_juicePhase + d, 6283.1853f); }
 
     juce::Typeface::Ptr getTypefaceForFont (const juce::Font& f) override
     {
-        if (s_useKawaii && s_kawaiiFace != nullptr && (s_accessMode == 0 || s_accessMode == 2))
+        if (s_useKawaii && s_langId <= 1 && s_kawaiiFace != nullptr && (s_accessMode == 0 || s_accessMode == 2))
             return s_kawaiiFace;
         return juce::LookAndFeel_V4::getTypefaceForFont (f);
     }
     float getFontScale() const  { return fontScale; }
 
-    // Prefer a clean, highly legible UI face. On Windows "Yu Gothic UI" / "Meiryo"
-    // render Japanese crisply; fall back gracefully elsewhere.
+    // v7.0.0 10言語ネイティブ対応フォント選択: 簡体字・繁体字・韓国語・欧文のそれぞれで豆腐(□)が一切出ないシステム最適フォントを選ぶ
     static juce::Font uiFont (float height, bool bold)
     {
         FontProbe::note (height);
-        if (s_useKawaii && s_kawaiiFace != nullptr && (s_accessMode == 0 || s_accessMode == 2))
-            return juce::Font (juce::FontOptions (s_kawaiiFace).withHeight (height));  // rounded font (single weight)
+        if (s_useKawaii && s_langId <= 1 && s_kawaiiFace != nullptr && (s_accessMode == 0 || s_accessMode == 2))
+            return juce::Font (juce::FontOptions (s_kawaiiFace).withHeight (height));  // rounded font (single weight, JA/EN only)
 
         juce::FontOptions o;
        #if JUCE_WINDOWS
-        o = juce::FontOptions ("Yu Gothic UI", height, bold ? juce::Font::bold : juce::Font::plain);
+        const char* faceName = (s_langId == 2) ? "Microsoft YaHei UI"
+                             : (s_langId == 3) ? "Microsoft JhengHei UI"
+                             : (s_langId == 4) ? "Malgun Gothic"
+                             : (s_langId >= 5) ? "Segoe UI"
+                                               : "Yu Gothic UI";
+        o = juce::FontOptions (faceName, height, bold ? juce::Font::bold : juce::Font::plain);
        #elif JUCE_MAC
-        o = juce::FontOptions ("Hiragino Sans", height, bold ? juce::Font::bold : juce::Font::plain);
+        const char* faceName = (s_langId == 2) ? "PingFang SC"
+                             : (s_langId == 3) ? "PingFang TC"
+                             : (s_langId == 4) ? "Apple SD Gothic Neo"
+                                               : "Hiragino Sans";
+        o = juce::FontOptions (faceName, height, bold ? juce::Font::bold : juce::Font::plain);
        #else
         o = juce::FontOptions().withHeight (height).withStyle (bold ? "Bold" : "Regular");
        #endif
@@ -955,7 +965,7 @@ public:
         };
         static WidthCacheEntry s_cache[1024];
         const juce::int64 h64 = t.hashCode64();
-        const int hKey = juce::roundToInt (f.getHeight() * 20.0f) ^ (f.getStyleFlags() << 16) ^ (s_useKawaii ? 0x400000 : 0);
+        const int hKey = juce::roundToInt (f.getHeight() * 20.0f) ^ (f.getStyleFlags() << 16) ^ (s_useKawaii ? 0x400000 : 0) ^ (s_langId << 24);
         const size_t slot = (size_t) ((juce::uint64) (h64 ^ hKey) & 1023u);
         if (s_cache[slot].hash == h64 && s_cache[slot].hKey == hKey && s_cache[slot].width > 0)
             return s_cache[slot].width;
@@ -1954,220 +1964,96 @@ public:
 
         if (! s_knobInnerArt)
         {
-            // ★ グッドデザイン鮮彩・役割別異形状つまみ ＆ 象徴シンボル (△ ○ × ◇ + 拡大音量ウェッジ) 描画：
-            //    すべてのつまみが同じ丸で退屈になる問題を解消し、触る前から「何をするつまみか」が形と色と記号で直感的に伝わる設計
+            // ★ v7.0.0 脱AI・精密削り出しプロスタジオ・ダイヤル（謎の八角形・三角△・ひし形◇・6段棒を全撤廃し、実機コンソール品質の統一感と視認性へ刷新）
             const bool lightCap = Palette::panel.getPerceivedBrightness() > 0.52f;
             const juce::String tipStr = sl.getTooltip() + " " + sl.getName() + " " + sl.getComponentID();
-            // 0=八角形クリーン(△), 1=ブレード抜け・クール(×), 2=寒暖フルート温度(○), 3=同心プラネタリー空間(◇), 4=拡大ウェッジ音量
-            int roleShape = (group == 0) ? 0 : (group == 1) ? 2 : 3;
+            int roleKind = (group == 0) ? 0 : (group == 1) ? 2 : 3;
             if (tipStr.contains (juce::String::fromUTF8 ("最終音量")) || tipStr.contains (juce::String::fromUTF8 ("入力音量"))
-                || tipStr.contains (juce::String::fromUTF8 ("出力音量")) || tipStr.containsIgnoreCase ("Volume") || tipStr.containsIgnoreCase ("Gain"))
-                roleShape = 4;
+                || tipStr.contains (juce::String::fromUTF8 ("出力音量")) || tipStr.contains (juce::String::fromUTF8 ("仕上げ音量"))
+                || tipStr.containsIgnoreCase ("Volume") || tipStr.containsIgnoreCase ("Gain") || tipStr.containsIgnoreCase ("Makeup"))
+                roleKind = 4;
             else if (tipStr.contains (juce::String::fromUTF8 ("明るさ")) || tipStr.contains (juce::String::fromUTF8 ("ヌケ"))
                      || tipStr.contains (juce::String::fromUTF8 ("キラキラ")) || tipStr.contains (juce::String::fromUTF8 ("サ行"))
-                     || tipStr.contains (juce::String::fromUTF8 ("ことば")) || tipStr.containsIgnoreCase ("Presence") || tipStr.containsIgnoreCase ("Air"))
-                roleShape = 1;
-            else if (tipStr.contains (juce::String::fromUTF8 ("厚み")) || tipStr.contains (juce::String::fromUTF8 ("あたたか"))
-                     || tipStr.contains (juce::String::fromUTF8 ("こもり")) || tipStr.contains (juce::String::fromUTF8 ("音量そろえ"))
-                     || tipStr.containsIgnoreCase ("Warm") || tipStr.containsIgnoreCase ("Comp"))
-                roleShape = 2;
-            else if (tipStr.contains (juce::String::fromUTF8 ("残響")) || tipStr.contains (juce::String::fromUTF8 ("やまびこ"))
-                     || tipStr.contains (juce::String::fromUTF8 ("広がり")) || tipStr.contains (juce::String::fromUTF8 ("ひびき"))
-                     || tipStr.containsIgnoreCase ("Reverb") || tipStr.containsIgnoreCase ("Delay"))
-                roleShape = 3;
+                     || tipStr.containsIgnoreCase ("Presence") || tipStr.containsIgnoreCase ("Air"))
+                roleKind = 1;
 
-            // 役割ごとの直感ビビッドカラー（寒色クール＝コバルトシアン、暖色＝ビビッドオレンジ、整音＝エメラルド、空間＝バイオレットマゼンタ、音量＝アンバー）
             juce::Colour roleCol = Palette::green;
-            if (roleShape == 1)      roleCol = Palette::blue.interpolatedWith (Palette::ice, 0.45f);
-            else if (roleShape == 2) roleCol = juce::Colour (0xff00a8ff).interpolatedWith (juce::Colour (0xffff621f), juce::jlimit (0.0f, 1.0f, pos));
-            else if (roleShape == 3) roleCol = juce::Colour (0xffd946ef).interpolatedWith (Palette::ice, 0.30f * (1.0f - pos));
-            else if (roleShape == 4) roleCol = juce::Colour (0xff00e599).interpolatedWith (juce::Colour (0xffff7a1a), juce::jlimit (0.0f, 1.0f, pos));
+            if (roleKind == 1)      roleCol = Palette::blue.interpolatedWith (Palette::ice, 0.42f);
+            else if (roleKind == 2) roleCol = Palette::yellow;
+            else if (roleKind == 3) roleCol = Palette::ice.interpolatedWith (Palette::blue, 0.35f);
+            else if (roleKind == 4) roleCol = Palette::yellow.brighter (0.10f);
 
-            // 温度・音量つまみは外周アークも寒色ブルー ➔ 暖色ビビッドオレンジへ鮮やかに変化させる
-            if (isWorking && (roleShape == 2 || roleShape == 3 || roleShape == 4))
+            // 1. 外周精密目盛りティック（小サイズでは省略し、中〜大ノブのみ繊細に刻印）
+            if (radius >= 22.0f)
             {
-                juce::Path vividArc;
-                vividArc.addCentredArc (c.x, c.y, radius, radius, 0.0f, startAngle, angle, true);
-                const juce::Colour startC = (roleShape == 2) ? juce::Colour (0xff00b4ff)
-                                          : (roleShape == 3) ? Palette::ice
-                                                             : juce::Colour (0xff00e599);
-                const juce::Colour endC   = (roleShape == 2) ? juce::Colour (0xffff5a1f)
-                                          : (roleShape == 3) ? juce::Colour (0xffe849f7)
-                                                             : juce::Colour (0xffff8800);
-                g.setGradientFill (juce::ColourGradient (startC, c.x - radius, c.y + radius * 0.5f,
-                                                         endC,   c.x + radius, c.y - radius * 0.5f, false));
-                g.strokePath (vividArc, juce::PathStrokeType (ring * 1.22f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+                const int ticks = isHero ? 20 : 12;
+                for (int t = 0; t <= ticks; ++t)
+                {
+                    const float tn = (float) t / (float) ticks;
+                    const float ta = startAngle + (endAngle - startAngle) * tn;
+                    const bool major = (t == 0 || t == ticks / 2 || t == ticks);
+                    const float r1 = radius + ring * 0.62f + 1.4f;
+                    const float r2 = r1 + (major ? 3.2f : 1.8f);
+                    g.setColour (tn <= pos && isWorking ? roleCol.withAlpha (0.65f) : Palette::inkSoft.withAlpha (major ? 0.36f : 0.18f));
+                    g.drawLine (c.x + r1 * std::sin (ta), c.y - r1 * std::cos (ta),
+                                c.x + r2 * std::sin (ta), c.y - r2 * std::cos (ta), major ? 1.3f : 0.9f);
+                }
             }
 
+            // 2. 落ち着いたプロスタジオ有効アーク
+            if (isWorking && std::abs (angle - startAngle) > 0.015f)
+            {
+                juce::Path valArc;
+                valArc.addCentredArc (c.x, c.y, radius, radius, 0.0f, startAngle, angle, true);
+                g.setColour (roleCol);
+                g.strokePath (valArc, juce::PathStrokeType (ring * 1.12f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            }
+
+            // 3. 削り出しアノダイズド／サテン・スタジオキャップ（真円・面取りリム・ヘアライントップ）
             const float sinA = std::sin (angle), cosA = std::cos (angle);
-            const auto capTop = lightCap ? Palette::panel.brighter (0.06f) : Palette::panel2.brighter (0.18f);
-            const auto capBot = lightCap ? Palette::panel2.darker (0.10f)  : Palette::bgBot.darker (0.20f);
+            g.setColour (juce::Colours::black.withAlpha (lightCap ? 0.16f : 0.44f));
+            g.fillEllipse (c.x - kr, c.y - kr + 2.2f, kr * 2.0f, kr * 2.0f);
 
-            if (roleShape == 0)
-            {
-                // [形状0: 八角形マシンドキャップ ＋ △ エメラルド象徴マーク] (きれい・ノイズ除去)
-                juce::Path octShadow, octCap;
-                for (int v = 0; v < 8; ++v)
-                {
-                    const float a = angle * 0.25f + juce::MathConstants<float>::pi * 0.125f + (float) v * juce::MathConstants<float>::pi * 0.25f;
-                    const float px = c.x + kr * 1.02f * std::cos (a);
-                    const float py = c.y + kr * 1.02f * std::sin (a);
-                    if (v == 0) { octCap.startNewSubPath (px, py); octShadow.startNewSubPath (px, py + 2.6f); }
-                    else        { octCap.lineTo (px, py);          octShadow.lineTo (px, py + 2.6f); }
-                }
-                octCap.closeSubPath(); octShadow.closeSubPath();
-                g.setColour (juce::Colours::black.withAlpha (lightCap ? 0.18f : 0.45f));
-                g.fillPath (octShadow);
-                g.setGradientFill (juce::ColourGradient (roleCol.withAlpha (isWorking ? 0.38f : 0.18f).interpolatedWith (capTop, 0.65f), c.x - kr, c.y - kr,
-                                                         capBot, c.x + kr, c.y + kr, false));
-                g.fillPath (octCap);
-                g.setColour (isWorking ? roleCol : Palette::panelLn.brighter (0.12f));
-                g.strokePath (octCap, juce::PathStrokeType (isHero ? 2.1f : 1.6f));
+            const auto bezelTop = lightCap ? Palette::panel2.darker (0.04f) : juce::Colour (0xff253041);
+            const auto bezelBot = lightCap ? Palette::panelLn.darker (0.08f) : juce::Colour (0xff0e131c);
+            g.setGradientFill (juce::ColourGradient (bezelTop, c.x - kr * 0.7f, c.y - kr * 0.7f,
+                                                     bezelBot, c.x + kr * 0.7f, c.y + kr * 0.7f, false));
+            g.fillEllipse (c.x - kr, c.y - kr, kr * 2.0f, kr * 2.0f);
 
-                const float innerR = kr * 0.66f;
-                g.setColour (lightCap ? Palette::panel : juce::Colour (0xff0d121b));
-                g.fillEllipse (c.x - innerR, c.y - innerR, innerR * 2.0f, innerR * 2.0f);
+            const float faceR = kr * 0.84f;
+            const auto faceTop = lightCap ? Palette::panel.brighter (0.04f) : juce::Colour (0xff1a2230);
+            const auto faceBot = lightCap ? Palette::panel2                 : juce::Colour (0xff111722);
+            g.setGradientFill (juce::ColourGradient (faceTop, c.x, c.y - faceR,
+                                                     faceBot, c.x, c.y + faceR, false));
+            g.fillEllipse (c.x - faceR, c.y - faceR, faceR * 2.0f, faceR * 2.0f);
 
-                // 中央 △ シンボル（一定サイズ以上のノブに刻印）
-                if (kr >= 16.0f)
-                {
-                    const float ts = juce::jmin (9.5f, kr * 0.28f);
-                    juce::Path tri;
-                    tri.startNewSubPath (c.x, c.y - ts * 0.88f);
-                    tri.lineTo (c.x + ts * 0.86f, c.y + ts * 0.64f);
-                    tri.lineTo (c.x - ts * 0.86f, c.y + ts * 0.64f);
-                    tri.closeSubPath();
-                    g.setColour (isWorking ? roleCol.brighter (0.25f) : roleCol.withAlpha (0.55f));
-                    g.strokePath (tri, juce::PathStrokeType (isHero ? 2.1f : 1.6f, juce::PathStrokeType::mitered, juce::PathStrokeType::rounded));
-                }
-            }
-            else if (roleShape == 1)
-            {
-                // [形状1: チキンヘッド／建築ブレード・ポインター ＋ × クリア象徴マーク] (声の抜け・明るさ・サ行)
-                g.setColour (juce::Colours::black.withAlpha (lightCap ? 0.16f : 0.42f));
-                g.fillEllipse (c.x - kr * 0.94f, c.y - kr * 0.94f + 2.4f, kr * 1.88f, kr * 1.88f);
-                g.setGradientFill (juce::ColourGradient (capTop, c.x - kr, c.y - kr, capBot, c.x + kr, c.y + kr, false));
-                g.fillEllipse (c.x - kr * 0.94f, c.y - kr * 0.94f, kr * 1.88f, kr * 1.88f);
-                g.setColour (isWorking ? roleCol.withAlpha (0.90f) : Palette::panelLn);
-                g.drawEllipse (c.x - kr * 0.94f, c.y - kr * 0.94f, kr * 1.88f, kr * 1.88f, 1.6f);
+            // 上縁の繊細なスペキュラ・リムハイライト＋役割カラー細リング
+            g.setColour (isWorking ? roleCol.withAlpha (lightCap ? 0.65f : 0.75f)
+                                   : Palette::panelLn.withAlpha (0.75f));
+            g.drawEllipse (c.x - kr + 0.6f, c.y - kr + 0.6f, (kr - 0.6f) * 2.0f, (kr - 0.6f) * 2.0f, isHero ? 1.5f : 1.15f);
+            g.setColour (juce::Colours::white.withAlpha (lightCap ? 0.65f : 0.09f));
+            g.drawEllipse (c.x - faceR + 0.5f, c.y - faceR + 0.5f, (faceR - 0.5f) * 2.0f, (faceR - 0.5f) * 2.0f, 0.9f);
 
-                // 回転する立体テーパード・ブレードつまみ本体
-                juce::Path blade;
-                const float bwBase = juce::jmax (4.5f, kr * 0.28f);
-                const float bwTip  = juce::jmax (2.4f, kr * 0.13f);
-                blade.startNewSubPath (-bwBase,  kr * 0.72f);
-                blade.lineTo          (-bwTip,  -kr * 0.94f);
-                blade.lineTo          ( bwTip,  -kr * 0.94f);
-                blade.lineTo          ( bwBase,  kr * 0.72f);
-                blade.closeSubPath();
-                const auto xf = juce::AffineTransform::rotation (angle).translated (c.x, c.y);
-                g.setColour (juce::Colours::black.withAlpha (0.45f));
-                g.fillPath (blade, xf.translated (0.0f, 2.2f));
-                g.setGradientFill (juce::ColourGradient (roleCol.interpolatedWith (juce::Colours::white, 0.35f), c.x - kr * 0.4f, c.y - kr * 0.6f,
-                                                         roleCol.darker (0.45f), c.x + kr * 0.4f, c.y + kr * 0.6f, false));
-                g.fillPath (blade, xf);
-                g.setColour (juce::Colours::white.withAlpha (0.92f));
-                g.drawLine (c.x + kr * 0.28f * sinA, c.y - kr * 0.28f * cosA,
-                            c.x + kr * 0.88f * sinA, c.y - kr * 0.88f * cosA, 2.2f);
-                return;
-            }
-            else if (roleShape == 2)
-            {
-                // [形状2: 16溝ローレット・サーマルダイヤル ＋ ○ 暖色/寒色リング象徴マーク] (温度・厚み・声量そろえ)
-                g.setColour (juce::Colours::black.withAlpha (lightCap ? 0.18f : 0.44f));
-                g.fillEllipse (c.x - kr, c.y - kr + 2.4f, kr * 2.0f, kr * 2.0f);
-                g.setColour (roleCol.withAlpha (isWorking ? 0.85f : 0.42f));
-                g.fillEllipse (c.x - kr, c.y - kr, kr * 2.0f, kr * 2.0f);
-                // 外周ローレット刻み
-                const int flutes = isHero ? 20 : 14;
-                g.setColour (juce::Colours::black.withAlpha (0.38f));
-                for (int f = 0; f < flutes; ++f)
-                {
-                    const float fa = angle + (float) f * juce::MathConstants<float>::twoPi / (float) flutes;
-                    g.drawLine (c.x + kr * 0.80f * std::sin (fa), c.y - kr * 0.80f * std::cos (fa),
-                                c.x + kr * 0.99f * std::sin (fa), c.y - kr * 0.99f * std::cos (fa), 1.6f);
-                }
-                const float inR = kr * 0.74f;
-                g.setGradientFill (juce::ColourGradient (capTop, c.x - inR, c.y - inR, capBot, c.x + inR, c.y + inR, false));
-                g.fillEllipse (c.x - inR, c.y - inR, inR * 2.0f, inR * 2.0f);
-
-                if (kr >= 15.0f)
-                {
-                    const float crSym = juce::jmin (8.2f, kr * 0.25f);
-                    g.setColour (isWorking ? roleCol.brighter (0.20f) : roleCol.withAlpha (0.60f));
-                    g.drawEllipse (c.x - crSym, c.y - crSym, crSym * 2.0f, crSym * 2.0f, isHero ? 2.2f : 1.7f);
-                }
-            }
-            else if (roleShape == 3)
-            {
-                // [形状3: 同心プラネタリー・ガラスリング ＋ ◇ 象徴マーク] (広がり量に応じて輪が視覚的に広がる！)
-                const float expR = kr * (0.76f + 0.24f * pos);
-                g.setColour (roleCol.withAlpha (isWorking ? (0.18f + 0.22f * pos) : 0.08f));
-                g.fillEllipse (c.x - expR, c.y - expR, expR * 2.0f, expR * 2.0f);
-                g.setColour (roleCol.withAlpha (isWorking ? 0.88f : 0.38f));
-                g.drawEllipse (c.x - expR, c.y - expR, expR * 2.0f, expR * 2.0f, isHero ? 2.0f : 1.4f);
-
-                const float midR = kr * (0.56f + 0.14f * pos);
-                g.setColour (Palette::ice.withAlpha (isWorking ? 0.72f : 0.30f));
-                g.drawEllipse (c.x - midR, c.y - midR, midR * 2.0f, midR * 2.0f, 1.3f);
-
-                const float coreR = kr * 0.48f;
-                g.setColour (lightCap ? Palette::panel : juce::Colour (0xff0c101a));
-                g.fillEllipse (c.x - coreR, c.y - coreR, coreR * 2.0f, coreR * 2.0f);
-                if (kr >= 16.0f)
-                {
-                    const float ds = juce::jmin (7.8f, kr * 0.23f);
-                    juce::Path dia;
-                    dia.startNewSubPath (c.x, c.y - ds);
-                    dia.lineTo (c.x + ds, c.y);
-                    dia.lineTo (c.x, c.y + ds);
-                    dia.lineTo (c.x - ds, c.y);
-                    dia.closeSubPath();
-                    g.setColour (isWorking ? roleCol.brighter (0.30f) : roleCol.withAlpha (0.58f));
-                    g.strokePath (dia, juce::PathStrokeType (1.7f));
-                }
-            }
-            else
-            {
-                // [形状4: ローレットドラム ＋ 音量が上がるほど上へ大きく広がるウェッジ発光ゲージ] (声の大きさ・音量)
-                g.setColour (juce::Colours::black.withAlpha (lightCap ? 0.18f : 0.44f));
-                g.fillEllipse (c.x - kr, c.y - kr + 2.2f, kr * 2.0f, kr * 2.0f);
-                g.setGradientFill (juce::ColourGradient (capTop, c.x - kr, c.y - kr, capBot, c.x + kr, c.y + kr, false));
-                g.fillEllipse (c.x - kr, c.y - kr, kr * 2.0f, kr * 2.0f);
-                g.setColour (roleCol.withAlpha (0.88f));
-                g.drawEllipse (c.x - kr, c.y - kr, kr * 2.0f, kr * 2.0f, 1.8f);
-
-                // 内部に「下から上へ幅が広がる6段ウェッジバー」を描き、音量の大きさが一目で直感的に分かる造形
-                const int segs = 6;
-                const int litSegs = juce::roundToInt (pos * (float) segs);
-                const float totH = kr * 1.12f;
-                const float segGap = totH / (float) segs;
-                for (int s = 0; s < segs; ++s)
-                {
-                    const float sy = (c.y + totH * 0.48f) - (float) (s + 1) * segGap + 1.5f;
-                    const float sw = kr * (0.34f + 0.14f * (float) s);
-                    const bool on = (s < litSegs);
-                    const juce::Colour sc = (s >= 4) ? juce::Colour (0xffff5a1f)
-                                          : (s >= 2) ? juce::Colour (0xffffb800)
-                                                     : juce::Colour (0xff00e599);
-                    g.setColour (on ? sc : Palette::panelLn.withAlpha (0.32f));
-                    g.fillRoundedRectangle (c.x - sw * 0.5f, sy, sw, juce::jmax (2.0f, segGap - 2.2f), 1.4f);
-                }
-            }
-
-            // 外周寄りの高視認ポインター・マーカー（中央の象徴記号と重ならないようリム側に配置）
-            const float pIn  = kr * 0.56f;
-            const float pOut = kr * 0.90f;
-            const auto needleCol = isWorking ? (lightCap ? Palette::accentOn (roleCol, capTop) : juce::Colours::white)
+            // 4. 視認性抜群のストレート・マシンド指針 ＋ 先端ジュエルドット
+            const float pIn  = kr * 0.24f;
+            const float pOut = kr * 0.86f;
+            const auto needleCol = isWorking ? (lightCap ? Palette::ink : juce::Colours::white)
                                              : Palette::inkSoft;
-            g.setColour (juce::Colours::black.withAlpha (0.35f));
+            g.setColour (juce::Colours::black.withAlpha (lightCap ? 0.18f : 0.45f));
             g.drawLine (c.x + pIn * sinA, c.y - pIn * cosA + 0.8f,
                         c.x + pOut * sinA, c.y - pOut * cosA + 0.8f,
-                        juce::jmax (3.4f, kr * 0.11f));
+                        juce::jmax (3.0f, kr * 0.105f));
             g.setColour (needleCol);
             g.drawLine (c.x + pIn * sinA, c.y - pIn * cosA,
                         c.x + pOut * sinA, c.y - pOut * cosA,
-                        juce::jmax (2.6f, kr * 0.088f));
+                        juce::jmax (2.3f, kr * 0.082f));
+
+            if (kr >= 13.0f)
+            {
+                const float tipR = juce::jlimit (1.8f, 3.2f, kr * 0.09f);
+                g.setColour (isWorking ? roleCol.brighter (lightCap ? 0.0f : 0.25f) : Palette::inkSoft);
+                g.fillEllipse (c.x + (kr * 0.72f) * sinA - tipR, c.y - (kr * 0.72f) * cosA - tipR, tipR * 2.0f, tipR * 2.0f);
+            }
 
             finishKnobStateOverlay();
             return;
@@ -3692,6 +3578,7 @@ private:
     static bool s_useKawaii;
     static int  s_knobStyle;                   // 0=standard, 1=juice, 2=liver, 3=studio, 4=neon
     inline static int  s_accessMode   = 0;     // 0=標準デザイン, 1=◉くっきり大文字, 2=★かんたん3ステップ, 3=●マット・具体表記
+    inline static int  s_langId       = 0;     // 0=日本語, 1=English, 2=简体, 3=繁體, 4=한국어, 5..9=ES/PT/FR/DE/ID
     inline static bool s_knobInnerArt = false; // v5.8.0: 既定はクリーンなモダン・プロスタジオ表示（ONで装飾アート有効）
     static float s_juicePhase;                 // juice bubble/wobble animation phase
 };
@@ -4171,13 +4058,13 @@ public:
     bool paint (juce::Graphics& g)
     {
         if (mode == 2) { paintNature    (g); return true; }
+        if (mode == 1) { paintYuruKawa  (g); return true; }   // 🌸 ゆるふわ水彩ボケ背景を常時有効化
+        if (mode == 8) { paintYuruNight (g); return true; }   // 🌙 ゆるふわ・よる
         if (Palette::isOceanStarTheme (mode)) { paintOceanStar (g); return true; }   // 🌌🌊 星空・海・黄昏＆四季絵画コレクション
+        if (Palette::isCoutureTheme (mode))   { paintVLiver    (g); return true; }   // クチュール・コスメ5色展開
         if (! GzzioLnF::isKnobInnerArtEnabled()) return false; // クリーンスタジオ既定時はクマ等の装飾背景を描かない
-        if (mode == 1) { paintYuruKawa  (g); return true; }
-        if (mode == 8) { paintYuruNight (g); return true; }   // v2.11.0 ゆるふわ・よる
         if (mode == 3) { paintBrand     (g); return true; }
         if (mode == 4) { paintAurora    (g); return true; }
-        if (Palette::isCoutureTheme (mode))   { paintVLiver    (g); return true; }   // クチュール・コスメ5色展開
         if (mode == 6) { paintCyberNeon (g); return true; }   // 配信サイバーネオン
         if (mode == 9) { paintStudioPro (g); return true; }   // プロスタジオ・コンソール
         return false;
@@ -6079,10 +5966,24 @@ public:
     void  setSelected (bool s);
     bool  isSelected() const { return selected; }
     std::function<void(int)> onSelect;          // 引数はモジュール番号
+    std::function<void(int, bool)> onHover;     // v7.0.0: 左列ホバー時の右側対象ツマミスポットライト連動
 
     std::function<void()> onToggled;
 
+    void mouseEnter (const juce::MouseEvent&) override;
+    void mouseExit  (const juce::MouseEvent&) override;
+
 private:
+    struct ChildHoverRelay : juce::MouseListener
+    {
+        ModuleCard& owner;
+        explicit ChildHoverRelay (ModuleCard& o) : owner (o) {}
+        void mouseEnter (const juce::MouseEvent&) override { owner.notifyHover (true); }
+        void mouseExit  (const juce::MouseEvent&) override { owner.notifyHover (false); }
+    };
+    void notifyHover (bool enter);
+    ChildHoverRelay childHoverRelay { *this };
+    bool hovered { false };
     juce::String name() const;
     juce::String note() const;
     int  noteLines (int width) const;
@@ -6238,6 +6139,7 @@ public:
     // v3.1 その箱が「いま何番目を通るか」（順番の分岐を反映した表示上の位置）
     int  displayPosOf (int module) const;
     std::function<void(int)> onSelect;
+    std::function<void(int)> onHoverChanged;   // v7.0.0: ホバー中モジュール番号 (-1=なし, 0..7=8箱, 8=入, 9=出)
 private:
     int selectedModule { -1 };
 private:
@@ -6344,8 +6246,11 @@ public:
     bool liverTheme()     const { return Palette::isCoutureTheme (themeMode); }
     bool oceanStarTheme() const { return Palette::isOceanStarTheme (themeMode); }
     bool pastelTheme()    const { return themeMode == 1 || themeMode == 8 || liverTheme(); }
-    bool juiceTheme()     const { return knobInnerArtOn && ! effectiveLiteMode() && (accessMode == 0 || accessMode == 2) && (themeMode == 1 || themeMode == 8); }
+    bool juiceTheme()     const { return ! effectiveLiteMode() && (accessMode == 0 || accessMode == 2) && (themeMode == 1 || themeMode == 8); }
     bool nightTheme()     const { return themeMode == 8 || themeMode == 11 || oceanStarTheme(); }   // ゆるふわ・よる / ノワール・ロリータ / 星空・海・黄昏
+    void setGlobalLanguage (int langId, bool manual = true);
+    int  getGlobalLanguageId() const noexcept { return language != nullptr ? language->effectiveLangId() : 0; }
+    void openGlobalLanguagePopup (juce::Rectangle<int> anchorScreenBounds);
     void  setAdvanced (bool a) { advancedMode = a; applyModeVisibility(); if (onUiStateChange) onUiStateChange ("ui_advanced", a ? 1 : 0); }
     VocalTuner& getTuner() { return tuner; }
 
@@ -6401,7 +6306,7 @@ public:
         int         ovLayout;       // overviewLayoutMode (0..3)
         int         knobStyle;      // GzzioLnF::s_knobStyle
     };
-    static constexpr int kLegacyVersionCount = 33;
+    static constexpr int kLegacyVersionCount = 34;
     static const LegacyVersionSpec& getLegacyVersionSpec (int id) noexcept;
     void applyLegacyVersion (int versionId, bool keepEcoGate = true);
     void applyReferenceMixPresetByIndex (int refIdx, bool showToast = true);
@@ -6413,6 +6318,12 @@ public:
     void clearVividToastForTest() noexcept { vividToastStartMs = 0; }
     void openCheckupPopupForTest() { if (checkupButton.onClick) checkupButton.onClick(); }
     void setDenoiseClearVisibleForTest (bool v) { dnClearButton.setVisible (v); resized(); }
+    void setHoveredRailModuleForTest (int mod);
+    int  getHoveredRailModule() const noexcept { return hoveredRailModule; }
+    juce::String getRailHoverBannerForTest() const;
+    juce::TextButton& getDetailMuteButtonForTest() noexcept { return detailMuteBtn; }
+    juce::TextButton& getDetailLiteButtonForTest() noexcept { return detailLiteBtn; }
+    juce::TextButton& getGlobalLangButtonForTest() noexcept { return globalLangBtn; }
     juce::Rectangle<int> getMicSafuPillBoundsForTest() const noexcept { return micSafuPillRect; }
     juce::Rectangle<int> getOverviewKeyPillBoundsForTest() const noexcept { return overviewKeyPillRect; }
     juce::String getGateLabelTextForTest() const { return gate.label.getText(); }
@@ -6532,6 +6443,7 @@ private:
         bool s0 { false }, s1 { false }, s2 { false };
         int  fontPct { 150 };
         bool bnMode { false };
+        int  langId { -1 };
         bool operator== (const OverviewBackdropKey& o) const noexcept
         {
             return w == o.w && h == o.h && themeMode == o.themeMode
@@ -6540,7 +6452,7 @@ private:
                 && liteMode == o.liteMode
                 && english == o.english && knobInnerArt == o.knobInnerArt
                 && s0 == o.s0 && s1 == o.s1 && s2 == o.s2
-                && fontPct == o.fontPct && bnMode == o.bnMode;
+                && fontPct == o.fontPct && bnMode == o.bnMode && langId == o.langId;
         }
     };
     OverviewBackdropKey overviewBackdropKey;
@@ -6552,10 +6464,16 @@ private:
     std::array<juce::Rectangle<int>, 5> vividWorldPillRects;
     std::array<juce::Rectangle<int>, 4> vividRockerRects;
     juce::Rectangle<int> vividAutoSetupRect;
+    juce::Rectangle<int> vividOpenMainRect;
     juce::Rectangle<int> vividOpenEasyRect;
+    juce::Rectangle<int> vividOpenYuruRect;
     juce::Rectangle<int> vividAccessBtnRect;
     juce::Rectangle<int> vividOpenCarbonRect;
     juce::Rectangle<int> vividOpenDetailRect;
+    juce::Rectangle<int> vividTopMuteRect;
+    juce::Rectangle<int> vividTopLiteRect;
+    juce::Rectangle<int> vividTopLangRect;
+    std::array<juce::Rectangle<int>, 5> navSwitchTabRects;
     juce::Rectangle<int> vividPaletteBtnRect;
     std::array<juce::Rectangle<int>, 6> vividRefMixPillRects;
     juce::Rectangle<int> vividKeyPillRect;
@@ -6793,9 +6711,12 @@ private:
     juce::TextButton resetButton { juce::String::fromUTF8 ("初期化") };
     juce::TextButton abA { "A" }, abB { "B" }, abCopy { "A>B" }, saveButton { juce::String::fromUTF8 ("保存") }, loadButton { juce::String::fromUTF8 ("読込") };
 
-    // ---- v1.4.0: right-column tabs (EQ | Effects) + v5.9.0 quick singing assist ----
+    // ---- v1.4.0: right-column tabs (EQ | Effects) + v5.9.0 quick singing assist + v7.0.0 guaranteed Mute / Lite / 10-Language ----
     juce::TextButton tabEqButton { "EQ" }, tabFxButton;
     juce::TextButton singSkillBtn, quickPitchBtn, detailMicSafuBtn, detailMonMuteBtn;
+    juce::TextButton detailMuteBtn, detailLiteBtn, globalLangBtn;
+    int  hoveredRailModule { -1 };
+    bool lastObservedEco   { false };
     // v2.4.0: modeButton(かんたん/こだわり)は廃止。ヘッダの大きなスイッチへ統合。
     bool  advancedMode { true };
     int currentTab { 0 };

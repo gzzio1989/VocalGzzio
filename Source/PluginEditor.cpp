@@ -5542,6 +5542,7 @@ ModuleCard::ModuleCard (VocalGzzioProcessor& pr, int index, int endpointKind, st
     //  だけを描き直す。これが無いと、押したときカードの片側だけ古い絵が残る
     //  （v3.0-c の第1歩で実際にそうなった。番号が半分だけ緑のまま残る）。
     sw.onClick = [this] { updateBarColours(); repaint(); if (onToggled) onToggled(); };
+    sw.addMouseListener (&childHoverRelay, false);
     addAndMakeVisible (sw);
 
     // v3.0-c 順番の分岐。動かせるカードにだけ出る矢印。
@@ -5549,8 +5550,28 @@ ModuleCard::ModuleCard (VocalGzzioProcessor& pr, int index, int endpointKind, st
     //   文字で書くと豆腐になるので、図形で描く juce::ArrowButton を使う。
     //   フォントを作り直すより、字に依存しないほうが安全。
     shown = index;
+    bar.addMouseListener (&childHoverRelay, false);
     addAndMakeVisible (bar);
     refreshText();
+}
+
+void ModuleCard::notifyHover (bool enter)
+{
+    const bool now = enter || isMouseOver (true);
+    if (hovered == now) return;
+    hovered = now;
+    repaint();
+    if (onHover) onHover (id, hovered);
+}
+
+void ModuleCard::mouseEnter (const juce::MouseEvent&)
+{
+    notifyHover (true);
+}
+
+void ModuleCard::mouseExit (const juce::MouseEvent&)
+{
+    notifyHover (false);
 }
 
 void ModuleCard::setDisplayIndex (int n)
@@ -5597,15 +5618,13 @@ juce::String ModuleCard::name() const
 {
     if (endpoint == 1) return language->end_in_name();
     if (endpoint == 2) return language->end_out_name();
-    return juce::String::fromUTF8 (language->english ? gz::ModuleChain::enName (id)
-                                                : gz::ModuleChain::jpName (id));
+    return language->T (gz::ModuleChain::jpName (id), gz::ModuleChain::enName (id));
 }
 juce::String ModuleCard::note() const
 {
     if (endpoint == 1) return language->end_in_note();
     if (endpoint == 2) return language->end_out_note();
-    return juce::String::fromUTF8 (language->english ? gz::ModuleChain::enNote (id)
-                                                : gz::ModuleChain::jpNote (id));
+    return language->T (gz::ModuleChain::jpNote (id), gz::ModuleChain::enNote (id));
 }
 
 void ModuleCard::refreshText()
@@ -5781,10 +5800,11 @@ void ModuleCard::paint (juce::Graphics& g)
     auto r = getLocalBounds().toFloat().reduced (1.0f);
 
     // ---- カードの地。OFF は地ごと薄くする（スイッチだけ見て判断させない）----
-    g.setColour (on ? Palette::panel2 : Palette::panel2.withAlpha (0.42f));
+    const auto baseBg = hovered ? Palette::panel2.interpolatedWith (Palette::yellow, 0.14f) : Palette::panel2;
+    g.setColour (on ? baseBg : baseBg.withAlpha (hovered ? 0.72f : 0.42f));
     g.fillRoundedRectangle (r, 10.0f);
-    g.setColour (Palette::panelLn.withAlpha (on ? 0.9f : 0.35f));
-    g.drawRoundedRectangle (r.reduced (0.5f), 10.0f, 1.0f);
+    g.setColour (hovered ? Palette::yellow : Palette::panelLn.withAlpha (on ? 0.9f : 0.35f));
+    g.drawRoundedRectangle (r.reduced (0.5f), 10.0f, hovered ? 2.2f : 1.0f);
     // v3.1 いま見ている1枚。太い枠で言い切る（色だけだと色覚テーマで消える）。
     if (selected)
     {
@@ -5877,6 +5897,7 @@ PathRail::PathRail (VocalGzzioProcessor& pr, std::shared_ptr<tip::Language> valu
         };
         // v3.1 §4「1つずつ」: カードを押したら、その1枚を選ぶ。
         c->onSelect = [this] (int mod) { setSelected (mod); if (onSelect) onSelect (mod); };
+        c->onHover  = [this] (int mod, bool enter) { if (onHoverChanged) onHoverChanged (enter ? mod : -1); };
         addAndMakeVisible (c);
     }
     // v3.1 §4 案A の「入 マイクから」「出 しあげ」。
@@ -5887,6 +5908,8 @@ PathRail::PathRail (VocalGzzioProcessor& pr, std::shared_ptr<tip::Language> valu
     outCard = std::make_unique<ModuleCard> (proc, 9, 2, language);
     inCard ->onSelect = [this] (int m) { setSelected (m); if (onSelect) onSelect (m); };
     outCard->onSelect = [this] (int m) { setSelected (m); if (onSelect) onSelect (m); };
+    inCard ->onHover  = [this] (int m, bool enter) { if (onHoverChanged) onHoverChanged (enter ? m : -1); };
+    outCard->onHover  = [this] (int m, bool enter) { if (onHoverChanged) onHoverChanged (enter ? m : -1); };
     addAndMakeVisible (*inCard);
     addAndMakeVisible (*outCard);
 
@@ -7193,6 +7216,49 @@ VocalGzzioContent::VocalGzzioContent (VocalGzzioProcessor& p)
         resized();
         repaint();
     };
+
+    // v7.0.0: REAPER(VST3)でも単体起動版でも絶対に隠れない常設マイク消音（8msポップレス咳払いミュート）ボタン
+    detailMuteBtn.setClickingTogglesState (true);
+    detailMuteBtn.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xffe11d48));
+    detailMuteBtn.setColour (juce::TextButton::textColourOnId,   juce::Colours::white);
+    styleButton (detailMuteBtn);
+    detailMuteBtn.setComponentID ("detailMute");
+    detailMuteBtn.onClick = [this]
+    {
+        processor.toggleCoughMute();
+        syncQuickAssistButtons();
+        const bool muted = processor.getCoughMute();
+        autoSetupMsg = muted
+            ? language->T ("🔇 ミュート ON：マイク出力を滑らかに消音しました（もう一度押すと復帰）。",
+                           "🔇 Muted: Microphone output smoothly muted (click again to unmute).")
+            : language->T ("🔊 ミュート解除：マイク音声出力を再開しました。",
+                           "🔊 Unmuted: Microphone audio output restored.");
+        infoText = autoSetupMsg;
+        resized();
+        repaint();
+    };
+
+    // v7.0.0: 音声DSP超低負荷モード(dawLiveEcoMode)直結の1クリック『⚡ 軽量』ボタン
+    detailLiteBtn.setClickingTogglesState (true);
+    styleButton (detailLiteBtn);
+    detailLiteBtn.setComponentID ("detailLite");
+    detailLiteBtn.onClick = [this]
+    {
+        setLiteMode (! isLiteMode());
+        syncQuickAssistButtons();
+        autoSetupMsg = overviewHint;
+        resized();
+        repaint();
+    };
+
+    // v7.0.0: 音楽制作主要10言語ワンタッチ切替ボタン
+    styleButton (globalLangBtn);
+    globalLangBtn.setComponentID ("globalLang");
+    globalLangBtn.onClick = [this]
+    {
+        openGlobalLanguagePopup (localAreaToGlobal (globalLangBtn.getBounds()));
+    };
+
     syncQuickAssistButtons();
 
     // v2.4.0: 「かんたん/こだわり」ボタンは廃止。ヘッダの大きなスイッチ
@@ -7816,7 +7882,38 @@ VocalGzzioContent::VocalGzzioContent (VocalGzzioProcessor& p)
         resized();
         repaint();
     };
-    pathRail.onSelect = [this] (int mod) { if (focusMode) applyFocusSelection (mod); };
+    pathRail.onHoverChanged = [this] (int mod)
+    {
+        if (hoveredRailModule != mod)
+        {
+            hoveredRailModule = mod;
+            repaint();
+        }
+    };
+    pathRail.onSelect = [this] (int mod)
+    {
+        if (focusMode)
+        {
+            applyFocusSelection (mod);
+            return;
+        }
+        hoveredRailModule = mod;
+        pathRail.setSelected (mod);
+        // 3列通常画面でも、別タブ(EQ / エフェクト)にあるモジュールを押したら自動で該当タブを開いて迷子をゼロにする
+        if (mod == gz::ModuleChain::Totonoe && currentTab != 0)
+        {
+            currentTab = 0;
+            updateTabVisibility();
+        }
+        else if ((mod == gz::ModuleChain::Henshin || mod == gz::ModuleChain::Chara) && currentTab != 1)
+        {
+            currentTab = 1;
+            updateTabVisibility();
+        }
+        autoSetupMsg = getRailHoverBannerForTest();
+        resized();
+        repaint();
+    };
     // その1枚だけ くらべる。離し忘れ・画面を閉じたときは必ず -1 に戻す。
     addAndMakeVisible (focusCompare);
     focusCompare.onDown = [this]
@@ -8288,6 +8385,8 @@ static juce::StringArray choiceLabelsEnglish (const juce::String& paramID)
 void VocalGzzioContent::fillComboFromChoiceParam (juce::ComboBox& box, const juce::String& paramID)
 {
     box.setJustificationType (juce::Justification::centredLeft);
+    const bool wasVis = box.isVisible();
+    const bool hadParent = (box.getParentComponent() != nullptr);
     const int keep = box.getSelectedId();
     box.clear (juce::dontSendNotification);
     if (auto* ch = dynamic_cast<juce::AudioParameterChoice*> (processor.apvts.getParameter (paramID)))
@@ -8313,7 +8412,10 @@ void VocalGzzioContent::fillComboFromChoiceParam (juce::ComboBox& box, const juc
         }
     }
     if (keep > 0 && keep <= box.getNumItems()) box.setSelectedId (keep, juce::dontSendNotification);
-    addAndMakeVisible (box);
+    if (! hadParent)
+        addAndMakeVisible (box);
+    else
+        box.setVisible (wasVis);
 }
 
 void VocalGzzioContent::addLamp (Lamp& l, const juce::String& paramID)
@@ -8477,7 +8579,12 @@ void VocalGzzioContent::updateTabVisibility()
     applyUseModeMask();
 
     // 🕰️ 歴代バージョン再現時（era < 500 かつ ぜんぶ表示OFF）：その世代に存在しなかった後発ツマミ・ボタンを隠す
-    const int eraNow = processor.getLegacyEcoGate() ? processor.getLegacyVersionEra() : 630;
+    const int eraNow = processor.getActiveUiEra();
+    const bool modernTopTools = (! isOverview() && processor.getLegacyVersionId() == 0);
+    detailMuteBtn .setVisible (modernTopTools);
+    detailLiteBtn .setVisible (modernTopTools);
+    globalLangBtn .setVisible (modernTopTools);
+    detailMonMuteBtn.setVisible (processor.isStandalone() && ! isOverview() && ! focusMode && (eraNow >= 590 || showAllKnobs));
     if (eraNow < 590 && ! showAllKnobs && ! isOverview())
     {
         singSkillBtn.setVisible (false);
@@ -8572,7 +8679,11 @@ void VocalGzzioContent::applyModeVisibility()
     singSkillBtn.setVisible (advancedMode && ! isOverview() && ! focusMode);
     quickPitchBtn.setVisible (advancedMode && ! isOverview() && ! focusMode);
     detailMicSafuBtn.setVisible (advancedMode && ! isOverview() && ! focusMode);
-    detailMonMuteBtn.setVisible (processor.isStandalone() && advancedMode && ! isOverview() && ! focusMode);
+    detailMonMuteBtn.setVisible (processor.isStandalone() && ! isOverview() && ! focusMode && processor.getActiveUiEra() >= 590);
+    const bool modernTopTools = (! isOverview() && processor.getLegacyVersionId() == 0);
+    detailMuteBtn.setVisible (modernTopTools);
+    detailLiteBtn.setVisible (modernTopTools);
+    globalLangBtn.setVisible (modernTopTools);
 
     // advanced-only side tools in the tuner + output panel
     tuner.setRangeToolsVisible (advancedMode);
@@ -8588,7 +8699,7 @@ void VocalGzzioContent::applyModeVisibility()
 void VocalGzzioContent::applyKnobVisibility()
 {
     restoreOverviewVisibility();
-    const int eraNow = processor.getLegacyEcoGate() ? processor.getLegacyVersionEra() : 630;
+    const int eraNow = processor.getActiveUiEra();
     // v2.4.0 かんたんモードは「よく使う7ツマミ」だけ。残りは丸ごと隠す。
     auto showKnob = [] (Knob& k, bool v) { k.slider.setVisible (v); k.label.setVisible (v); };
     showKnob (outVolK, false); // outVolK はモダン総合画面専用（詳細・かんたん画面は makeupK を使用）
@@ -9331,6 +9442,14 @@ void VocalGzzioContent::timerCallback()
     {
         applyLegacyVersion (processor.getLegacyVersionId(), true);
     }
+    if (processor.getDawLiveEcoMode() != lastObservedEco)
+    {
+        lastObservedEco = processor.getDawLiveEcoMode();
+        if (liteMode != lastObservedEco)
+            setLiteMode (lastObservedEco);
+    }
+    if (! isOverview())
+        syncQuickAssistButtons();
 
     // v5.7.0 Smart Sleep: ウィンドウ最小化・背面非表示・ミニバー切替中はUI描画＆マウス走査を完全休止（0% UI/GPU負荷）
     // ※ただし「うた自動」や「10秒おまかせ」実行中・完了直後は最小化中でも音作り適用が止まらないよう状態遷移のみ通す
@@ -10108,6 +10227,30 @@ void VocalGzzioContent::syncQuickAssistButtons() noexcept
                            : language->T ("返し音: ON", "Monitor: ON");
     if (detailMonMuteBtn.getButtonText() != monLbl)
         detailMonMuteBtn.setButtonText (monLbl);
+
+    const bool cm = processor.getCoughMute();
+    if (detailMuteBtn.getToggleState() != cm)
+        detailMuteBtn.setToggleState (cm, juce::dontSendNotification);
+    detailMuteBtn.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xffe11d48));
+    detailMuteBtn.setColour (juce::TextButton::textColourOnId,   juce::Colours::white);
+    const auto muteLbl = cm ? language->T ("🔇 消音中", "🔇 Muted")
+                            : language->T ("🔇 ミュート", "🔇 Mute");
+    if (detailMuteBtn.getButtonText() != muteLbl)
+        detailMuteBtn.setButtonText (muteLbl);
+
+    const bool lm = isLiteMode();
+    if (detailLiteBtn.getToggleState() != lm)
+        detailLiteBtn.setToggleState (lm, juce::dontSendNotification);
+    detailLiteBtn.setColour (juce::TextButton::buttonOnColourId, Palette::yellow);
+    detailLiteBtn.setColour (juce::TextButton::textColourOnId,   Palette::readableOn (Palette::yellow));
+    const auto liteLbl = lm ? language->T ("⚡ 軽量ON", "⚡ Lite ON")
+                            : language->T ("⚡ 軽量", "⚡ Lite");
+    if (detailLiteBtn.getButtonText() != liteLbl)
+        detailLiteBtn.setButtonText (liteLbl);
+
+    const auto langLbl = juce::String::fromUTF8 (gz::i18n::shortBadge (getGlobalLanguageId()));
+    if (globalLangBtn.getButtonText() != langLbl)
+        globalLangBtn.setButtonText (langLbl);
 }
 
 void VocalGzzioContent::updateABButtons()
@@ -10176,8 +10319,8 @@ void VocalGzzioContent::loadPreset()
 void VocalGzzioContent::paint (juce::Graphics& g)
 {
     if (isOverview()) { paintOverview (g); return; }
-    // v1.7.0 / v5.8.0: select the embedded rounded font only when decorative art is ON.
-    GzzioLnF::setUseKawaiiFont (knobInnerArtOn && pastelTheme());
+    // v7.0.0: 『ゆるふわ』選択時は丸文字フォントを自動有効化（簡体字・繁体字・韓国語など日英以外はシステムフォントへ安全切替）
+    GzzioLnF::setUseKawaiiFont ((juiceTheme() || (knobInnerArtOn && pastelTheme())) && getGlobalLanguageId() <= 1);
 
     // v1.7.0: themed backdrop first. Yuru-kawa paints its own static background
     // (mint gradient + bokeh + mascot); when it does, we skip the neutral one so
@@ -10201,7 +10344,7 @@ void VocalGzzioContent::paint (juce::Graphics& g)
         }
     }
 
-    const int eraNow = processor.getLegacyEcoGate() ? processor.getLegacyVersionEra() : 630;
+    const int eraNow = processor.getActiveUiEra();
     const bool isV10 = (eraNow == 100 && ! showAllKnobs);
     const bool isV13 = (eraNow == 130 && ! showAllKnobs);
 
@@ -10417,12 +10560,29 @@ void VocalGzzioContent::paint (juce::Graphics& g)
                             : (checkupButton.isVisible() ? checkupButton.getX() - 12
                                                          : latBadgeArea.getX() - 12);
         if (msgR > msgX + 40)
-            fitText (g, autoSetupMsg.isNotEmpty() ? autoSetupMsg
-                        : heroBig ? language->easy_go_hint() : language->hero_hint(),
-                     juce::Rectangle<int> (msgX, heroArea.getY(),
-                                           msgR - msgX, heroArea.getHeight()),
-                     juce::Justification::centredLeft,
-                     heroBig ? 14.0f : 12.5f, autoSetupMsg.isNotEmpty());
+        {
+            const juce::String hoverBanner = (hoveredRailModule >= 0 && advancedMode && ! focusMode)
+                                                 ? getRailHoverBannerForTest() : juce::String();
+            if (hoverBanner.isNotEmpty())
+            {
+                g.setColour (Palette::accentOn (Palette::yellow, Palette::panel2));
+                g.setFont (GzzioLnF::uiFont (14.0f, true));
+                g.drawFittedText (hoverBanner,
+                                  juce::Rectangle<int> (msgX, heroArea.getY() + 1, msgR - msgX, heroArea.getHeight() - 2),
+                                  juce::Justification::centredLeft, 2, 0.88f);
+            }
+            else
+            {
+                const bool emphMsg = autoSetupMsg.isNotEmpty();
+                g.setColour (autoSetupMsg.isNotEmpty() ? Palette::ink : Palette::inkSoft);
+                fitText (g, autoSetupMsg.isNotEmpty() ? autoSetupMsg
+                            : heroBig ? language->easy_go_hint() : language->hero_hint(),
+                         juce::Rectangle<int> (msgX, heroArea.getY(),
+                                               msgR - msgX, heroArea.getHeight()),
+                         juce::Justification::centredLeft,
+                         heroBig ? 14.0f : 12.8f, emphMsg);
+            }
+        }
 
         // ---- v2.9.0 追加遅延バッジ（クリックで歴代バージョン呼び出し・世代タイムマシンも開ける） ----
         // 「ゼロ遅延」は宣伝文句ではなく測った数字だ、というのが製品の芯なので、
@@ -11002,13 +11162,13 @@ void VocalGzzioContent::paint (juce::Graphics& g)
     }
     }   // end of advanced-only panels (v2.4.0)
 
-    if (knobInnerArtOn || eraNow < 300)
-        drawJuiceServer (g);   // v1.7.0 corner juice dispenser (yuru-kawa / decorative mode only)
+    if (juiceTheme() || knobInnerArtOn || eraNow < 300)
+        drawJuiceServer (g);   // v1.7.0 / v7.0.0 corner juice dispenser (yuru-kawa & decorative themes)
 
     // v1.7.0 yuru-kawa: puniguji as a BIG, translucent ("see-through") hero in the
     // bottom-right. Large presence, but low opacity so the controls under it stay
-    // usable and readable. (クリーンスタジオ既定モードでは非表示)
-    if ((knobInnerArtOn || eraNow < 300) && pastelTheme() && kawaiiMascot.isValid())
+    // usable and readable.
+    if ((juiceTheme() || knobInnerArtOn || eraNow < 300) && pastelTheme() && kawaiiMascot.isValid())
     {
         const float mh = 500.0f;
         const float mw = mh * (float) kawaiiMascot.getWidth() / (float) kawaiiMascot.getHeight();
@@ -11098,9 +11258,10 @@ void VocalGzzioContent::resized()
     const int H   = getHeight();
     const int pad = 12;
     const int bh  = 22;
-    const int eraNow = processor.getLegacyEcoGate() ? processor.getLegacyVersionEra() : 550;
+    const int eraNow = processor.getActiveUiEra();
     const bool isV10 = (eraNow == 100 && ! showAllKnobs);
     const bool isV13 = (eraNow == 130 && ! showAllKnobs);
+    for (auto& nr : navSwitchTabRects) nr = {};
     voiceStageArea = {};
 
     // ======================= 🕰️ 初代 v1.0.0 1列縦積み専用レイアウト (v1.0.0_ui.png 完全一致) =======================
@@ -11246,19 +11407,34 @@ void VocalGzzioContent::resized()
                                        juce::jmax (comboNeed (micBox, language->mic_placeholder()),
                                                    comboNeed (eqPresetBox,
                                                               language->eqpreset_placeholder())));
+    const bool modernTopTools = (processor.getLegacyVersionId() == 0);
+    detailMuteBtn.setVisible (modernTopTools);
+    detailLiteBtn.setVisible (modernTopTools);
+    globalLangBtn.setVisible (modernTopTools);
+    detailMonMuteBtn.setVisible (processor.isStandalone() && ! focusMode && (eraNow >= 590 || showAllKnobs));
+    syncQuickAssistButtons();
+
+    const int effSwitchW = modernTopTools ? 432 : kSwitchW;
     const int btnRowW = [&]
     {
         int t = 0;
         for (auto* b : { &abA, &abB, &abCopy, &saveButton, &loadButton, &resetButton })
             t += (lnf != nullptr ? lnf->buttonWidthFor (*b, rowH, 18) : 54) + 6;
+        if (modernTopTools)
+        {
+            for (auto* b : { &detailMuteBtn, &detailLiteBtn, &globalLangBtn })
+                t += (lnf != nullptr ? juce::jmax (74, lnf->buttonWidthFor (*b, rowH, 18)) : 84) + 6;
+        }
+        if (detailMonMuteBtn.isVisible())
+            t += (lnf != nullptr ? juce::jmax (86, lnf->buttonWidthFor (detailMonMuteBtn, rowH, 18)) : 96) + 6;
         return t;
     }();
 
     // --- A で入るか？ 1段目(コンボ3+使いかた3+見た目)と2段目(操作列+メーター) --
-    const int kLogoW = 252, kMeterW = 250;
+    const int kLogoW = 252, kMeterW = modernTopTools ? 164 : 250;
     const int tuneW = lnf != nullptr ? juce::jmax (128, lnf->buttonWidthFor (tuningPopBtn, rowH, 24)) : 140;
     const bool fitsA = (kLogoW + comboNeedW * 3 + 10 + sceneTotal + 10 + lookW + tuneW + 8 <= W - pad)
-                    && (kLogoW + btnRowW + 10 + kMeterW + 10 + kSwitchW <= W - pad);
+                    && (kLogoW + btnRowW + 10 + kMeterW + 10 + effSwitchW <= W - pad);
     const int rows = fitsA ? 2 : 3;
 
     int yRow = 8;
@@ -11283,17 +11459,15 @@ void VocalGzzioContent::resized()
     else
     {
         // --- 段組み B: 1段目 = 使いかた3 ......... 見た目 --------------------
-        //  文字が大きいときは「いま何をしているか(使いかた)」が最上段に単独で並ぶ。
-        //  情報の重みとしても、こちらのほうが正しい並びになる。
         sizePopBtn.setBounds (W - pad - lookW, yRow, lookW, rowH);
         for (int i = 0; i < 3; ++i)
         { scenes[i]->setBounds (x, yRow, sceneW[i], rowH); x += sceneW[i] + 6; }
         yRow += rowH + gapY;
 
-        // 2段目 = コンボ3 ......... かんたんモード
+        // 2段目 = コンボ3 ......... 画面切替バー
         tuningPopBtn.setBounds (sizePopBtn.getX() - 8 - tuneW, 8, tuneW, rowH);
         x = kLogoW;
-        const int span      = (W - pad - kSwitchW - 14) - x;
+        const int span      = (W - pad - effSwitchW - 14) - x;
         const int maxComboB = juce::jmax (120, span / 3 - 5);
         const int comboW    = juce::jmin (maxComboB, juce::jlimit (160, 360, comboNeedW));
         for (auto* c : { &voiceBox, &micBox, &eqPresetBox })
@@ -11301,14 +11475,27 @@ void VocalGzzioContent::resized()
         yRow += comboH + gapY;
     }
 
-    // --- かんたんモードのスイッチ: A=2段目 / B=2段目 の右端 -------------------
-    crossArea = { W - pad - kSwitchW,
+    // --- 統一5画面スイッチャー (最新世代) / かんたんスイッチ (歴代世代) -------
+    crossArea = { W - pad - effSwitchW,
                   rows == 2 ? 8 + comboH + gapY : 8 + rowH + gapY,
-                  kSwitchW, juce::jmax (kSwitchH, rowH) };
+                  effSwitchW, juce::jmax (kSwitchH, rowH) };
+    if (modernTopTools)
+    {
+        const int tabGap = 3;
+        const int innerX = crossArea.getX() + 4;
+        const int innerY = crossArea.getY() + 3;
+        const int innerH = juce::jmax (24, crossArea.getHeight() - 6);
+        const int tabWs[5] = { 80, 84, 88, 78, 82 };
+        int txNav = innerX;
+        for (int ti = 0; ti < 5; ++ti)
+        {
+            navSwitchTabRects[(size_t) ti] = { txNav, innerY, tabWs[ti], innerH };
+            txNav += tabWs[ti] + tabGap;
+        }
+    }
     themePainter.setBounds (getLocalBounds());
 
-    // --- 最終段: A/B/保存/読込/RESET（左）+ 音量メーター ----------------------
-    // v2.12.0 ★ここも固定幅をやめた。RESET が幅58pxで「RES…」になっていた。
+    // --- 最終段: A/B/保存/読込/RESET + 🔇ミュート/⚡軽量/🌐言語 + 音量メーター ---
     x = kLogoW;
     auto place = [&] (juce::TextButton& b, int minW)
     {
@@ -11319,23 +11506,31 @@ void VocalGzzioContent::resized()
     };
     place (abA, 34); place (abB, 34); place (abCopy, 46);
     place (saveButton, 54); place (loadButton, 54); place (resetButton, 58);
+    if (modernTopTools)
+    {
+        place (detailMuteBtn, 92);
+        if (detailMonMuteBtn.isVisible())
+            place (detailMonMuteBtn, 92);
+        place (detailLiteBtn, 76);
+        place (globalLangBtn, 82);
+    }
+    else if (detailMonMuteBtn.isVisible())
+    {
+        place (detailMonMuteBtn, 92);
+    }
 
-    // メーターは操作列の**右隣**から。以前は x=600 固定で、文字を大きくすると
-    // RESET が「配信音量メーター」の見出しに重なっていた。
-    // v3.0「効果のオンオフ」は最終段の右端へ。
-    //  1段目に置くと、その幅ぶんで**100%でも3段に落ちて**しまい、
-    //  いつもの画面が間延びした（実際にそうなったので置き場所を変えた）。
-    //  2段のときは「かんたんモード」の左、3段のときは行の右端。
     const int modsRight = (modsW > 0)
                             ? (rows == 2 ? crossArea.getX() - 8 - modsW : W - pad - modsW)
                             : (rows == 2 ? crossArea.getX() - 8 : W - pad);
     if (modsW > 0) modPopBtn.setBounds (modsRight, yRow, modsW, rowH);
 
-    const int meterX = juce::jmax (600, x + 14);
-    const int meterW = juce::jlimit (120, kMeterW, modsRight - 10 - meterX);
-    lvMeterArea  = { meterX, yRow - 2, meterW, juce::jmax (30, rowH + 4) };
-    updateNotice.setBounds (meterX, yRow, juce::jmax (120, modsRight - 10 - meterX), rowH);
-    updateNotice.setVisible (latestUpdateTag.isNotEmpty());
+    const int meterX = juce::jmax (modernTopTools ? (x + 10) : 600, x + 10);
+    const int availMeterW = modsRight - 10 - meterX;
+    lvMeterArea  = (availMeterW >= 96)
+                 ? juce::Rectangle<int> (meterX, yRow - 2, juce::jmin (kMeterW, availMeterW), juce::jmax (30, rowH + 4))
+                 : juce::Rectangle<int>();
+    updateNotice.setBounds (meterX, yRow, juce::jmax (120, availMeterW), rowH);
+    updateNotice.setVisible (latestUpdateTag.isNotEmpty() && availMeterW >= 120);
     yRow += rowH + gapY;
 
     // v2.12.0: 極小スライダー2本(高さ13px)は廃止。値の器としてだけ残して隠す。
@@ -11852,7 +12047,7 @@ void VocalGzzioContent::resized()
     // manual = 6 knobs across; auto = 2 knobs (v6.0.0: docked left to make room for Carbon Mastering Console)
     placeCells (knobStrip, { &seqF1K, &seqD1K, &seqF2K, &seqD2K, &seqF3K, &seqD3K });
     {
-        const int eraSeq = processor.getLegacyEcoGate() ? processor.getLegacyVersionEra() : 630;
+        const int eraSeq = processor.getActiveUiEra();
         if (eraSeq >= 600 && ! focusMode && seqArea.getWidth() >= 520)
         {
             auto autoRow = knobStrip.withWidth (214);
@@ -12067,7 +12262,7 @@ void VocalGzzioContent::resized()
         const int wf = fitW (tabFxButton, tabH, 100);
         tabFxButton.setBounds (tx, seqArea.getY() + 3, wf, tabH); tx += wf + 10;
 
-        const int eraQuick = processor.getLegacyEcoGate() ? processor.getLegacyVersionEra() : 630;
+        const int eraQuick = processor.getActiveUiEra();
         const bool wantQuick = (! isOverview() && advancedMode && ! focusMode && eraQuick >= 590);
         const int rightLimit = (seqModeBox.isVisible() ? seqModeBox.getX() - 8 : seqArea.getRight() - 10);
         const int wSkill = fitW (singSkillBtn, tabH, 92);
@@ -12084,11 +12279,6 @@ void VocalGzzioContent::resized()
         const bool fitSafu = fitPitch && (tx + wSafu <= rightLimit);
         detailMicSafuBtn.setBounds (tx, seqArea.getY() + 3, wSafu, tabH);
         detailMicSafuBtn.setVisible (fitSafu);
-        tx += wSafu + 6;
-        const int wMon = fitW (detailMonMuteBtn, tabH, 86);
-        const bool fitMon = processor.isStandalone() && fitSafu && (tx + wMon <= rightLimit);
-        detailMonMuteBtn.setBounds (tx, seqArea.getY() + 3, wMon, tabH);
-        detailMonMuteBtn.setVisible (fitMon);
     }
 
     // red lamps at knob centres (after every knob has its bounds)
@@ -12141,14 +12331,14 @@ void VocalGzzioContent::applyThemeToKnobs()
     if (auto* l = dynamic_cast<GzzioLnF*> (&getLookAndFeel()))
     {
         l->setThemeArc (Palette::ice);
-        l->setUseKawaiiFont (knobInnerArtOn && pastelTheme());   // rounded font only when decorative art is ON
+        l->setUseKawaiiFont ((juiceTheme() || (knobInnerArtOn && pastelTheme())) && getGlobalLanguageId() <= 1);
         const int legId = processor.getLegacyVersionId();
         const int kStyle = (legId > 0)        ? getLegacyVersionSpec (legId).knobStyle
                          : liteMode           ? 5   // ⚡ 軽量モード: 最新世代のみ超高速フラットベクターダイヤル
                          : themeMode == 19    ? 8   // 🕰️ 初代 v1.0.0 クリーム・フラットリング
-                         : ! knobInnerArtOn   ? 0   // ★ モダン・プロスタジオクリーンノブ（既定）
-                         : juiceTheme()       ? 1
+                         : juiceTheme()       ? 1   // 🌸 ゆるふわ: フルーツジュース硝子ダイヤル常時有効
                          : liverTheme()       ? 2   // V-Liver (Couture Cosmetics) jewel/star dial
+                         : ! knobInnerArtOn   ? 0   // ★ モダン・プロスタジオ精密削り出しダイヤル（既定）
                          : oceanStarTheme()   ? 6   // 🌌🌊 星空・海・黄昏コレクション: 天球ガラスオーブ＆アストロラーベ金環ダイヤル
                          : themeMode == 9     ? 3   // Studio Pro movement dial
                          : themeMode == 6     ? 4   // Cyber Neon dual-ring dial
@@ -12445,6 +12635,13 @@ void VocalGzzioContent::refreshLanguage()
                                         : language->T ("返し音: ON", "Monitor: ON"));
     detailMonMuteBtn.setTooltip    (language->T ("スタンドアロン起動時に、自分のヘッドホン／スピーカーへの返し音だけをミュートします（配信出力や録音はそのまま継続）。自分の生声やオーディオIFのダイレクトモニターと重なって二重に聴こえる時にONにしてください。",
                                                  "Mutes local headphone/speaker self-monitoring in Standalone while keeping Stream Output and recording active."));
+    detailMuteBtn.setTooltip       (language->T ("マイク出力を8msの滑らかなフェードで即座に無音化します（咳払い・くしゃみ・急な通話時にポップノイズゼロで消音。VST3/REAPER・単体起動版の両方で動作）。",
+                                                 "Smoothly mutes microphone output in 8 ms with zero pop noise (works in both DAW VST3/AU and Standalone)."));
+    detailLiteBtn.setTooltip       (language->T ("音声DSPの重い副次ステージと画面アニメーションを一括で超軽量ライブモードへ切り替え、REAPER等でのCPU負荷を約75〜85%削減します。",
+                                                 "Switches both heavy secondary DSP stages and UI animations into True Ultra-Lite Live Mode, cutting CPU load by ~75-85%."));
+    globalLangBtn.setTooltip       (language->T ("表示言語を世界10言語（日本語・英語・中国語簡体/繁体・韓国語・スペイン語・ポルトガル語・フランス語・ドイツ語・インドネシア語）から切り替えます。",
+                                                 "Switch UI language among 10 global music-production languages (JA / EN / ZH-Hans / ZH-Hant / KO / ES / PT / FR / DE / ID)."));
+    syncQuickAssistButtons();
     vcOnButton.setButtonText (language->vc_on_label());
     jnOnButton.setButtonText (language->jn_on_label());
     vcOnButton.setTooltip (language->vc_pitch_tip());
@@ -12557,14 +12754,74 @@ void VocalGzzioContent::refreshLanguage()
                     &megaAmtK, &roboFreqK, &roboMixK, &vcPitchK, &proxK, &vcFormK,
                     &jnMixK, &brK, &emoK })
         k->label.setTooltip (k->slider.getTooltip());
+    if (isOverview())
+        updateOverviewVisibility();
     resized();
     repaint();
+}
+
+void VocalGzzioContent::setGlobalLanguage (int langId, bool manual)
+{
+    const int clamped = juce::jlimit (0, (int) gz::i18n::Count - 1, langId);
+    language->setLangId (clamped, manual);
+    GzzioLnF::setLangId (clamped);
+    GzzioLnF::setUseKawaiiFont ((juiceTheme() || (knobInnerArtOn && pastelTheme())) && clamped <= 1);
+    overviewBackdropKey.w = 0;
+    refreshLanguage();
+    if (manual && onUiStateChange)
+        onUiStateChange ("ui_lang", clamped);
+    repaint();
+}
+
+void VocalGzzioContent::openGlobalLanguagePopup (juce::Rectangle<int> anchorScreenBounds)
+{
+    juce::PopupMenu m;
+    m.addSectionHeader (language->T ("🌐 表示言語を選択 / Language (10 Languages)", "🌐 Select UI Language (10 Languages)"));
+    const int cur = getGlobalLanguageId();
+    for (int i = 0; i < (int) gz::i18n::Count; ++i)
+        m.addItem (500 + i, juce::String::fromUTF8 (gz::i18n::nativeName (i)), true, cur == i);
+
+    if (! isShowing())
+    {
+        setGlobalLanguage ((cur + 1) % (int) gz::i18n::Count, true);
+        return;
+    }
+    juce::Component::SafePointer<VocalGzzioContent> safe (this);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea (anchorScreenBounds),
+                     [safe] (int res)
+                     {
+                         if (safe == nullptr || res < 500) return;
+                         safe->setGlobalLanguage (res - 500, true);
+                     });
+}
+
+void VocalGzzioContent::setHoveredRailModuleForTest (int mod)
+{
+    hoveredRailModule = juce::jlimit (-1, 9, mod);
+    repaint();
+}
+
+juce::String VocalGzzioContent::getRailHoverBannerForTest() const
+{
+    if (hoveredRailModule < 0)
+        return {};
+    if (hoveredRailModule == 8)
+        return language->T ("【入 マイクから】マイク入力と電源ハム除去を通る最初の入口です（常時ON）。",
+                            "[Input] Initial microphone input & AC hum filter stage (always active).");
+    if (hoveredRailModule == 9)
+        return language->T ("【出 しあげ】最終音量（MAKEUP）とエフェクト混ざり量（FX MIX）・音割れ保護を通る出口です（常時ON）。",
+                            "[Output] Final Makeup Volume, FX Mix blend & True-Peak safety stage (always active).");
+    const char* pid = gz::ModuleChain::paramId (juce::jlimit (0, 7, hoveredRailModule));
+    const auto* p   = processor.apvts.getRawParameterValue (pid);
+    const bool isOn = (p == nullptr || p->load() > 0.5f);
+    return gz::i18n::moduleHoverGuide (getGlobalLanguageId(), hoveredRailModule, isOn);
 }
 
 void VocalGzzioContent::setThemeMode (int m)
 {
     const int clamped = juce::jlimit (0, 20, m);
-    if (themeInitialised && themeMode == clamped && language->english == (clamped == 3))
+    const bool wantAutoEn = (! language->manualOverride) && (clamped == 3);
+    if (themeInitialised && themeMode == clamped && (language->manualOverride || language->english == wantAutoEn))
         return;
     themeInitialised = true;
     themeMode = clamped;         // 0..9 + 10..13 (クチュール5色) + 14..18 (星空・海・黄昏5色)
@@ -12587,9 +12844,17 @@ void VocalGzzioContent::setThemeMode (int m)
     if (auto* g = dynamic_cast<GzzioLnF*> (&getLookAndFeel())) g->refreshPaletteColours();
     sendLookAndFeelChange();
 
-    // ブランド(3)で全UI英語化
-    const bool wantEnglish = themeMode == 3;
-    if (language->english != wantEnglish) { language->english = wantEnglish; refreshLanguage(); }
+    // ブランド(3)で全UI英語化（※ユーザーが🌐10言語メニューから手動選択している言語は絶対に上書きしない）
+    if (! language->manualOverride)
+    {
+        const int wantLang = (themeMode == 3) ? 1 : 0;
+        if (language->effectiveLangId() != wantLang)
+        {
+            language->setLangId (wantLang, false);
+            GzzioLnF::setLangId (wantLang);
+            refreshLanguage();
+        }
+    }
 
     themePainter.setMode (themeMode, getLocalBounds());
     applyThemeToKnobs();
@@ -12747,14 +13012,70 @@ void VocalGzzioContent::chooseTheme (int i)
     else if (i >= 0 && i < kThemeCount) setThemeMode (kThemeOfChip[i]);
 }
 
-// ヘッダに残った「かんたんモード」スイッチ(テーマチップは吹き出しへ引っ越し済み)
+// ヘッダの画面切替バー（最新v7.0.0では迷わない統一5画面ナビゲーション、歴代世代再現時は当時の「かんたんモード」スイッチを忠実描画）
 void VocalGzzioContent::drawThemeCross (juce::Graphics& g)
 {
     if (crossArea.isEmpty()) return;
 
-    // v2.8.0 ★ベールの範囲を絞った。crossArea を丸ごと塗ると、隣の文字にまで
-    // 55% の膜がかかって読みにくくなる(paintOverChildren なので隠しようがない)。
-    // 中身はスイッチ1つだけなので、そこだけ塗る。
+    if (processor.getLegacyVersionId() == 0 && ! navSwitchTabRects[0].isEmpty())
+    {
+        const bool lightBar = Palette::panel.getPerceivedBrightness() > 0.55f;
+        const auto dockF = crossArea.toFloat();
+        g.setColour (lightBar ? Palette::panel2.darker (0.04f) : juce::Colour (0xff0c111b));
+        g.fillRoundedRectangle (dockF, 9.0f);
+        g.setColour (lightBar ? Palette::panelLn : juce::Colour (0xff273449));
+        g.drawRoundedRectangle (dockF.reduced (0.5f), 9.0f, 1.1f);
+
+        const juce::String labels[5] = {
+            language->T ("🎛 メイン",   "🎛 Main"),
+            language->T ("★ かんたん", "★ Easy"),
+            language->T ("🌸 ゆるふわ", "🌸 Yurufuwa"),
+            language->T ("🎚 14ノブ",   "🎚 14-Knob"),
+            language->T ("🔧 詳細調整", "🔧 Detail")
+        };
+        const juce::Colour tabCols[5] = {
+            juce::Colour (0xff38bdf8),
+            Palette::green,
+            juce::Colour (0xffe11d48),
+            juce::Colour (0xfff59e0b),
+            Palette::blue
+        };
+        const bool inYuru = (themeMode == 1 || themeMode == 8);
+        const bool activeTab[5] = {
+            isOverview() && overviewLayoutMode == 4 && ! inYuru,
+            ! isOverview() && ! advancedMode,
+            inYuru,
+            isOverview() && overviewLayoutMode != 4,
+            ! isOverview() && advancedMode
+        };
+        for (int ti = 0; ti < 5; ++ti)
+        {
+            const auto& tr = navSwitchTabRects[(size_t) ti];
+            const auto tf  = tr.toFloat();
+            const bool act = activeTab[ti];
+            const bool hov = (crossHover == (100 + ti));
+            if (act || hov)
+            {
+                g.setColour (act ? tabCols[ti].withAlpha (lightBar ? 0.20f : 0.28f)
+                                 : Palette::panel.withAlpha (0.45f));
+                g.fillRoundedRectangle (tf, 6.5f);
+                g.setColour (act ? tabCols[ti] : Palette::panelLn);
+                g.drawRoundedRectangle (tf.reduced (0.5f), 6.5f, act ? 1.5f : 1.0f);
+                if (act)
+                {
+                    g.setColour (tabCols[ti]);
+                    g.fillRoundedRectangle (tf.getX() + 10.0f, tf.getBottom() - 2.4f, tf.getWidth() - 20.0f, 2.0f, 1.0f);
+                }
+            }
+            g.setColour (act ? (lightBar ? Palette::ink : juce::Colours::white)
+                             : (lightBar ? Palette::inkSoft : juce::Colour (0xffcbd5e1)));
+            const auto f = GzzioLnF::fitFont (GzzioLnF::uiFont (14.5f, true), labels[ti], tr.getWidth() - 6);
+            g.setFont (f);
+            g.drawFittedText (labels[ti], tr.reduced (3, 0), juce::Justification::centred, 1, 0.86f);
+        }
+        return;
+    }
+
     g.setColour (Palette::panel.withAlpha (0.55f));
     g.fillRoundedRectangle (crossHit (6).toFloat().expanded (4.0f, 3.0f), 10.0f);
 
@@ -12854,6 +13175,52 @@ void VocalGzzioContent::mouseDown (const juce::MouseEvent& e)
     // v2.12.0: テーマチップ(0..5)は「文字・見た目」の吹き出しへ引っ越したので、
     //          ここに残っているのは 6 =「かんたんモード」スイッチだけ。
     if (crossArea.isEmpty()) return;
+    if (processor.getLegacyVersionId() == 0 && ! navSwitchTabRects[0].isEmpty())
+    {
+        for (int ti = 0; ti < 5; ++ti)
+        {
+            if (navSwitchTabRects[(size_t) ti].expanded (1, 2).contains (e.getPosition()))
+            {
+                if (ti == 0)
+                {
+                    if (themeMode == 1 || themeMode == 8) setThemeMode (0);
+                    setOverviewLayoutMode (4, true);
+                    setOverview (true);
+                }
+                else if (ti == 1)
+                {
+                    setOverview (false);
+                    setAdvanced (false);
+                }
+                else if (ti == 2)
+                {
+                    if (themeMode != 1 && themeMode != 8)
+                        setThemeMode (yuruNight ? 8 : 1);
+                    else
+                    {
+                        yuruNight = ! yuruNight;
+                        setThemeMode (yuruNight ? 8 : 1);
+                    }
+                    setOverviewLayoutMode (4, true);
+                    setOverview (true);
+                }
+                else if (ti == 3)
+                {
+                    setOverviewLayoutMode (0, true);
+                    setOverview (true);
+                }
+                else if (ti == 4)
+                {
+                    setOverview (false);
+                    setAdvanced (true);
+                }
+                resized();
+                repaint();
+                return;
+            }
+        }
+        return;
+    }
     if (crossHit (6).contains (e.getPosition()))
         setAdvanced (! advancedMode);
 }
@@ -12891,7 +13258,19 @@ void VocalGzzioContent::mouseUp (const juce::MouseEvent&)
 void VocalGzzioContent::mouseMove (const juce::MouseEvent& e)
 {
     int h = -1;
-    if (! crossArea.isEmpty() && crossHit (6).contains (e.getPosition())) h = 6;
+    if (! crossArea.isEmpty())
+    {
+        if (processor.getLegacyVersionId() == 0 && ! navSwitchTabRects[0].isEmpty())
+        {
+            for (int ti = 0; ti < 5; ++ti)
+                if (navSwitchTabRects[(size_t) ti].contains (e.getPosition()))
+                { h = 100 + ti; break; }
+        }
+        else if (crossHit (6).contains (e.getPosition()))
+        {
+            h = 6;
+        }
+    }
     if (h != crossHover) { crossHover = h; repaint (crossArea.expanded (4, 4)); }
 }
 
@@ -13078,6 +13457,67 @@ void VocalGzzioContent::paintOverChildren (juce::Graphics& g)
 
     if (isOverview()) return;
 
+    // v7.0.0: 左列『音のとおり道』ホバー時の右側対象ツマミ＆タブ連動スポットライト描画
+    if (advancedMode && ! focusMode && hoveredRailModule >= 0)
+    {
+        juce::Rectangle<int> unionBox;
+        const juce::Colour spotCol = Palette::panel.getPerceivedBrightness() > 0.55f
+                                   ? Palette::salmon : juce::Colour (0xfffbbf24);
+        auto highlightRect = [&] (juce::Rectangle<int> br)
+        {
+            if (br.isEmpty()) return;
+            const auto bf = br.expanded (3, 3).toFloat();
+            g.setColour (spotCol.withAlpha (0.13f));
+            g.fillRoundedRectangle (bf, 8.0f);
+            g.setColour (spotCol.withAlpha (0.95f));
+            g.drawRoundedRectangle (bf, 8.0f, 2.2f);
+            unionBox = unionBox.isEmpty() ? br : unionBox.getUnion (br);
+        };
+
+        for (auto* k : focusKnobs (hoveredRailModule))
+        {
+            if (k != nullptr && k->slider.isVisible() && ! k->slider.getBounds().isEmpty())
+                highlightRect (k->slider.getBounds().getUnion (k->label.getBounds()));
+        }
+        for (auto* ex : focusExtras (hoveredRailModule))
+        {
+            if (ex != nullptr && ex->isVisible() && ! ex->getBounds().isEmpty())
+                highlightRect (ex->getBounds());
+        }
+
+        // 別タブ（EQ / エフェクト）に対象ツマミが隠れている場合は該当タブボタンをスポットライト強調
+        bool hiddenOnOtherTab = false;
+        if (hoveredRailModule == gz::ModuleChain::Totonoe && currentTab != 0 && tabEqButton.isVisible())
+        {
+            highlightRect (tabEqButton.getBounds());
+            hiddenOnOtherTab = true;
+        }
+        else if ((hoveredRailModule == gz::ModuleChain::Henshin || hoveredRailModule == gz::ModuleChain::Chara
+                  || (hoveredRailModule == gz::ModuleChain::Hirogari && unionBox.isEmpty()))
+                 && currentTab != 1 && tabFxButton.isVisible())
+        {
+            highlightRect (tabFxButton.getBounds());
+            hiddenOnOtherTab = true;
+        }
+
+        if (! unionBox.isEmpty())
+        {
+            const juce::String tagTxt = hiddenOnOtherTab
+                ? language->T ("◀ クリックでこのタブの対象ツマミを表示", "◀ Click card to open target tab")
+                : language->T ("◀ ここのツマミが対象", "◀ Target controls");
+            const auto tagF = GzzioLnF::uiFont (12.8f, true);
+            const int tw = juce::jlimit (120, 290, GzzioLnF::stringWidth (tagF, tagTxt) + 20);
+            const int tx = juce::jlimit (8, getWidth() - tw - 8, unionBox.getX());
+            const int ty = (unionBox.getY() >= 30) ? (unionBox.getY() - 25) : juce::jmin (getHeight() - 26, unionBox.getBottom() + 4);
+            const juce::Rectangle<int> badgeR (tx, ty, tw, 22);
+            g.setColour (spotCol);
+            g.fillRoundedRectangle (badgeR.toFloat(), 6.0f);
+            g.setColour (Palette::readableOn (spotCol));
+            g.setFont (GzzioLnF::fitFont (tagF, tagTxt, tw - 10));
+            g.drawText (tagTxt, badgeR.reduced (5, 0), juce::Justification::centred, false);
+        }
+    }
+
     drawThemeCross (g);
 }
 
@@ -13147,231 +13587,238 @@ void VocalGzzioContent::openIrSelectorMenu (juce::Rectangle<int> anchorScreenBou
 const VocalGzzioContent::LegacyVersionSpec& VocalGzzioContent::getLegacyVersionSpec (int id) noexcept
 {
     static constexpr LegacyVersionSpec kSpecs[kLegacyVersionCount] = {
-        { 0,  690, "v6.9.0",
-          "最新フラッグシップ 起動0秒音質ロック＆無変調シルク・ノイズ純化",
-          "Current Flagship — Zero-Drift Startup Lock & Silky Anti-Shafu Denoise",
-          "最新の『v6.9.0 Obsidian Acoustic Console — Startup Zero-Drift & Silky Anti-Shafu Denoise Edition』！ノイズカット時の『シャフシャフ』変調音を根絶する連続シルク保護デノイザと、起動直後・起動条件によらず0秒目から一定の最高音質を保証する起動0秒プライミング＆全33世代を搭載。",
-          "Latest v6.9.0 Startup Zero-Drift & Silky Anti-Shafu Denoise Edition! Eliminates high-band swishing/chattering during noise cut and guarantees consistent vocal tone from t=0.00s across every launch, plus all SYNCROOM 0ms modes, Special BN Mode & 33-Era Time Machine.",
+        { 0,  700, "v7.0.0",
+          "最新 真・超軽量DSP＆ゆるふわ完全復活＆統一5画面＆世界10言語",
+          "Current Flagship — True Ultra-Lite DSP, Yurufuwa Revival & Global 10-Lang",
+          "最新の『v7.0.0 Global & True Ultra-Lite & Yurufuwa Revival Edition』！⚡軽量ボタン直結の真・超軽量DSPモード、🌸ゆるふわパステルUI完全復活、迷わない統一5画面バー、詳細画面ミュート常設、左列ホバー連動スポットライト、世界10言語ネイティブ対応＆歴代全34世代を搭載。",
+          "Latest v7.0.0 Flagship! True Ultra-Lite DSP Mode linked to 1-click Lite button, authentic Yurufuwa Pastel UI revival, unified 5-screen nav bar, always-visible Mute, Signal-Path hover spotlight, 10 global languages & 34-Era Time Machine.",
           "assets/styles-5.0.0.png", 0, true, 0, 4, 0 },
 
-        { 1,  680, "v6.8.0",
+        { 1,  690, "v6.9.0",
+          "起動0秒音質ロック＆無変調シルク・ノイズ純化",
+          "Zero-Drift Startup Lock & Silky Anti-Shafu Denoise",
+          "『v6.9.0 Startup Zero-Drift & Silky Anti-Shafu Denoise Edition』世代。ノイズカット時の『シャフシャフ』変調音を根絶する連続シルク保護デノイザと、起動直後から一定の音質を保証する起動0秒プライミング＆SYNCROOM全ガード・特別版BNモードを搭載。",
+          "v6.9.0 Startup Zero-Drift & Silky Anti-Shafu Denoise Edition: Eliminates high-band swishing/chattering during noise cut and locks vocal tone from t=0.00s.",
+          "assets/styles-5.0.0.png", 0, true, 0, 4, 0 },
+
+        { 2,  680, "v6.8.0",
           "SYNCROOM 防音室箱鳴り浄化・サビ高音鎮静＆マイク距離補正",
           "SYNCROOM 0ms Booth De-Box, Belt Silk & Mic Distance",
           "『v6.8.0 SYNCROOM Booth & Belt Silk Edition』世代。追加遅延0.00ms『簡易防音室580Hz箱鳴り動的デボックス浄化』『サビ高音3kHz耳刺さりシルク鎮静＆開放エアー』『マイク距離自動バランサー』、★特別版BNモード・★かんたん・老眼大字/色弱CUDを搭載。v6.9.0の無変調シルク純化＆起動0秒プライミングは従来動作へ戻ります。",
           "v6.8.0 SYNCROOM Booth & Belt Silk Edition: 0.00ms Soundproof-Booth 580Hz Dynamic De-Boxer, High-Chorus 3kHz Ear-Glare Silk Tamer & Mic-Distance Stabilizer. Reverts v6.9 Silky Anti-Shafu Denoise & Startup Zero-Drift priming.",
           "assets/styles-5.0.0.png", 0, true, 0, 4, 0 },
 
-        { 2,  670, "v6.7.0",
+        { 3,  670, "v6.7.0",
           "SYNCROOM デュエット分離・子音リズム明瞭＆スマホ倍音翻訳",
           "SYNCROOM 0ms Duet Pocket, Rhythm Snap & Phone Bass",
           "『v6.7.0 SYNCROOM Duet & Smartphone Edition』世代。追加遅延0.00ms『非歯擦・子音リズム明瞭スナップ』『デュエット・ハモリ声被り分離ポケット』『スマホ小型スピーカー2f0/3f0倍音翻訳』、★特別版BNモード・★かんたん・老眼大字/色弱CUDを搭載。v6.8.0の『防音室浄化＆高音鎮静』モードは休止します。",
           "v6.7.0 SYNCROOM Duet & Smartphone Edition: 0.00ms Non-Sibilant Consonant Rhythm Snap, Duet Anti-Collision Pocket & Missing-Fundamental Smartphone Bass Translator. Pauses v6.8 Booth De-Box & Belt Silk mode.",
           "assets/styles-5.0.0.png", 0, true, 0, 4, 0 },
 
-        { 3,  660, "v6.6.0",
+        { 4,  660, "v6.6.0",
           "★特別版BNモード・かんたん＆老眼/色弱CUD・吹かれ防御＆音程明瞭",
           "Special BN Mode, Easy/Presbyopia/CUD UI & 0ms De-Plosive / Pitch-Focus",
           "『v6.6.0 Special BN Mode & Plosive/Pitch-Focus Edition』世代。冬バラード落ちサビ〜50/58ms開放を再現する★特別版『BNモード』、★かんたん1クリック直通＆老眼大字・色弱CUD配慮、0.00ms『吹かれ防御＆密閉イヤモニ音程明瞭』を搭載。v6.7.0以降のモードは休止します。",
           "v6.6.0 Special BN Mode & Plosive/Pitch-Focus Edition: Winter ballad climax BN Mode, Easy/Presbyopia/CUD accessibility, and 0.00ms De-Plosive & IEM Pitch-Focus. Pauses v6.7+ modes.",
           "assets/styles-5.0.0.png", 0, true, 0, 4, 0 },
 
-        { 4,  650, "v6.5.0",
+        { 5,  650, "v6.5.0",
           "SYNCROOM 夜・小声フルボイス倍音復元 ＆ DualSense自動補正・クリーン初期化",
           "SYNCROOM 0ms Night Full-Voice, DualSense Auto-Zero & Clean Reset",
           "『v6.5.0 SYNCROOM Night Full-Voice Edition』世代。深夜小声でも部屋のサー音を増やさず声帯閉鎖倍音と音圧を0.00ms復元する『夜・小声フルボイス』、DualSense中立補正、完全クリーン初期化を搭載。v6.6.0以降の『吹かれ防御＆音程明瞭』『特別版BNモード』等は休止します。",
           "v6.5.0 SYNCROOM Night Full-Voice Edition: 0.00ms glottal harmonic synthesis & noise-freeze upward rider, DualSense auto-zero & Clean Neutral Reset. Pauses v6.6+ modes.",
           "assets/styles-5.0.0.png", 0, true, 0, 4, 0 },
 
-        { 5,  640, "v6.4.0",
+        { 6,  640, "v6.4.0",
           "SYNCROOM ハウリング瞬間ノッチ遮断・音漏れ抑制 ＆ 合奏超タイト残響",
           "SYNCROOM 0ms Anti-Howl Notch, Click-Bleed Guard & Tight Space",
           "『v6.4.0 SYNCROOM Anti-Howl Edition』世代。0.00ms『ハウリング瞬間ノッチ防御(-18dB)』、声の頭欠けゼロ『イヤモニ・クリック音漏れ抑制(-13dB)』、『相手送り:合奏超タイト残響』を搭載。v6.5.0以降の『夜・小声フルボイス』等は休止します。",
           "v6.4.0 SYNCROOM Anti-Howl Edition: 0.00ms Anti-Howl surgical notch (-18dB), headphone metronome click-bleed suppressor (-13dB), and Partner-Friendly Tight Space. Pauses v6.5+ modes.",
           "assets/styles-5.0.0.png", 0, true, 0, 4, 0 },
 
-        { 6,  630, "v6.3.0",
+        { 7,  630, "v6.3.0",
           "SYNCROOM 0.0ms 合奏配信 ＆ MC自動ドライ・サビ不割ガード",
           "SYNCROOM 0.0ms Live Session & Auto-MC Dry Guard",
           "『v6.3.0 SYNCROOM Live Edition』世代。追加遅延0.00ms『SYNCROOM合奏エンジン（115Hzカブリ除去・2.85kHzバンドポケット・Aメロ浮上ライダー・-1.0dBTPサビ不割ガード）』と『MC自動ドライ』を搭載。v6.4.0以降のハウリング瞬間防御＆夜・小声フルボイスは休止します。",
           "v6.3.0 SYNCROOM Live Edition: Zero-latency 0.00ms SYNCROOM Session Engine and Auto-MC Talk Dry. Pauses v6.4+ Anti-Howl & Night Full-Voice.",
           "assets/styles-5.0.0.png", 0, true, 0, 4, 0 },
 
-        { 7,  620, "v6.2.0",
+        { 8,  620, "v6.2.0",
           "Obsidian Acoustic Console ＆ 52帯域歌声ライブ音響ステージ",
           "Obsidian Acoustic Console & 52-Band Live Vocal Stage",
           "『v6.2.0 Obsidian Acoustic Console』世代。リアルタイム52帯域倍音スペクトラム＆4ノード直接ドラッグ対応『歌声ライブ音響ステージ』、31目盛り削り出しスタジオノブ、双翼倍音トーンフェーダー、L/R 34段マスタリングLED＆100mmフェーダーを搭載。v6.3.0のSYNCROOM合奏＆MC自動ドライは休止します。",
           "v6.2.0 Obsidian Acoustic Console: Live 52-band Vocal Acoustic Stage with 4 draggable nodes, 31-tick machined studio dials, and L/R 34-LED Mastering Console Fader. Pauses v6.3 SYNCROOM & Auto-MC engine.",
           "assets/styles-5.0.0.png", 0, true, 0, 4, 0 },
 
-        { 8,  610, "v6.1.1",
+        { 9,  610, "v6.1.1",
           "Vivid Tactile Studio ＆ 5大リファレンスMIX・歴代バックナンバー",
           "Vivid Tactile Studio & 5 Reference MIX Recipes",
           "『v6.1.1 Vivid Tactile Studio』世代。4区画タクタイルコンソール、メイン画面1クリック5大リファレンスMIX、曲キー即選択、リアルタイム入力波形＆シェイク警告、日本の四季パノラマUIを搭載。",
           "v6.1.1 Vivid Tactile Studio: 4-bay tactile console, 1-click 5 Reference Vocal MIX presets, main-screen Key selector, live input waveform & Panoramic Four Seasons UI.",
           "assets/styles-5.0.0.png", 0, true, 0, 4, 0 },
 
-        { 9,  600, "v6.0.0",
+        { 10, 600, "v6.0.0",
           "Carbon Studio Monolith（工業ハードウェアUI・BS.1770 LUFS・超高域保護De-Ess）",
           "Carbon Studio Monolith (CNC Hardware UI, BS.1770 LUFS & Air-Safe De-Esser)",
           "第6.0世代『Carbon Edition』。フォージドカーボン14ノブUI、2D音響ベクトルパッド、詳細画面ライブLUFS/dBTPコンソール、11.8kHz超高域保護ディエッサー、M/Sリバーブ・ボーカルポケット、ADAA無折り返し倍音＆スペクトル予算調停エンジンを搭載。",
           "v6.0 Carbon Edition: 14-knob Carbon Monolith UI, 2D Acoustic Vector Crosshair, BS.1770 LUFS/dBTP Mastering Console, >11.8kHz Air-Preserving De-Esser & M/S Reverb Vocal Pocket.",
           "assets/styles-5.0.0.png", 0, true, 0, 0, 0 },
 
-        { 10, 590, "v5.9.0",
+        { 11, 590, "v5.9.0",
           "マイク劣化・パリパリ／サフー0.0ms修復 ＆ 標準日本語スタジオUI",
           "0.0ms Broken-Mic Crackle/Safu Repair & Pro Studio UI",
           "追加遅延0.0ms『マイク劣化・パリパリ／サフー修復』、『うた自動』マイク劣化自動検知、REAPER/DAW音途切れ切り分け診断、2タップ倍音純化、12種声質カルテを搭載したv5.9世代です。v6.0のCarbonスペクトル調停・超高域保護・M/Sポケットは休止します。",
           "v5.9 suite: Zero-latency (0.0ms) Broken-Mic Crackle/Safu/Rub-and-Buzz Repair with consonant protection, Auto-Setup mic anomaly detection, DAW dropout diagnosis & Pro-Studio UI. Pauses v6.0 Carbon engine.",
           "assets/styles-5.0.0.png", 0, true, 9, 0, 3 },
 
-        { 11, 580, "v5.8.0",
+        { 12, 580, "v5.8.0",
           "プロスタジオUI刷新・REAPER低負荷＆音途切れ切り分け診断",
           "Pro Studio UI Redesign & REAPER Dropout Diagnosis",
           "プロスタジオ品質モダンUI＆高視認配色、REAPER/DAWリアルタイム音途切れ切り分け診断＆⚡DAWライブ超低負荷モード、2タップ位相ロック倍音純化世代です。v5.9以降のマイク劣化修復・Carbonエンジンは休止します。",
           "v5.8 suite: Modern Pro-Studio UI & WCAG color palette, Real-time DAW vs Plugin dropout diagnosis & Live Ultra-Low-CPU Mode, and Dual-Tap Harmonic Purifier. Pauses v5.9+ Mic Repair & Carbon engine.",
           "assets/styles-5.0.0.png", 0, true, 6, 0, 4 },
 
-        { 12, 570, "v5.7.0",
+        { 13, 570, "v5.7.0",
           "12種J-Pop声質カルテ・AI倍音同期ノイズ純化・完パケ艶リリーフ",
           "12-Type J-Pop Vocal Karte, AI Harmonic Purifier & Auto Polish",
           "無音免疫12帯域・12タイプJ-Pop声質カルテ『うた自動』、6種ノイズ指紋学習＆歌唱中ピッチ同期ハーモニック声抽出、完パケ艶＆喉締めオートリリーフを搭載したv5.7世代です。",
           "v5.7 suite: 12-type J-Pop Vocal Karte Auto-Setup, 6-class AI Noise Fingerprint & Pitch-Sync Harmonic Voice Extractor, and Auto Vocal Polish & Throat-Strain Relief.",
           "assets/styles-5.0.0.png", 0, true, 14, 0, 6 },
 
-        { 13, 560, "v5.6.0",
+        { 14, 560, "v5.6.0",
           "統合マスタリング・4大スタジオ物理ライブSE＆全19テーマWCAG高視認UI",
           "Unified Mastering, 4 Studio Physical Live SE & 19-Theme WCAG UI",
           "4大スタジオライブSE物理合成（拍手・キラ・ドラム・ベル）、5列スタジオラック画面、全19テーマWCAG 4.5:1高コントラストUI、声量10割開放、Smart Sleep超軽量エンジン世代です。v5.7の完パケ艶リリーフピルを休止します。",
           "4 studio physical Live SE, 5-column Studio Rack layout, 19-theme WCAG >=4.5:1 high-contrast UI, 100% Vocal Dynamics & Smart Sleep generation.",
           "assets/styles-5.0.0.png", 0, true, 9, 2, 3 },
 
-        { 14, 550, "v5.5.0",
+        { 15, 550, "v5.5.0",
           "声量10割開放・Smart Sleep超軽量・配信ミニバー＆音ズレ補正",
           "Full Vocal Dynamics, Smart Sleep, Mini-Bar & Sync Offset",
           "天の川風景テーマ、声量10割ダイレクト開放、最終音量0〜250%無歪みゲイン、Smart Sleep超軽量エンジン、📌配信ミニバー、±300ms音ズレ補正、裏ホットキー、歌唱表現4種を搭載したv5.5世代です。",
           "v5.5 Milky Way flagship suite: 100% Vocal Dynamics mode, 0-250% clean Output Volume, Smart Sleep ultra-light engine, Streaming Mini-Bar, +/-300ms Sync Offset & Global Hotkeys.",
           "assets/styles-5.0.0.png", 0, true, 18, 0, 6 },
 
-        { 15, 541, "v5.4.1",
+        { 16, 541, "v5.4.1",
           "カスタムSE 4枠ポン出し・1080pスリム総合画面＆配信安定化",
           "Custom 4-Slot SE Pads, 1080p Decluttered Overview & Stability",
           "黄昏グラデーション景観と自作音源（.wav/.mp3/.flac/.ogg/.aiff）をセットできるカスタムSE 4枠パッド＆1080p整理済み総合画面世代。v5.5以降の配信ミニバー・音ズレ補正・歌唱表現4種を休止します。",
           "Twilight vista, custom 4-slot user SE pads, and decluttered 1080p overview generation. Pauses v5.5+ Mini-Bar, Sync Offset, Tail Vibrato, Vowel Align & Mix Bridge.",
           "assets/styles-5.0.0.png", 0, true, 16, 0, 6 },
 
-        { 16, 540, "v5.4.0",
+        { 17, 540, "v5.4.0",
           "総合画面すっきり整理・自作音源SEパッド＆操作レスポンス高速化",
           "Decluttered Overview, Custom Audio SE Pads & Fast UI Response",
           "深海ラグーン景観と情報密度を見直して見やすく整理した総合画面・自作音源SEポン出しパッド世代。v5.5の後発歌唱表現DSP（語尾ビブラート・母音統一・発音グルーヴ・ミックス接続）は完全スリープします。",
           "Deep Lagoon vista & streamlined overview layout with custom user SE pads and cached backdrop rendering. Post-v5.4 vocal expression DSP sleeps at 0 CPU.",
           "assets/styles-5.0.0.png", 0, true, 17, 0, 6 },
 
-        { 17, 530, "v5.3.0",
+        { 18, 530, "v5.3.0",
           "アップワード空気感・ピッチスイートスポット＆歌い手返しモニター",
           "Upward Air Shimmer, Pitch Sweet-Spot & Singer Cue Monitor",
           "夜明けオペラ景観、小声の息遣いを艶やかに持ち上げるアップワード空気感、心地よいピッチ補正スイートスポット、歌い手専用返しモニター世代。v5.4以降のカスタムSE枠・v5.5表現DSPを休止します。",
           "Opera dusk vista, Upward Air shimmer, musical Pitch Sweet-Spot tuning, and Singer Cue Monitor generation. Pauses v5.4+ Custom SE slots and v5.5 expression DSP.",
           "assets/styles-5.0.0.png", 0, true, 15, 0, 6 },
 
-        { 18, 520, "v5.2.0",
+        { 19, 520, "v5.2.0",
           "部屋反響カット・ブレス整音・BGM歌抜け＆自動ボーカルライダー",
           "Room De-Reverb, Breath Tamer, BGM Unmask & Auto Vocal Rider",
           "ミント・クチュールステージ配色と宅録の部屋鳴りを抑える反響カット、ブレス整音、カラオケBGM帯域アンマスク＆BGM連動ボーカルライダー世代。v5.3以降のアップワード空気感・返しモニター以降を休止します。",
           "Mint Couture Stage & Room De-Reverb, Breath Control, BGM Spectral Unmasking & BGM-linked Vocal Rider generation. Pauses v5.3+ Upward Air & Singer Cue.",
           "assets/styles-5.0.0.png", 0, true, 12, 1, 2 },
 
-        { 19, 510, "v5.1.0",
+        { 20, 510, "v5.1.0",
           "4大名機マイクモデリング・サビ自動検知＆18種ハモリ拡張",
           "4 Legendary Studio Mic Models, Auto-Chorus & 18-Mode Harmony",
           "ノワール・ステージ配色、U87/C800G/SM7B/251の名機マイクモデリング、サビ自動検知ディレクター、18種ユニゾン＆ボイチェンクイックスタジオ世代。v5.2以降の部屋反響カット・BGM連動系を休止します。",
           "Noir Stage, 4 legendary studio mic models, Auto-Chorus Director, 18-mode harmony & Voice Changer Quick Studio. Pauses v5.2+ De-Reverb & BGM Unmask.",
           "assets/styles-5.0.0.png", 0, true, 11, 1, 2 },
 
-        { 20, 500, "v5.0.0",
+        { 21, 500, "v5.0.0",
           "星空・海5景・3軸60種パレット・タッチ対応・サビ盛＆ライブSE",
           "Sky/Sea 5 Vistas, 3-Axis 60-Preset Palette, Touch & Live SE",
           "星空・海5景テーマ、3軸直交プリセット60種、指上特大ルーペ、1クリックサビ盛り、4種ライブSE、実測IR残響世代。v5.1以降のマイクモデリング＆サビ自動検知を休止します。",
           "5 Sky/Sea themes, 60 orthogonal 3-axis presets, touch loupe, manual Chorus Boost, Live SE pads, and IR reverb. Pauses v5.1+ Mic Modeler & Auto-Chorus.",
           "assets/styles-5.0.0.png", 0, true, 14, 0, 6 },
 
-        { 21, 490, "v4.9.0",
+        { 22, 490, "v4.9.0",
           "星空・海・黄昏 5景コレクション＆天球ガラスオーブ",
           "Sky, Ocean & Dusk 5 Vistas & Celestial Glass Orb",
           "天球ガラスオーブ＆アストロラーベ金環ダイヤルと星空・深海5景テーマ世代。v5.0以降のサビブースト・ライブSEパッド・フッタードックを休止します。",
           "Celestial glass orb & astrolabe gold dials with 5 sky/ocean themes. Pauses v5.0+ Chorus Boost & Live SE dock.",
           "assets/styles-4.9.0.png", 0, true, 14, 0, 6 },
 
-        { 22, 480, "v4.8.0",
+        { 23, 480, "v4.8.0",
           "歌枠ステージスタジオ（BGM・完パケ録音・声質診断）",
           "Stage Studio (BGM Player, FullMix WAV Rec & AI Voice Target)",
           "オーロラ・ティール Argon Cockpit 総合画面にBGMプレイヤー・30秒さかのぼり録音・5秒声質ターゲット診断を搭載した配信特化世代です。",
           "Aurora teal Argon Cockpit overview with BGM player, 30s retroactive WAV recording, and 5s AI voice target diagnosis.",
           "interface-compatibility-4.8.0.png", 0, true, 4, 0, 0 },
 
-        { 23, 460, "v4.6.0",
+        { 24, 460, "v4.6.0",
           "Argon 2D声質重力オーブ＆4種類の総合画面構成",
           "Argon 2D Voice Gravity Orb & 4 Overview Architectures",
           "2D声質重力オーブ（倍音・声芯・空気・立体）と4種類の画面構成（コックピット/ライバー/ラック/クラシック）が確立された世代です。",
           "2D Voice Gravity Orb (Velvet/Focus/Silk/Halo) and 4 switchable overview architectures.",
           "overview-ja-4.6.0.png", 0, true, 0, 0, 0 },
 
-        { 24, 440, "v4.4.0",
+        { 25, 440, "v4.4.0",
           "クチュール・コスメ 5色＆Vライバーステージ",
           "Couture Cosmetics 5 Palettes & V-Liver Stage",
           "女性Vライバー・歌い手向けのクチュール5色パレットと宝石ダイヤル・12連マカロンリボンを搭載した華やかな総合画面世代です。",
           "Couture Cosmetics 5 color palettes, jewel dials, and 12-dial ribbon tailored for V-Livers and singers.",
           "assets/archive-ui/v4.4.0_liver_stage.png", 0, true, 5, 1, 2 },
 
-        { 25, 433, "v4.3.3",
+        { 26, 433, "v4.3.3",
           "3ステップ総合画面（オートミキサー＆実測部屋残響）",
           "3-Step Classic Overview (Auto-Mixer & Room IR Convolution)",
           "「1 整える・2 声をつくる・3 空間をつくる」の3カード総合画面と6種の部屋IR畳み込みリバーブ世代。Argon 4軸DSPは完全スリープします。",
           "Classic 3-card overview (Clean / Shape / Space) and 6 room IR spaces. Argon 4-axis DSP sleeps at 0 CPU.",
           "assets/archive-ui/v4.3.3_overview.png", 0, true, 0, 3, 10 },
 
-        { 26, 400, "v4.0.0",
+        { 27, 400, "v4.0.0",
           "初代オーバービュー総合画面＆1クリックととのえる",
           "First-Gen Overview Screen & 1-Click Auto-Setup",
           "総合画面が初めて登場した記念すべき v4.0 世代。上部に大型チューナー、下部に3カードを並べたクラシック構成で軽快に動作します。",
           "The original v4.0 Overview generation with large top tuner, 3-card layout, and lightweight DSP.",
           "assets/archive-ui/v4.2.0_overview.png", 0, true, 0, 3, 10 },
 
-        { 27, 310, "v3.1.0",
+        { 28, 310, "v3.1.0",
           "「音のとおり道」左列常設＆詳細3列スタジオ画面",
           "Signal Path Rail & 3-Column Studio Detail View",
           "左端に「音のとおり道」8モジュール列を常設した詳細3列レイアウト世代。「つぶさない」保護・自動ノイズ再学習・アコギピック抑制を搭載。",
           "3-column detail layout with the 8-module Signal Path Rail, Anti-Crush guard, and auto noise re-learn.",
           "assets/archive-ui/v4.3.3_detail.png", 1, true, 0, 0, 7 },
 
-        { 28, 240, "v2.4.0",
+        { 29, 240, "v2.4.0",
           "かんたん1列モード（10秒おまかせ設定＋よく使う7ツマミ）",
           "Easy 1-Row Mode (10s Auto-Setup + 7 Essential Knobs)",
           "初めてでも迷わず触れる「かんたんモード」世代。10秒おまかせ設定・大型チューナー・よく使う7ツマミだけに絞った超低負荷レイアウトです。",
           "Easy 1-row mode with 10s Auto-Setup, large pitch tuner, and 7 essential giant knobs.",
           "assets/archive-ui/v2.4.0_simple.png", 1, false, 0, 0, 7 },
 
-        { 29, 200, "v2.0.0",
+        { 30, 200, "v2.0.0",
           "エモート表現（息・エモ・サビリフト）＆伝統2列詳細画面",
           "Emote Expression (Breath/Emo/Chorus Lift) & 2-Column UI",
           "左列「音のとおり道」以前の伝統的な2列詳細画面。息・エモ・サビリフト・ピッチ補正・5人ユニゾンまでの構成で軽快に動作します。",
           "Classic 2-column detail UI with Breath/Emo/Chorus Lift, Auto-Tune, and 5-Voice Unison.",
           "assets/archive-ui/v1.9.0_standard.png", 1, true, 0, 0, 7 },
 
-        { 30, 170, "v1.7.0",
+        { 31, 170, "v1.7.0",
           "ゆるふわパステル＆機械式ギア2列画面",
           "Yuru-Kawa Pastel & Mechanical Gear 2-Column UI",
           "大人気の「ゆるふわ」パステル配色と機械式デュアルギアツマミ・右下のジュースサーバーが登場した2列世代。ピッチ補正・ユニゾン休止で超低負荷。",
           "Beloved Yuru-Kawa pastel theme with dual-gear knobs and corner dispenser in a 2-column layout. Very low CPU.",
           "assets/archive-ui/v1.7.0_yurufuwa.png", 1, true, 1, 1, 7 },
 
-        { 31, 130, "v1.3.0",
+        { 32, 130, "v1.3.0",
           "ダーク・ネイビー2列スタジオ＆スマート動的EQ",
           "Dark Navy 2-Column Studio & Smart Dynamic EQ",
           "ダーク・ネイビー配色と3バンド手動/自動スマート動的EQが確立された初期2列スタジオ世代。基本ストリップのみで極小CPU負荷で動作します。",
           "Early 2-column dark navy studio UI with 3-band Smart Dynamic EQ and core vocal strip at minimal CPU load.",
           "assets/archive-ui/v1.3.0_ui.png", 1, true, 20, 2, 9 },
 
-        { 32, 100, "v1.0.0",
+        { 33, 100, "v1.0.0",
           "初代 クリーム・フラット1列縦積み（原点・最軽量モード）",
           "Original Cream Flat 1-Column Stack (Origin & Ultra-Light)",
           "記念すべき初代 VocalGzzio v1.0.0！明るいクリーム背景・フラットリングダイヤル・基本18ツマミ縦積み構成。後発DSPを全休止し最軽量で動作します。",
@@ -13427,8 +13874,8 @@ void VocalGzzioContent::applyLegacyVersion (int versionId, bool keepEcoGate)
     tuner.resized();
 
     const juce::String msg = (spec.id == 0)
-        ? language->T ("最新 v6.9.0 Obsidian Acoustic Console（起動0秒音質ロック・無変調シルクノイズ純化・防音室浄化・特別版BNモード）に戻しました。",
-                       "Restored latest v6.9.0 Obsidian Acoustic Console (Startup Zero-Drift Lock, Silky Anti-Shafu Denoise, Booth De-Box & Special BN Mode).")
+        ? language->T ("最新 v7.0.0（真・超軽量DSP連動・ゆるふわUI完全復活・統一5画面・左列ホバー連動・世界10言語対応）に戻しました。",
+                       "Restored latest v7.0.0 (True Ultra-Lite DSP, Yurufuwa Pastel UI Revival, Unified 5-Screen Nav, Hover Spotlight & 10 Languages).")
         : (language->T ("歴代バージョン再現: ", "Recalled Legacy Version: ")
            + juce::String (spec.verTag) + " — "
            + juce::String::fromUTF8 (language->english ? spec.titleEn : spec.titleJa)
@@ -13459,7 +13906,7 @@ public:
                                      ownerContent.processor.getLegacyVersionId()))
     {
         setComponentID ("legacyVersionPopup");
-        setSize (1260, 704);
+        setSize (1260, 738);
         loadPreviewOnDemand (inspectedId, true);
     }
 
@@ -13511,8 +13958,8 @@ public:
 
         g.setColour (kGold);
         g.setFont (GzzioLnF::uiFont (20.0f, true));
-        g.drawFittedText (language->T ("歴代バージョン呼び出し・世代タイムマシン (v1.0.0 〜 v6.9.0)",
-                                       "Legacy Version Time Machine (v1.0.0 - v6.9.0)"),
+        g.drawFittedText (language->T ("歴代バージョン呼び出し・世代タイムマシン (v1.0.0 〜 v7.0.0)",
+                                       "Legacy Version Time Machine (v1.0.0 - v7.0.0)"),
                           { hdr.getX() + 14, hdr.getY() + 2, 540, 24 },
                           juce::Justification::centredLeft, 1, 0.88f);
 
@@ -13544,15 +13991,15 @@ public:
                  ecoOn ? language->T ("世代別省負荷ゲート: ON", "Era Eco-Gate: ON")
                        : language->T ("世代別省負荷ゲート: OFF", "Era Eco-Gate: OFF"));
         drawBtn (latestBtnRect, kCyan, owner.processor.getLegacyVersionId() == 0,
-                 language->T ("↺ 最新 v6.9.0 へ", "↺ Latest v6.9.0"));
+                 language->T ("↺ 最新 v7.0.0 へ", "↺ Latest v7.0.0"));
         drawBtn (closeBtnRect, kSalmon, false,
                  language->T ("✕ 閉じる", "✕ Close"));
 
-        // ---- 2. 左カラム：全32世代カード一覧（3列×11段、動的rowHで文字はみ出しゼロ設計） ----
+        // ---- 2. 左カラム：全34世代カード一覧（3列×12段、動的rowHで文字はみ出しゼロ設計） ----
         const int leftX   = 16, leftY = 66, leftW = 616;
         const int colW    = (leftW - 16) / 3;
         const int numRows = (VocalGzzioContent::kLegacyVersionCount + 2) / 3;
-        const int rowH    = (numRows >= 11) ? 53 : ((numRows >= 10) ? 56 : 60);
+        const int rowH    = (numRows >= 12) ? 50 : ((numRows >= 11) ? 53 : 56);
         const int gapY    = 4;
         const int activeId = owner.processor.getLegacyVersionId();
 
@@ -14812,6 +15259,8 @@ VocalGzzioEditor::VocalGzzioEditor (VocalGzzioProcessor& p)
                                  || getTestEnv ("GZ_ADV").isNotEmpty()
                                  || getTestEnv ("GZ_ARCH").isNotEmpty()
                                  || getTestEnv ("GZ_LITE").isNotEmpty()
+                                 || getTestEnv ("GZ_LANG").isNotEmpty()
+                                 || getTestEnv ("GZ_HOVER_MOD").isNotEmpty()
                                  || getTestEnv ("GZ_SEASON").isNotEmpty()
                                  || getTestEnv ("GZ_LEGACY_VER").isNotEmpty()
                                  || getTestEnv ("GZ_MINIBAR").isNotEmpty();
@@ -14886,11 +15335,15 @@ VocalGzzioEditor::VocalGzzioEditor (VocalGzzioProcessor& p)
         if (const auto av = getTestEnv ("GZ_ADV"); av.isNotEmpty())     // test hook: force advanced mode
             advQ = av.getIntValue();
         content.restoreUiState (advQ, tabQ, rail, theme);
+        if (prefs != nullptr && prefs->containsKey ("ui_lang"))
+            content.setGlobalLanguage (prefs->getIntValue ("ui_lang", 0), prefs->getIntValue ("ui_lang", 0) != 0);
+        if (const auto lg = getTestEnv ("GZ_LANG"); lg.isNotEmpty())
+            content.setGlobalLanguage (lg.getIntValue(), true);
         if (getTestEnv ("GZ_THEME").isEmpty() && prefs != nullptr && prefs->containsKey ("ui_arch"))
             content.setOverviewLayoutMode (prefs->getIntValue ("ui_arch", 0), true);
         if (const auto ar = getTestEnv ("GZ_ARCH"); ar.isNotEmpty())
             content.setOverviewLayoutMode (ar.getIntValue(), true);
-        if (prefs != nullptr && prefs->getBoolValue ("ui_lite", false))
+        if (p.getDawLiveEcoMode() || (prefs != nullptr && prefs->getBoolValue ("ui_lite", false)))
             content.setLiteMode (true);
         if (const auto lt = getTestEnv ("GZ_LITE"); lt.isNotEmpty())
             content.setLiteMode (lt.getIntValue() != 0);
@@ -14937,10 +15390,10 @@ VocalGzzioEditor::VocalGzzioEditor (VocalGzzioProcessor& p)
                     prefs->setValue ("ui_arch", 4);
                     prefs->setValue ("ui_overview", true);
                     prefs->setValue ("ui_legacy_ver", 0);
-                    prefs->setValue ("ui_legacy_era", 690);
+                    prefs->setValue ("ui_legacy_era", 700);
                     prefs->saveIfNeeded();
                 }
-                p.setLegacyVersionState (0, 690);
+                p.setLegacyVersionState (0, 700);
                 content.setThemeMode (0);
                 content.setOverview (true);
                 content.setOverviewLayoutMode (4, true);
@@ -14968,25 +15421,27 @@ VocalGzzioEditor::VocalGzzioEditor (VocalGzzioProcessor& p)
         }
         else if (prefLegacyVer <= 0 && p.getLegacyVersionId() == 0)
         {
-            // v6.9.0: 旧移行フラグで ui_legacy_ver=0 のまま ui_legacy_era=630 等が残っていた環境を最新 690 へ確実に正規化
-            p.setLegacyVersionState (0, 690);
-            if (prefs != nullptr && ! hasTestEnvOverride && prefs->getIntValue ("ui_legacy_era", 690) != 690)
+            p.setLegacyVersionState (0, 700);
+            if (prefs != nullptr && ! hasTestEnvOverride && prefs->getIntValue ("ui_legacy_era", 700) != 700)
             {
-                prefs->setValue ("ui_legacy_era", 690);
+                prefs->setValue ("ui_legacy_era", 700);
                 prefs->saveIfNeeded();
             }
         }
         if (prefs != nullptr && prefs->containsKey ("ui_legacy_eco"))
             p.setLegacyEcoGate (prefs->getIntValue ("ui_legacy_eco", 1) != 0);
 
+        // v7.0.0: VST3プロジェクトXMLで過去バージョン(p.getLegacyVersionId() > 0)が保存されていた場合は、
+        // グローバルprefsの ui_legacy_ver=0 に上書きさせず、そのトラック固有の過去バージョンUIを最優先で復元する！
         if (const auto lv = getTestEnv ("GZ_LEGACY_VER"); lv.isNotEmpty())
             content.applyLegacyVersion (lv.getIntValue(), true);
-        else if (prefLegacyVer > 0)
-            content.applyLegacyVersion (prefLegacyVer, true);
-        else if (prefLegacyVer == 0 && p.getLegacyVersionId() > 0)
-            content.applyLegacyVersion (0, true);
         else if (p.getLegacyVersionId() > 0)
             content.applyLegacyVersion (p.getLegacyVersionId(), true);
+        else if (prefLegacyVer > 0)
+            content.applyLegacyVersion (prefLegacyVer, true);
+
+        if (const auto hm = getTestEnv ("GZ_HOVER_MOD"); hm.isNotEmpty())
+            content.setHoveredRailModuleForTest (hm.getIntValue());
     }
 
     // ---- v1.4.0 / v5.9.0: 初期復元完了後にのみUI状態保存コールバックを接続（GZ_THEME=3等のテスト環境変数がユーザー設定を上書きするのを完全防止） ----
@@ -15006,7 +15461,7 @@ VocalGzzioEditor::VocalGzzioEditor (VocalGzzioProcessor& p)
         if (prefs != nullptr && ! hasTestEnvOverride)
         {
             prefs->setValue (key, val);
-            if (key.startsWith ("ui_legacy") || key == "ui_theme" || key == "ui_overview"
+            if (key.startsWith ("ui_legacy") || key == "ui_theme" || key == "ui_overview" || key == "ui_lang" || key == "ui_lite"
                 || key == "ui_advanced" || key == "ui_arch" || key == "ui_decor_art_v580" || key == "ui_update_check")
                 prefs->saveIfNeeded();
         }
