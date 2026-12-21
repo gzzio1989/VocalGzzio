@@ -610,11 +610,11 @@ int main()
     {
         check (VocalGzzioContent::kLegacyVersionCount >= 34
                && VocalGzzioContent::getLegacyVersionSpec (0).era >= 700
-               && juce::String (VocalGzzioContent::getLegacyVersionSpec (1).verTag) == "v6.9.0"
-               && VocalGzzioContent::getLegacyVersionSpec (1).era == 690
+               && juce::String (VocalGzzioContent::getLegacyVersionSpec (2).verTag) == "v6.9.0"
+               && VocalGzzioContent::getLegacyVersionSpec (2).era == 690
                && juce::String (VocalGzzioContent::getLegacyVersionSpec (VocalGzzioContent::kLegacyVersionCount - 1).verTag) == "v1.0.0"
                && VocalGzzioContent::getLegacyVersionSpec (VocalGzzioContent::kLegacyVersionCount - 1).era == 100,
-               "v6.9.0/v7.0.0 Exposes all 34 generations (v1.0.0 .. v7.0.0) preserving v6.9.0 at slot 1 and v1.0.0 at final slot");
+               "v6.9.0+ Exposes all historical generations preserving v6.9.0 and v1.0.0 at final slot");
 
         VocalGzzioProcessor procUi;
         procUi.prepareToPlay (48000.0, 256);

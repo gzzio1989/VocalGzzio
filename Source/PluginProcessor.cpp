@@ -42,7 +42,7 @@ VocalGzzioProcessor::VocalGzzioProcessor()
     if (gz::isTestDataIsolated())
     {
         legacyVersionId.store  (0,    std::memory_order_relaxed);
-        legacyVersionEra.store (700,  std::memory_order_relaxed);
+        legacyVersionEra.store (800,  std::memory_order_relaxed);
         legacyEcoGate.store    (true, std::memory_order_relaxed);
     }
    #endif
@@ -170,6 +170,7 @@ void VocalGzzioProcessor::applyProSingingInitialSetup()
 void VocalGzzioProcessor::resetExtendedLiveStates() noexcept
 {
     padWahAmt.store             (0.0f,  std::memory_order_relaxed);
+    padTargetSlot.store         (2,     std::memory_order_relaxed);
     padAmbientActive.store      (false, std::memory_order_relaxed);
     padRewriteDelayActive.store (false, std::memory_order_relaxed);
     padPingPongActive.store     (false, std::memory_order_relaxed);
@@ -2691,7 +2692,7 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
     // 🕰️ 世代タイムマシン・省負荷ゲート: 旧バージョンが選ばれているときは、
     // その世代以降に追加されたDSPステージを丸ごと休止させて当時の軽快なCPU負荷を再現する。
     const int   eraNow  = (legacyEcoGate.load (std::memory_order_relaxed) && legacyVersionId.load (std::memory_order_relaxed) > 0)
-                              ? legacyVersionEra.load (std::memory_order_relaxed) : 700;
+                              ? legacyVersionEra.load (std::memory_order_relaxed) : 800;
     const bool  dawEcoNow = dawLiveEcoMode.load (std::memory_order_relaxed)
                          && ! selfTestRunning.load (std::memory_order_relaxed);
     const bool  crushOn = (eraNow >= 300) && (apvts.getRawParameterValue ("crush_on")->load() > 0.5f);
@@ -9620,19 +9621,19 @@ void VocalGzzioProcessor::applyStateXml (const juce::XmlElement& xml)
 
             if (auto* lv = xml.getChildByName ("LEGACY_VER"))
             {
-                static constexpr int kEraMap[34] = { 700, 690, 680, 670, 660, 650, 640, 630, 620, 610, 600, 590, 580, 570, 560, 550, 541, 540, 530, 520, 510, 500, 490, 480, 460, 440, 433, 400, 310, 240, 200, 170, 130, 100 };
+                static constexpr int kEraMap[35] = { 800, 700, 690, 680, 670, 660, 650, 640, 630, 620, 610, 600, 590, 580, 570, 560, 550, 541, 540, 530, 520, 510, 500, 490, 480, 460, 440, 433, 400, 310, 240, 200, 170, 130, 100 };
                 const int rawId     = lv->getIntAttribute ("id",  0);
-                int       loadedEra = juce::jlimit (100, 700, lv->getIntAttribute ("era", 700));
-                int       loadedId  = juce::jlimit (0, 33, rawId);
+                int       loadedEra = juce::jlimit (100, 800, lv->getIntAttribute ("era", 800));
+                int       loadedId  = juce::jlimit (0, 34, rawId);
                 if (rawId <= 0)
                 {
                     loadedId  = 0;
-                    loadedEra = 700; // 最新版(id=0)が選ばれていた場合は v7.0.0 (era=700) へ自然昇格
+                    loadedEra = 800; // 最新版(id=0)が選ばれていた場合は v8.0.0 (era=800) へ自然昇格
                 }
                 else if (lv->hasAttribute ("era"))
                 {
-                    // 旧構成で保存されたプロジェクトも era 番号から現在の34世代IDへ正確にマッピングする
-                    for (int i = 1; i < 34; ++i)
+                    // 旧構成で保存されたプロジェクトも era 番号から現在の35世代IDへ正確にマッピングする
+                    for (int i = 1; i < 35; ++i)
                     {
                         if (kEraMap[i] == loadedEra)
                         {
@@ -9652,7 +9653,7 @@ void VocalGzzioProcessor::applyStateXml (const juce::XmlElement& xml)
             else if (gz::isTestDataIsolated())
             {
                 legacyVersionId.store  (0,    std::memory_order_relaxed);
-                legacyVersionEra.store (700,  std::memory_order_relaxed);
+                legacyVersionEra.store (800,  std::memory_order_relaxed);
                 legacyEcoGate.store    (true, std::memory_order_relaxed);
             }
 

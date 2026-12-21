@@ -543,6 +543,43 @@ bool VocalGzzioContent::handleOverviewMouseDown (juce::Point<int> pt)
     if (overviewLayoutMode == 4)
         return handleVividHeroMouseDown (pt);
 
+    // v8.0.0: 14ノブ画面（overviewLayoutMode == 0..3）右上の統一5画面ナビゲーションバー直通クリック
+    if (processor.getLegacyVersionId() == 0)
+    {
+        for (int ti = 0; ti < 4; ++ti)
+        {
+            if (! ovNavTabRects[(size_t) ti].isEmpty() && ovNavTabRects[(size_t) ti].expanded (1, 3).contains (pt))
+            {
+                if (ti == 0)
+                {
+                    if (themeMode == 1 || themeMode == 8) setThemeMode (0);
+                    setOverviewLayoutMode (4, true);
+                    setOverview (true);
+                }
+                else if (ti == 1)
+                {
+                    setOverview (false);
+                    setAdvanced (false);
+                }
+                else if (ti == 2)
+                {
+                    yuruNight = (themeMode == 1) ? true : ((themeMode == 8) ? false : yuruNight);
+                    setThemeMode (yuruNight ? 8 : 1);
+                    setOverviewLayoutMode (4, true);
+                    setOverview (true);
+                }
+                else if (ti == 3)
+                {
+                    setOverviewLayoutMode (0, true);
+                    setOverview (true);
+                }
+                resized();
+                repaint();
+                return true;
+            }
+        }
+    }
+
     if (! vividReturnPillRect.isEmpty() && vividReturnPillRect.expanded (2, 3).contains (pt))
     {
         if (processor.getLegacyVersionId() > 0)
@@ -1836,9 +1873,12 @@ void VocalGzzioContent::refreshOverviewText()
         finishPresetBox.addItem (juce::String::fromUTF8 (language->english ? gzzio::kFinishPresets[i].nameEn : gzzio::kFinishPresets[i].name), i + 1);
     finishPresetBox.setTextWhenNothingSelected (language->T ("仕上がりを選ぶ", "Choose a finish"));
     finishPresetBox.setSelectedId (selected > 0 ? selected : (finishPresetIndex >= 0 ? finishPresetIndex + 1 : 0), juce::dontSendNotification);
-    overviewDetails.setButtonText (language->T ("詳細調整", "All controls"));
+    const bool isModernLatest = (processor.getLegacyVersionId() == 0);
+    overviewDetails.setButtonText (isModernLatest ? language->T ("🔧 詳細", "Detail")
+                                                  : language->T ("詳細調整", "All controls"));
     overviewDetails.setTooltip (language->T ("すべてのモジュールと細かいパラメータを一覧できる詳細画面を開きます。", "Open the detailed view with all modules and fine controls."));
-    overviewReturn.setButtonText (language->T ("総合画面", "Overview"));
+    overviewReturn.setButtonText (isModernLatest ? language->T ("◀ メイン", "◀ Main")
+                                                 : language->T ("総合画面", "Overview"));
     overviewReturn.setTooltip (language->T ("主要な操作を1画面にまとめた総合画面へ戻ります。", "Return to the main overview screen."));
     overviewPitch.setButtonText (language->T ("音程・ハモリ", "Pitch & harmony"));
     overviewPitch.setTooltip (language->T ("ピッチ補正のキー設定、ハモリの種類、ボイス変換の詳細設定を開きます。", "Open detailed key/scale settings for pitch correction, harmony and voice changer."));
@@ -1956,6 +1996,7 @@ void VocalGzzioContent::resizedOverview()
     for (auto& r : coutureSwatchRects) r = {};
     for (auto& r : accessPillRects) r = {};
     for (auto& r : archPillRects) r = {};
+    for (auto& r : ovNavTabRects) r = {};
     litePillRect = {};
     vividReturnPillRect = {};
 
@@ -1970,7 +2011,7 @@ void VocalGzzioContent::resizedOverview()
     Knob* const outKnob = isClassicV4 ? &makeupK : &outVolK;
     if (latestUpdateTag.isNotEmpty())
         overviewUpdateRect = { 176, 10, 56, 21 };
-    else if (! isClassicV4 && ! gz::isTestDataIsolated())
+    else if (! isClassicV4 && processor.getLegacyVersionId() > 0 && ! gz::isTestDataIsolated())
         vividReturnPillRect = { 174, 10, 56, 21 };
 
     // ---- 1段目: ロゴ・4種ワークスペース配置ピル・軽量ピル・中央寄せ/MONOピル・外部出力(SYNCROOM)ピル・遅延バッジ・ナビツールバー ----
@@ -2012,15 +2053,37 @@ void VocalGzzioContent::resizedOverview()
             latBadgeArea   = { 572, 20, 88, 34 };
         }
 
-        auto toolbar = juce::Rectangle<int> (790, 18, w - edge - 790, buttonH);
-        loadButton     .setBounds (toolbar.removeFromRight (68));  toolbar.removeFromRight (4);
-        saveButton     .setBounds (toolbar.removeFromRight (68));  toolbar.removeFromRight (4);
-        sizePopBtn     .setBounds (toolbar.removeFromRight (128)); toolbar.removeFromRight (4);
-        overviewDetails.setBounds (toolbar.removeFromRight (102)); toolbar.removeFromRight (4);
-        tuningPopBtn   .setBounds (toolbar.removeFromRight (96));  toolbar.removeFromRight (4);
-        overviewPitch  .setBounds (toolbar.removeFromRight (116)); toolbar.removeFromRight (4);
-        checkupButton  .setBounds (toolbar.removeFromRight (78));  toolbar.removeFromRight (4);
-        miniBarButton  .setBounds (toolbar.removeFromRight (82));
+        if (processor.getLegacyVersionId() == 0)
+        {
+            // v8.0.0: 14ノブ画面にも全画面共通の『統一5画面ナビゲーションバー（🎛メイン / ★かんたん / 🌸ゆるふわ / 🎚14ノブ / 🔧詳細）』を右上に常設！
+            int ux = 790;
+            const int uy = 20, uh = 34;
+            miniBarButton .setBounds (ux, uy, 54, uh); ux += 54 + 3;
+            checkupButton .setBounds (ux, uy, 60, uh); ux += 60 + 3;
+            overviewPitch .setBounds (ux, uy, 68, uh); ux += 68 + 3;
+            tuningPopBtn  .setBounds (ux, uy, 58, uh); ux += 58 + 3;
+            sizePopBtn    .setBounds (ux, uy, 72, uh); ux += 72 + 3;
+            saveButton    .setBounds (ux, uy, 42, uh); ux += 42 + 3;
+            loadButton    .setBounds (ux, uy, 42, uh);
+
+            ovNavTabRects[0] = { 1210, uy, 66, uh }; // 🎛 メイン
+            ovNavTabRects[1] = { 1278, uy, 70, uh }; // ★ かんたん
+            ovNavTabRects[2] = { 1350, uy, 72, uh }; // 🌸 ゆるふわ
+            ovNavTabRects[3] = { 1424, uy, 66, uh }; // 🎚 14ノブ (現在地)
+            overviewDetails  .setBounds (1492, uy, 64, uh); // 🔧 詳細
+        }
+        else
+        {
+            auto toolbar = juce::Rectangle<int> (790, 18, w - edge - 790, buttonH);
+            loadButton     .setBounds (toolbar.removeFromRight (68));  toolbar.removeFromRight (4);
+            saveButton     .setBounds (toolbar.removeFromRight (68));  toolbar.removeFromRight (4);
+            sizePopBtn     .setBounds (toolbar.removeFromRight (128)); toolbar.removeFromRight (4);
+            overviewDetails.setBounds (toolbar.removeFromRight (102)); toolbar.removeFromRight (4);
+            tuningPopBtn   .setBounds (toolbar.removeFromRight (96));  toolbar.removeFromRight (4);
+            overviewPitch  .setBounds (toolbar.removeFromRight (116)); toolbar.removeFromRight (4);
+            checkupButton  .setBounds (toolbar.removeFromRight (78));  toolbar.removeFromRight (4);
+            miniBarButton  .setBounds (toolbar.removeFromRight (82));
+        }
 
         // ---- 2段目: 仕上がり・音の種類・ワンクリック自動設定・A/B比較・歌枠⇄雑談MC・5秒試聴・咳ミュート・BGM録音診断・原音比較・初期化 ----
         const int barY = 72, barH = 40;
@@ -2181,7 +2244,7 @@ void VocalGzzioContent::resizedOverview()
                 overviewSectionPower[(size_t) i].setBounds (c.getRight() - 210, c.getY() + 10, 72, 34);
             }
 
-            grid (juce::Rectangle<int> (overviewOutput.getRight() - 224, overviewOutput.getY() + 38, 214, overviewOutput.getHeight() - 42),
+            grid (juce::Rectangle<int> (overviewOutput.getRight() - 224, overviewOutput.getY() + 44, 214, overviewOutput.getHeight() - 48),
                   { &inGainK, outKnob }, 2);
             celestialArc (overviewCards[0].reduced (10).withTrimmedTop (120), &denoiseK, &gate, &lowCut, &mudK);
             celestialArc (overviewCards[1].reduced (12).withTrimmedTop (120), &comp2K, &deessK, &presenceK, &warmthK);
@@ -2216,8 +2279,8 @@ void VocalGzzioContent::resizedOverview()
                 overviewSectionPower[(size_t) i].setBounds (c.getRight() - 210, c.getY() + 10, 72, 34);
             }
 
-            // 右上 Telemetry の右半分に入出力ノブ2基、左半分に5chメーター
-            grid (juce::Rectangle<int> (overviewOutput.getRight() - 224, overviewOutput.getY() + 42, 214, overviewOutput.getHeight() - 48),
+            // 右上 Telemetry の右半分に入出力ノブ2基、左半分に5chメーター（ヘッダー線との余白を確保）
+            grid (juce::Rectangle<int> (overviewOutput.getRight() - 224, overviewOutput.getY() + 48, 214, overviewOutput.getHeight() - 52),
                   { &inGainK, outKnob }, 2);
             heroBay (overviewCards[0].reduced (14).withTrimmedTop (122), &denoiseK, &gate, &lowCut, &mudK);
             staggeredConsole (overviewCards[1].reduced (12).withTrimmedTop (122), &comp2K, &deessK, &presenceK, &warmthK);
@@ -2272,7 +2335,7 @@ void VocalGzzioContent::resizedOverview()
             x += wi + gap;
         }
 
-        grid (juce::Rectangle<int> (overviewOutput.getRight() - 220, overviewOutput.getY() + 44, 210, overviewOutput.getHeight() - 52),
+        grid (juce::Rectangle<int> (overviewOutput.getRight() - 220, overviewOutput.getY() + 50, 210, overviewOutput.getHeight() - 56),
               { &inGainK, outKnob }, 2);
         grid (overviewCards[0].reduced (10).withTrimmedTop (122), { &denoiseK, &gate, &lowCut, &mudK }, 4);
         grid (overviewCards[1].reduced (10).withTrimmedTop (122), { &comp2K, &deessK, &presenceK, &warmthK }, 4);
@@ -3355,7 +3418,48 @@ void VocalGzzioContent::paintOverview (juce::Graphics& dstG)
         {
             const bool cMute = processor.getCoughMute();
             drawHeaderPill (coughPillRect, cMute, cMute ? Palette::salmon : Palette::inkSoft,
-                            cMute ? language->T ("ミュート中", "MUTED") : language->T ("咳ミュート", "COUGH"));
+                            cMute ? language->T ("🔇消音中", "MUTED") : language->T ("🔇ミュート", "MUTE"));
+        }
+
+        // v8.0.0: 14ノブ画面・右上『統一5画面ナビゲーションドック』描画
+        if (processor.getLegacyVersionId() == 0 && ! ovNavTabRects[0].isEmpty())
+        {
+            const bool lightNav = (! nightTheme()) && Palette::panel.getPerceivedBrightness() > 0.55f;
+            const juce::Rectangle<float> navTray (1207.0f, 18.0f, 351.0f, 38.0f);
+            g.setColour (lightNav ? Palette::panel2.darker (0.04f) : juce::Colour (0xff0c111b));
+            g.fillRoundedRectangle (navTray, 8.0f);
+            g.setColour (lightNav ? Palette::panelLn : juce::Colour (0xff273449));
+            g.drawRoundedRectangle (navTray.reduced (0.5f), 8.0f, 1.0f);
+
+            const juce::String navLbls[4] = {
+                language->T ("🎛 メイン",   "🎛 Main"),
+                language->T ("★ かんたん", "★ Easy"),
+                language->T ("🌸 ゆるふわ", "🌸 Pastel"),
+                language->T ("🎚 14ノブ",   "🎚 14-Knob")
+            };
+            const juce::Colour navCols[4] = {
+                juce::Colour (0xffff8a2a),
+                Palette::green,
+                juce::Colour (0xfff47296),
+                juce::Colour (0xff38bdf8)
+            };
+            for (int ti = 0; ti < 4; ++ti)
+            {
+                const auto& tr = ovNavTabRects[(size_t) ti];
+                const auto tf = tr.toFloat();
+                const bool act = (ti == 3);
+                if (act)
+                {
+                    g.setColour (navCols[ti].withAlpha (lightNav ? 0.22f : 0.30f));
+                    g.fillRoundedRectangle (tf, 6.0f);
+                    g.setColour (navCols[ti]);
+                    g.drawRoundedRectangle (tf.reduced (0.5f), 6.0f, 1.5f);
+                    g.fillRoundedRectangle (tf.getX() + 10.0f, tf.getBottom() - 2.6f, tf.getWidth() - 20.0f, 2.0f, 1.0f);
+                }
+                g.setColour (act ? (lightNav ? Palette::ink : juce::Colours::white)
+                                 : (lightNav ? Palette::inkSoft : juce::Colour (0xffcbd5e1)));
+                fitText (g, navLbls[ti], tr.reduced (2, 0), juce::Justification::centred, 12.6f, true);
+            }
         }
 
         // [BGM・録音・診断] カラオケ伴奏・1クリックWAV録音・30秒さかのぼり・声質ターゲット診断ピル
@@ -4374,18 +4478,22 @@ void VocalGzzioContent::paintOverview (juce::Graphics& dstG)
                 g.setColour (Palette::ink);
                 g.drawEllipse (ox - 6.8f, oy - 6.8f, 13.6f, 13.6f, 1.35f);
 
-                // 下部 直感ガイドバー（難解なLUFS/dBTP専門記号を撤去し、寒色クール ◀▶ 暖色あたたか＆Lスティック/L3確定を明快表示）
-                if (argonPadRect.getHeight() >= 188)
+                // 下部 直感ガイドバー（v8.0.0: 左右軸ラベルとの二重被りを解消し、コントローラー未接続時はL3表記を出さない）
+                if (argonPadRect.getHeight() >= 196)
                 {
                     const bool l3Lk = processor.getPadL3Locked();
+                    const bool hasPadNow = curGamepadState.connected;
                     const juce::String hudTxt = l3Lk
-                        ? language->T ("★ L3 質感ロック中（再クリック／L3押し込みで解除）",
-                                       "★ L3 TEXTURE LOCKED (Click or press L3 to unlock)")
-                        : language->T ("◀ クール・澄み  |  ドラッグ / Lスティック (L3確定)  |  暖色・艶 ▶",
-                                       "◀ COOL / DRY  |  Drag or L-Stick (L3 Lock)  |  WARM / RICH ▶");
-                    const juce::Rectangle<int> hudRect (argonPadRect.getX() + 14,
-                                                        (int) (cy + ballR - 24.0f),
-                                                        argonPadRect.getWidth() - 28, 18);
+                        ? language->T ("★ 質感ロック中（クリックで解除）",
+                                       "★ TEXTURE LOCKED (Click to unlock)")
+                        : (hasPadNow
+                            ? language->T ("ドラッグ / Lスティック (L3確定) で4軸調整",
+                                           "Drag or L-Stick (L3 Lock) for 4-Axis Tone")
+                            : language->T ("中央ターゲットをドラッグして4方向バランス調整",
+                                           "Drag target to balance 4-axis vocal texture"));
+                    const juce::Rectangle<int> hudRect (argonPadRect.getX() + 16,
+                                                        argonPadRect.getBottom() - 42,
+                                                        argonPadRect.getWidth() - 32, 18);
                     g.setColour ((lightPad ? Palette::panel : Palette::bgBot).withAlpha (0.92f));
                     g.fillRoundedRectangle (hudRect.toFloat(), 5.5f);
                     g.setColour (l3Lk ? Palette::yellow : Palette::blue.withAlpha (0.72f));
@@ -5314,23 +5422,24 @@ void VocalGzzioContent::paintOverview (juce::Graphics& dstG)
             }
         }
 
-        // 四隅・上下のHUD軸ラベル
+        // 四隅・上下のHUD軸ラベル（v8.0.0: 左右ラベルを水平赤道 cy-10 に配置し、下部ステータス帯との文字被りを完全解消！）
         if (staticPass && (accessMode == 0 || accessMode == 2))
         {
             const bool compactPad = (argonPadRect.getWidth() < 240);
+            const int eqY = juce::roundToInt (cy - 10.0f);
             g.setColour (Palette::ink.withAlpha (0.92f));
             fitText (g, compactPad ? language->T ("◀倍音", "<VELV") : language->T ("◀ ベルベット", "< VELVET"),
-                     argonPadRect.withWidth (compactPad ? 62 : 94).withHeight (20).translated (6, (int) (padF.getHeight() - 40.0f)),
-                     juce::Justification::centredLeft, 14.0f, true);
+                     { argonPadRect.getX() + 5, eqY, compactPad ? 58 : 88, 20 },
+                     juce::Justification::centredLeft, 13.5f, true);
             fitText (g, compactPad ? language->T ("空気▶", "SILK>") : language->T ("シルク空気 ▶", "SILK AIR >"),
-                     argonPadRect.withX (argonPadRect.getRight() - (compactPad ? 68 : 100)).withWidth (compactPad ? 62 : 94).withHeight (20).translated (0, (int) (padF.getHeight() - 40.0f)),
-                     juce::Justification::centredRight, 14.0f, true);
+                     { argonPadRect.getRight() - (compactPad ? 63 : 93), eqY, compactPad ? 58 : 88, 20 },
+                     juce::Justification::centredRight, 13.5f, true);
             fitText (g, compactPad ? language->T ("▲ 声芯・近接", "^ FOCUS") : language->T ("▲ 声芯フォーカス・近接", "^ FOCUS & ASMR"),
                      argonPadRect.withHeight (20).withTrimmedLeft (8).withTrimmedRight (70).translated (0, 2),
-                     juce::Justification::centred, 14.0f, true);
+                     juce::Justification::centred, 13.5f, true);
             fitText (g, language->T ("▼ 3D立体ステージハロー", "v 3D STAGE HALO"),
                      argonPadRect.withY (argonPadRect.getBottom() - 21).withHeight (20).reduced (10, 0),
-                     juce::Justification::centred, 14.0f, true);
+                     juce::Justification::centred, 13.5f, true);
         }
 
         // ★ タブレット・タッチ操作対応：2Dオーブ右上の1タップ「↺ 0%」リセットピル
@@ -5774,13 +5883,13 @@ void VocalGzzioContent::paintOverview (juce::Graphics& dstG)
         const bool compactOutH = (overviewLayoutMode == 0 && overviewOutput.getHeight() <= 212);
         const int rowStep = isClassicV4 ? 22
                           : (overviewLayoutMode == 3) ? 16
-                          : compactOutH ? 25
-                          : (overviewLayoutMode == 0) ? 27
-                          : 31;
+                          : compactOutH ? 24
+                          : (overviewLayoutMode == 0) ? 26
+                          : 30;
         const int rowStartY = isClassicV4 ? 42
                             : (overviewLayoutMode == 3) ? 38
-                            : compactOutH ? 38
-                            : 40;
+                            : compactOutH ? 43
+                            : 45;
         const bool kawaiiMeters = (isLiverStyle || isYuruStyle);
 
         struct MeterRow { juce::String name; float norm; juce::String valTxt; juce::Colour col; bool levelZone; };
@@ -7263,35 +7372,37 @@ void VocalGzzioContent::paintOverview (juce::Graphics& dstG)
                 };
 
                 const int slot = processor.getPadTargetSlot();
+                const bool hasPadDock = curGamepadState.connected;
                 const int wahPct = juce::roundToInt (processor.getPadWahAmount() * 100.0f);
                 const int volPct = juce::roundToInt (processor.getOutputVolumePct());
                 const int revPct = juce::roundToInt (processor.apvts.getRawParameterValue ("revmix")->load());
                 const int hrmPct = juce::roundToInt (processor.apvts.getRawParameterValue ("jn_mix")->load());
+                const juce::String pfx = hasPadDock ? "L2/R2 " : "";
                 const juce::String slotTxt = (slot == 0)
-                    ? (language->T ("L2/R2 音量 ", "L2/R2 VOL ") + juce::String (volPct) + "%")
+                    ? (pfx + language->T ("表現:音量 ", "EXP:VOL ") + juce::String (volPct) + "%")
                     : (slot == 1)
-                        ? (language->T ("L2/R2 ワウ ", "L2/R2 WAH ") + juce::String (wahPct) + "%")
+                        ? (pfx + language->T ("表現:ワウ ", "EXP:WAH ") + juce::String (wahPct) + "%")
                         : (slot == 2)
-                            ? (language->T ("L2/R2 残響 ", "L2/R2 REV ") + juce::String (revPct) + "%")
-                            : (language->T ("L2/R2 ハモリ ", "L2/R2 HARM ") + juce::String (hrmPct) + "%");
+                            ? (pfx + language->T ("表現:残響 ", "EXP:REV ") + juce::String (revPct) + "%")
+                            : (pfx + language->T ("表現:ハモリ ", "EXP:HARM ") + juce::String (hrmPct) + "%");
                 const juce::Colour slotCol = (slot == 0) ? Palette::green
                                            : (slot == 1) ? Palette::yellow
                                            : (slot == 2) ? Palette::ice
                                                          : Palette::salmon;
 
-                drawPadBtn (padSlotPrevRect, false, Palette::blue, juce::String::fromUTF8 ("◀L1"), 12.2f);
+                drawPadBtn (padSlotPrevRect, false, Palette::blue, juce::String::fromUTF8 (hasPadDock ? "◀L1" : "◀"), 12.2f);
                 drawPadBtn (padSlotCurrRect, true,  slotCol, slotTxt, 13.0f);
-                drawPadBtn (padSlotNextRect, false, Palette::blue, juce::String::fromUTF8 ("R1▶"), 12.2f);
+                drawPadBtn (padSlotNextRect, false, Palette::blue, juce::String::fromUTF8 (hasPadDock ? "R1▶" : "▶"), 12.2f);
 
                 drawPadBtn (padAmbRect,     processor.getPadAmbientActive(),      Palette::blue,
-                            language->T ("↑アンビエント", "↑Ambient"), 12.2f);
+                            hasPadDock ? language->T ("↑アンビエント", "↑Ambient") : language->T ("幻想残響", "Ambient"), 12.2f);
                 drawPadBtn (padRewriteRect, processor.getPadRewriteDelayActive(), Palette::yellow,
-                            language->T ("→刻みディレイ", "→Stutter DLY"), 12.2f);
+                            hasPadDock ? language->T ("→刻みディレイ", "→Stutter DLY") : language->T ("刻みディレイ", "Stutter DLY"), 12.2f);
                 drawPadBtn (padPingPongRect, processor.getPadPingPongActive(),    Palette::ice,
-                            language->T ("←ピンポンL⇄R", "←Ping-Pong"), 12.2f);
+                            hasPadDock ? language->T ("←ピンポンL⇄R", "←Ping-Pong") : language->T ("左右ピンポン", "Ping-Pong"), 12.2f);
                 drawPadBtn (padL3LockRect,  processor.getPadL3Locked(),           Palette::green,
-                            processor.getPadL3Locked() ? language->T ("L3:固定", "L3:LOCK")
-                                                       : language->T ("L3:確定", "L3:SET"), 12.2f);
+                            processor.getPadL3Locked() ? language->T ("質感:固定", "LOCKED")
+                                                       : (hasPadDock ? language->T ("L3:確定", "L3:SET") : language->T ("質感固定", "LOCK")), 12.2f);
             }
 
             // ---- ★ 指が太い人・タッチ操作対応：「ワンタップ微調整ドック (ターゲット)」描画 ----
@@ -7425,7 +7536,11 @@ void VocalGzzioContent::paintOverview (juce::Graphics& dstG)
         juce::Graphics bgG (overviewBackdropCache);
         runPass (bgG, true);
     }
-    dstG.drawImageAt (overviewBackdropCache, 0, 0);
+    const auto clipBlit = dstG.getClipBounds().getIntersection (juce::Rectangle<int> (0, 0, overviewBackdropCache.getWidth(), overviewBackdropCache.getHeight()));
+    if (! clipBlit.isEmpty())
+        dstG.drawImage (overviewBackdropCache,
+                        clipBlit.getX(), clipBlit.getY(), clipBlit.getWidth(), clipBlit.getHeight(),
+                        clipBlit.getX(), clipBlit.getY(), clipBlit.getWidth(), clipBlit.getHeight(), false);
     runPass (dstG, false);
 }
 
@@ -7583,37 +7698,34 @@ void VocalGzzioContent::resizedVividHeroOverview()
     else
     {
         // =====================================================================
-        // ★ v7.0.0 OBSIDIAN ACOUSTIC CONSOLE / 🌸 ゆるふわパティスリー共通 12px 建築グリッド配置 (1582 x 892)
+        // ★ v8.0.0 OBSIDIAN ACOUSTIC CONSOLE / 🌸 ゆるふわパティスリー共通 12px 建築グリッド配置 (1582 x 892)
+        //   上部バーの5連テーマ混雑を『🎨 テーマ・四季 ▼』1ボタンへ統合し、全ボタンの視認性と余白を大幅拡大！
         // =====================================================================
         const int uiEraNow = processor.getActiveUiEra();
         const bool isV611BackNum = (processor.getLegacyVersionId() > 0 && uiEraNow == 610);
 
         vividBrandVerRect = { 24, 14, 192, 38 };
 
-        int wx = 223;
-        const int pillWs[5] = { 62, 52, 52, 52, 52 };
-        for (int i = 0; i < 5; ++i)
-        {
-            vividWorldPillRects[(size_t) i] = { wx, 18, pillWs[i], 30 };
-            wx += pillWs[i] + 1;
-        }
+        vividWorldPillRects[0] = { 224, 18, 126, 30 };
+        for (int i = 1; i < 5; ++i)
+            vividWorldPillRects[(size_t) i] = {};
 
-        int rx = 505;
+        int rx = 362;
         for (int r = 0; r < 4; ++r)
         {
-            vividRockerRects[(size_t) r] = { rx, 18, 62, 30 };
-            rx += 62 + 1;
+            vividRockerRects[(size_t) r] = { rx, 18, 82, 30 };
+            rx += 82 + 3;
         }
 
-        vividAutoSetupRect  = { 762, 16, 94, 34 };
+        vividAutoSetupRect  = { 708, 16, 114, 34 };
 
-        vividTopMuteRect    = { 863,  18, 58, 30 };
-        vividTopLiteRect    = { 923,  18, 56, 30 };
-        vividTopLangRect    = { 981,  18, 50, 30 };
-        vividAccessBtnRect  = { 1033, 18, 66, 30 };
+        vividTopMuteRect    = { 832,  18, 66, 30 };
+        vividTopLiteRect    = { 901,  18, 62, 30 };
+        vividTopLangRect    = { 966,  18, 54, 30 };
+        vividAccessBtnRect  = { 1023, 18, 74, 30 };
         sizePopBtn.setBounds (vividAccessBtnRect);
 
-        // ★ 統一5画面ナビゲーションスイッチャー（x = 1106..1556, (1220, 32) は vividOpenEasyRect 中心！）
+        // ★ 統一5画面ナビゲーションスイッチャー（x = 1106..1556, (1148,32) / (1220,32) / (1320,32) 完全維持！）
         vividOpenMainRect   = { 1110, 18, 76, 30 };
         vividOpenEasyRect   = { 1188, 18, 86, 30 };
         vividOpenYuruRect   = { 1276, 18, 92, 30 };
@@ -7761,17 +7873,15 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
             }
 
             const juce::Rectangle<float> chassis (10.0f, 6.0f, (float) w - 20.0f, (float) h - 12.0f);
-            bg.setColour ((isYuruNight ? juce::Colour (0xff181526) : juce::Colour (0xfffffaf5)).withAlpha (0.82f));
+            bg.setColour ((isYuruNight ? juce::Colour (0xff181526) : juce::Colour (0xfffffaf5)).withAlpha (0.86f));
             bg.fillRoundedRectangle (chassis, 18.0f);
             bg.setColour (isYuruNight ? juce::Colour (0xff4c466e) : juce::Colour (0xffe5b8a8));
             bg.drawRoundedRectangle (chassis.reduced (0.6f), 18.0f, 1.5f);
 
-            if (! effectiveLiteMode())
-                drawJuiceServer (bg);
-
-            vg_vivid::drawPastelRecessedDock (bg, { 220.0f,  15.0f, 278.0f, 36.0f }, isYuruNight, 10.0f);
-            vg_vivid::drawPastelRecessedDock (bg, { 502.0f,  15.0f, 256.0f, 36.0f }, isYuruNight, 10.0f);
-            vg_vivid::drawPastelRecessedDock (bg, { 860.0f,  15.0f, 242.0f, 36.0f }, isYuruNight, 10.0f);
+            // v8.0.0: 右下カードと重なっていた旧 drawJuiceServer 呼び出しを廃止し、整然とした4区画ヘッダードックへ統一
+            vg_vivid::drawPastelRecessedDock (bg, { 220.0f,  15.0f, 134.0f, 36.0f }, isYuruNight, 10.0f);
+            vg_vivid::drawPastelRecessedDock (bg, { 358.0f,  15.0f, 344.0f, 36.0f }, isYuruNight, 10.0f);
+            vg_vivid::drawPastelRecessedDock (bg, { 828.0f,  15.0f, 273.0f, 36.0f }, isYuruNight, 10.0f);
             vg_vivid::drawPastelRecessedDock (bg, { 1106.0f, 15.0f, 450.0f, 36.0f }, isYuruNight, 10.0f);
 
             bg.setColour (isYuruNight ? juce::Colour (0xff3c3658) : juce::Colour (0xffe6c2b3));
@@ -7823,9 +7933,9 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
             vg_vivid::drawCornerScrew (bg, { 20.0f,          (float) h - 16.0f });
             vg_vivid::drawCornerScrew (bg, { (float) w - 20.0f, (float) h - 16.0f });
 
-            vg_vivid::drawRecessedDock (bg, { 220.0f,  15.0f, 278.0f, 36.0f }, 9.0f);
-            vg_vivid::drawRecessedDock (bg, { 502.0f,  15.0f, 256.0f, 36.0f }, 9.0f);
-            vg_vivid::drawRecessedDock (bg, { 860.0f,  15.0f, 242.0f, 36.0f }, 9.0f);
+            vg_vivid::drawRecessedDock (bg, { 220.0f,  15.0f, 134.0f, 36.0f }, 9.0f);
+            vg_vivid::drawRecessedDock (bg, { 358.0f,  15.0f, 344.0f, 36.0f }, 9.0f);
+            vg_vivid::drawRecessedDock (bg, { 828.0f,  15.0f, 273.0f, 36.0f }, 9.0f);
             vg_vivid::drawRecessedDock (bg, { 1106.0f, 15.0f, 450.0f, 36.0f }, 9.0f);
 
             bg.setColour (isHiCon ? juce::Colour (0xff475569) : juce::Colour (0xff1a2232));
@@ -7873,7 +7983,11 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
             vg_vivid::drawRecessedDock (bg, { 270.0f, 696.0f, 1042.0f, 102.0f }, 12.0f);
         }
     }
-    dstG.drawImageAt (overviewBackdropCache, 0, 0);
+    const auto clipBlit = dstG.getClipBounds().getIntersection (juce::Rectangle<int> (0, 0, overviewBackdropCache.getWidth(), overviewBackdropCache.getHeight()));
+    if (! clipBlit.isEmpty())
+        dstG.drawImage (overviewBackdropCache,
+                        clipBlit.getX(), clipBlit.getY(), clipBlit.getWidth(), clipBlit.getHeight(),
+                        clipBlit.getX(), clipBlit.getY(), clipBlit.getWidth(), clipBlit.getHeight(), false);
 
     auto& g = dstG;
     const juce::uint32 nowMs = juce::Time::getMillisecondCounter();
@@ -7971,39 +8085,70 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
 
     auto drawWorldPills = [&] ()
     {
-        const char* wJa[5] = { "スタジオ黒", "春・桜", "夏・海", "秋紅葉", "冬・雪" };
-        const char* wEn[5] = { "Dark",      "Spring", "Summer", "Autumn", "Winter" };
-        const juce::Colour wCols[5] = {
-            juce::Colour (0xffff8a2a),
-            juce::Colour (0xffe86f88),
-            juce::Colour (0xff00d8ff),
-            juce::Colour (0xfff97316),
-            juce::Colour (0xff7dd3fc)
-        };
-        for (int i = 0; i < 5; ++i)
+        if (! isSeasons && vividWorldPillRects[1].isEmpty() && ! vividWorldPillRects[0].isEmpty())
         {
-            const auto& pr = vividWorldPillRects[(size_t) i];
-            if (pr.isEmpty()) continue;
-            const bool act = (i == 0) ? (! isSeasons && ! isYuru) : (isSeasons && seasonIdx == (i - 1));
+            // v8.0.0: 統合『🎨 テーマ・四季 ▼』セレクター（5ボタンの窮屈な並びを1つの洗練されたメニューピルへ統合）
+            const auto& pr = vividWorldPillRects[0];
             const auto pf = pr.toFloat();
-            if (isSeasons)
+            const juce::Colour thCol = isYuru ? (isYuruNight ? juce::Colour (0xffc084fc) : Palette::salmon)
+                                              : juce::Colour (0xffff8a2a);
+            if (isYuruDay)
             {
-                g.setColour (act ? wCols[i].withAlpha (0.42f) : juce::Colour (0xff121722).withAlpha (0.72f));
-                g.fillRoundedRectangle (pf, 7.0f);
-                g.setColour (act ? wCols[i] : juce::Colour (0xff2b3446));
-                g.drawRoundedRectangle (pf.reduced (0.5f), 7.0f, act ? 1.5f : 1.0f);
-            }
-            else if (act)
-            {
-                g.setColour (isYuruDay ? wCols[i].withAlpha (0.22f) : juce::Colour (0xff222b3d));
+                g.setColour (juce::Colour (0xfffffaf6));
                 g.fillRoundedRectangle (pf, 6.5f);
-                g.setColour (wCols[i].withAlpha (0.85f));
-                g.drawRoundedRectangle (pf.reduced (0.5f), 6.5f, 1.2f);
-                g.setColour (wCols[i]);
-                g.fillRoundedRectangle (pf.getX() + 10.0f, pf.getBottom() - 2.6f, pf.getWidth() - 20.0f, 2.0f, 1.0f);
+                g.setColour (juce::Colour (0xffdfb5a4));
+                g.drawRoundedRectangle (pf.reduced (0.5f), 6.5f, 1.1f);
             }
-            drawCrispText (language->T (wJa[i], wEn[i]), pr.reduced (2, 0), 12.6f,
-                           act ? juce::Colours::white : juce::Colour (0xffcbd5e1), true, juce::Justification::centred, isSeasons);
+            else
+            {
+                g.setColour (juce::Colour (0xff1a2234));
+                g.fillRoundedRectangle (pf, 6.5f);
+                g.setColour (thCol.withAlpha (0.78f));
+                g.drawRoundedRectangle (pf.reduced (0.5f), 6.5f, 1.2f);
+            }
+            const juce::String thLbl = isYuru
+                ? (isYuruNight ? language->T ("🌙 ゆる夜・四季▼", "🌙 Berry / Theme▼")
+                               : language->T ("🌸 苺カフェ・四季▼", "🌸 Pastel / Theme▼"))
+                : language->T ("🎨 背景・四季 ▼", "🎨 Theme / View ▼");
+            drawCrispText (thLbl, pr.reduced (4, 0), 12.6f,
+                           isYuruDay ? juce::Colour (0xff381e18) : juce::Colours::white, true, juce::Justification::centred, ! isYuruDay);
+        }
+        else
+        {
+            const char* wJa[5] = { "スタジオ黒", "春・桜", "夏・海", "秋紅葉", "冬・雪" };
+            const char* wEn[5] = { "Dark",      "Spring", "Summer", "Autumn", "Winter" };
+            const juce::Colour wCols[5] = {
+                juce::Colour (0xffff8a2a),
+                juce::Colour (0xffe86f88),
+                juce::Colour (0xff00d8ff),
+                juce::Colour (0xfff97316),
+                juce::Colour (0xff7dd3fc)
+            };
+            for (int i = 0; i < 5; ++i)
+            {
+                const auto& pr = vividWorldPillRects[(size_t) i];
+                if (pr.isEmpty()) continue;
+                const bool act = (i == 0) ? (! isSeasons && ! isYuru) : (isSeasons && seasonIdx == (i - 1));
+                const auto pf = pr.toFloat();
+                if (isSeasons)
+                {
+                    g.setColour (act ? wCols[i].withAlpha (0.42f) : juce::Colour (0xff121722).withAlpha (0.72f));
+                    g.fillRoundedRectangle (pf, 7.0f);
+                    g.setColour (act ? wCols[i] : juce::Colour (0xff2b3446));
+                    g.drawRoundedRectangle (pf.reduced (0.5f), 7.0f, act ? 1.5f : 1.0f);
+                }
+                else if (act)
+                {
+                    g.setColour (isYuruDay ? wCols[i].withAlpha (0.22f) : juce::Colour (0xff222b3d));
+                    g.fillRoundedRectangle (pf, 6.5f);
+                    g.setColour (wCols[i].withAlpha (0.85f));
+                    g.drawRoundedRectangle (pf.reduced (0.5f), 6.5f, 1.2f);
+                    g.setColour (wCols[i]);
+                    g.fillRoundedRectangle (pf.getX() + 10.0f, pf.getBottom() - 2.6f, pf.getWidth() - 20.0f, 2.0f, 1.0f);
+                }
+                drawCrispText (language->T (wJa[i], wEn[i]), pr.reduced (2, 0), 12.6f,
+                               act ? juce::Colours::white : juce::Colour (0xffcbd5e1), true, juce::Justification::centred, isSeasons);
+            }
         }
 
         auto drawUtilPill = [&] (juce::Rectangle<int> r, bool active, juce::Colour acc, const juce::String& lbl)
@@ -8351,8 +8496,21 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
     }
 
     // =========================================================================
-    // ★ v7.0.0 OBSIDIAN ACOUSTIC CONSOLE / 🌸 ゆるふわパティスリー フラッグシップ本描画
+    // ★ v8.0.0 OBSIDIAN ACOUSTIC CONSOLE / 🌸 ゆるふわパティスリー フラッグシップ本描画
+    //   （Dirty-Rect RectangleList 精密カリング対応：OSが複数のdirty rectを合体した1回のWM_PAINTでも、動く計器3領域以外を 0 CPU で完全スキップ！）
     // =========================================================================
+    const bool paintTopHdr     = g.clipRegionIntersects (juce::Rectangle<int> (0, 0, w, 58));
+    const bool paintRow2Cards  = g.clipRegionIntersects (juce::Rectangle<int> (0, 56, 1260, 66));
+    const bool paintWaveCap    = (! vividWaveCapsuleRect.isEmpty() && g.clipRegionIntersects (vividWaveCapsuleRect.expanded (10)));
+    const bool paintStage      = (! vividAcousticStageRect.isEmpty() && g.clipRegionIntersects (vividAcousticStageRect.expanded (4)));
+    const bool paintKnobsRow   = g.clipRegionIntersects (juce::Rectangle<int> (0, isV611BackNum ? 120 : 356, 1232, isV611BackNum ? 558 : 324));
+    const bool paintOutMeter   = (! vividWedgeRect.isEmpty() && g.clipRegionIntersects (vividWedgeRect.expanded (6)));
+    const bool paintOutFader   = g.clipRegionIntersects (juce::Rectangle<int> (1396, 126, 168, 550))
+                              || g.clipRegionIntersects (juce::Rectangle<int> (1236, 126, 320, 44))
+                              || g.clipRegionIntersects (juce::Rectangle<int> (1236, 610, 320, 72));
+    const bool paintBottomDeck = g.clipRegionIntersects (juce::Rectangle<int> (0, 680, w, h - 680));
+
+    if (paintTopHdr)
     {
         const juce::Rectangle<float> emb (25.0f, 19.0f, 26.0f, 28.0f);
         if (isYuru && ! isHiCon && ! isCud)
@@ -8393,11 +8551,9 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
         const juce::String vTagStr = juce::String (legId > 0 ? vSpec.verTag : ("v" + juce::String (JucePlugin_VersionString)))
                                    + juce::String::fromUTF8 ("▼");
         drawCrispText (vTagStr, vPill.toNearestInt().reduced (2, 0), 12.2f, juce::Colours::white, true);
-    }
 
-    drawWorldPills();
+        drawWorldPills();
 
-    {
         const char* rJa[4] = { "うた", "弾き語り", "ハモリ", processor.isStandalone() ? "返し消音" : "原音比較" };
         const char* rEn[4] = { "Vocal", "Acoustic", "Harmony", processor.isStandalone() ? "Mute Mon" : "Compare" };
         const bool rAct[4] = { vividActiveScene == 0, vividActiveScene == 1, harmonyOn, monMuteOn };
@@ -8476,6 +8632,7 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
     }
 
     // Row 2: 6大リファレンスMIX ＋ 曲キー ＋ 入力波形モニター
+    if (paintRow2Cards)
     {
         const float palDepth = (vividPressedBtnId == 40) ? 1.8f : 0.0f;
         const auto pf = vividPaletteBtnRect.toFloat().translated (0.0f, palDepth);
@@ -8592,7 +8749,10 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
                            { vividKeyPillRect.getX() + 11, vividKeyPillRect.getY() + 23, vividKeyPillRect.getWidth() - 18, 25 },
                            15.8f, juce::Colours::white, true, juce::Justification::centredLeft);
         }
+    }
 
+    if (paintWaveCap)
+    {
         {
             const bool isClip = (inGainLin > 0.95f);
             juce::String waveStatus;
@@ -8603,7 +8763,7 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
             else
                 waveStatus = processor.isStandalone()
                     ? language->T ("○ 待機中 (設定▼)", "○ Ready (Audio▼)")
-                    : language->T ("● -10 dB · 適正待機", "● Input Ready");
+                    : language->T ("○ 待機中 (-∞ dB)", "○ Standby (-inf dB)");
 
             std::array<float, 24> orderedWave {};
             for (size_t i = 0; i < 24; ++i)
@@ -8616,7 +8776,7 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
     }
 
     // Row 3 上段：『歌声ライブ音響＆倍音スペクトラム・ステージ』
-    if (! vividAcousticStageRect.isEmpty())
+    if (paintStage)
     {
         vg_vivid::AcousticStageParams sp;
         sp.cleanNorm    = cleanNorm;
@@ -8663,6 +8823,7 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
         sp.accessMode   = accessMode;
         sp.english      = en;
         sp.pastelMode   = pastelMode;
+        sp.liteMode     = effectiveLiteMode();
         if (vividActiveRefMix >= 0 && vividActiveRefMix < gzzio::kNumRefMixPresets)
         {
             const auto& rm = gzzio::kRefMixPresets[vividActiveRefMix];
@@ -8679,6 +8840,8 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
     }
 
     // Row 3 下段：4基のモジュール ＋ 右端マスタリングストリップ
+    if (paintKnobsRow)
+    {
     const float modTop = isV611BackNum ? 126.0f : 362.0f;
     const float modH   = isV611BackNum ? 546.0f : 310.0f;
     const float knobCy = modTop + (isV611BackNum ? 268.0f : 144.0f);
@@ -8769,9 +8932,12 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
                                     : language->T ("語尾ダッキング", "Auto Ducking"),
                        { 1094, oledY, 110, 40 }, 13.5f, bnModeActive ? juce::Colour (0xfffde047) : juce::Colour (0xffdbe4f0), true, juce::Justification::centredRight);
     }
+    } // end paintKnobsRow
 
     // ---- Right Mastering Strip: MASTER OUT / 声の大きさ ----
-    vg_vivid::drawMasteringOutputStrip (g, vividWedgeRect.toFloat(), vividWheelRect.toFloat(), volNorm, liveLevel01, accessMode, pastelMode);
+    if (paintOutMeter || paintOutFader)
+        vg_vivid::drawMasteringOutputStrip (g, vividWedgeRect.toFloat(), vividWheelRect.toFloat(), volNorm, liveLevel01, accessMode, pastelMode);
+    if (paintOutFader)
     {
         const float gainDb = (outVolPct > 0.5f) ? (20.0f * std::log10 (outVolPct / 100.0f)) : -60.0f;
         const juce::String dbStr = (outVolPct <= 0.5f) ? "-INF dB"
@@ -8782,46 +8948,47 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
                        { 1384, 618, 150, 40 }, 13.0f, juce::Colour (0xffcbd5e1), true, juce::Justification::centredRight);
     }
 
-    // Row 4: ライブパフォーマンス＆ワンタッチ演出デッキ
+    // Row 4: ライブパフォーマンス＆ワンタッチ演出デッキ（v8.0.0: 偽数値・未接続時のPS記号や(L2対応)表記を一掃し、スタジオ標準の実測表示へ刷新）
+    if (paintBottomDeck)
     {
         const bool hasPad  = curGamepadState.connected;
-        const float l2Live = hasPad ? curGamepadState.l2 : 0.30f;
+        const float l2Live = hasPad ? curGamepadState.l2 : 0.0f;
         const float r2Live = juce::jmax (hasPad ? curGamepadState.r2 : 0.0f,
-                                         processor.getPadWahAmount() > 0.02f ? processor.getPadWahAmount() : 0.58f);
+                                         processor.getPadWahAmount());
 
         const juce::Font podTitleF = GzzioLnF::uiFont (17.0f * juce::jmin (1.26f, vividFontMult), true);
         const juce::Font podSubF   = GzzioLnF::uiFont (12.6f * juce::jmin (1.24f, vividFontMult), true);
 
         vg_vivid::drawTriggerExpressionPod (g, vividL2ArcRect.toFloat(),
-                                            hasPad ? "L2 PEDAL" : language->T ("なめらか復帰", "SMOOTH RETURN"),
-                                            hasPad ? language->T ("L2押し込みで下げる", "Lower / Return Smoothly")
-                                                   : language->T ("効果を滑らかに戻す (L2対応)", "Smooth Return (L2 Ready)"),
+                                            hasPad ? "L2 PEDAL" : language->T ("↺ 表現リセット", "↺ FX RESET"),
+                                            hasPad ? language->T ("L2押し込みで滑らかに戻す", "Lower / Return Smoothly")
+                                                   : language->T ("クリックで表現効果を0%へ戻す", "Click to Reset Live FX"),
                                             l2Live, isCud ? juce::Colour (0xff56b4e9) : (isYuruDay ? Palette::ice : juce::Colour (0xff00d8ff)),
                                             podTitleF, podSubF, pastelMode);
         vg_vivid::drawTriggerExpressionPod (g, vividR2ArcRect.toFloat(),
-                                            hasPad ? "R2 PEDAL" : language->T ("タッチ試奏バー", "TOUCH EXPRESS"),
-                                            hasPad ? language->T ("R2押し込みで試奏", "Engage / Drag to Audition")
-                                                   : language->T ("ドラッグでリアルタイム試奏", "Drag Here to Express FX"),
+                                            hasPad ? "R2 PEDAL" : language->T ("タッチ表現バー", "LIVE EXPRESS"),
+                                            hasPad ? language->T ("R2押し込みで効果を演奏", "Engage / Drag to Express")
+                                                   : language->T ("左右ドラッグでリアルタイム演奏", "Drag Left / Right to Express"),
                                             r2Live, isCud ? juce::Colour (0xffe69f00) : (isYuruDay ? Palette::salmon : juce::Colour (0xffff8a2a)),
                                             podTitleF, podSubF, pastelMode);
 
         const int slot = juce::jlimit (0, 3, processor.getPadTargetSlot());
         const int prevSlot = (slot + 3) % 4;
         const int nextSlot = (slot + 1) % 4;
-        const char* mainTitleJa[4] = { "音量  ·  VOLUME", "ワウ  ·  VOCAL WAH", "リバーブ  ·  REVERB", "ハモリ量  ·  HARMONY" };
-        const char* sideTitleJa[4] = { "音量", "ワウ", "リバーブ", "ハモリ量" };
+        const char* mainTitleJa[4] = { "出力ボリューム  ·  VOLUME", "ボーカルワウ  ·  WAH", "空間リバーブ余韻  ·  SPACE", "ハモリ重唱厚み  ·  HARMONY" };
+        const char* sideTitleJa[4] = { "音量", "ワウ", "空間残響", "ハモリ量" };
         const char* mainTitleEn[4] = { "OUTPUT VOLUME", "VOCAL WAH", "SPACE REVERB", "HARMONY BLEND" };
         const char* subTitleJa[4]  = {
-            hasPad ? "R2 / L2 トリガーで出力音量を滑らかに増減" : "クリックで対象切替・右バーまたはゲームパッドR2/L2で音量を滑らかに増減",
-            hasPad ? "R2 トリガー押し込みでワウ開閉（クリックで即試奏）" : "クリックでワウ試奏ON/OFF・右バーを左右にドラッグして開閉を演奏できます",
-            hasPad ? "R2 / L2 トリガーで空間残響をリアルタイム増減" : "サビ終わりや余韻を広げたい瞬間にリアルタイムで残響を増減します",
-            hasPad ? "R2 / L2 トリガーでハモリ重唱の厚みを増減" : "サビだけハモリを厚く重ねるなど、重唱ブレンド量をリアルタイム操作します"
+            hasPad ? "R2 / L2 トリガーで出力音量を滑らかに増減" : "クリックで対象切替・右の表現バーで音量の抑揚をリアルタイム操作します",
+            hasPad ? "R2 トリガー押し込みでワウ開閉（クリックで即試奏）" : "クリックで試奏ON/OFF・右の表現バーを左右にドラッグしてワウを演奏します",
+            hasPad ? "R2 / L2 トリガーで空間残響をリアルタイム増減" : "サビ終わりや余韻を広げたい瞬間に、右の表現バーで残響を滑らかに増減します",
+            hasPad ? "R2 / L2 トリガーでハモリ重唱の厚みを増減" : "サビだけハモリを厚く重ねるなど、右の表現バーで重唱ブレンド量を操作します"
         };
         const char* subTitleEn[4]  = {
-            hasPad ? "R2 / L2 Analog Trigger Output Expression" : "Click to switch target; use right Touch Bar or Gamepad R2/L2 for volume swells",
-            hasPad ? "R2 Analog Pedal Vocal Wah (Click to Audition)" : "Click to audition Vocal Wah, or drag the right Touch Bar to sweep live",
-            hasPad ? "R2 / L2 Analog Trigger Reverb Send" : "Smoothly swell space reverb tail during chorus endings",
-            hasPad ? "R2 / L2 Analog Trigger Harmony Blend" : "Dynamically blend vocal harmony thickness in real time"
+            hasPad ? "R2 / L2 Analog Trigger Output Expression" : "Click to switch target; drag right Expression Bar for smooth volume swells",
+            hasPad ? "R2 Analog Pedal Vocal Wah (Click to Audition)" : "Click to audition Vocal Wah, or drag right Expression Bar to sweep live",
+            hasPad ? "R2 / L2 Analog Trigger Reverb Send" : "Smoothly swell space reverb tail during chorus endings with right Expression Bar",
+            hasPad ? "R2 / L2 Analog Trigger Harmony Blend" : "Dynamically blend vocal harmony thickness in real time with right Expression Bar"
         };
 
         for (int sb = 0; sb < 2; ++sb)
@@ -8912,13 +9079,16 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
             const juce::Rectangle<float> expTrack (hf.getX() + 18.0f, hf.getBottom() - 8.5f, barMaxW, 3.5f);
             g.setColour (isYuruDay ? juce::Colour (0xffe5c8bc) : juce::Colour (0xff1a2438));
             g.fillRoundedRectangle (expTrack, 1.8f);
-            g.setGradientFill (juce::ColourGradient (isYuruDay ? Palette::ice : juce::Colour (0xff00d8ff), expTrack.getX(), expTrack.getY(),
-                                                     isYuruDay ? Palette::salmon : juce::Colour (0xffff8a2a), expTrack.getX() + barMaxW * r2Live, expTrack.getY(), false));
-            g.fillRoundedRectangle (expTrack.withWidth (juce::jmax (10.0f, barMaxW * r2Live)), 1.8f);
+            if (r2Live > 0.01f)
+            {
+                g.setGradientFill (juce::ColourGradient (isYuruDay ? Palette::ice : juce::Colour (0xff00d8ff), expTrack.getX(), expTrack.getY(),
+                                                         isYuruDay ? Palette::salmon : juce::Colour (0xffff8a2a), expTrack.getX() + barMaxW * r2Live, expTrack.getY(), false));
+                g.fillRoundedRectangle (expTrack.withWidth (juce::jmax (8.0f, barMaxW * r2Live)), 1.8f);
+            }
         }
 
-        const char* actJa[7] = { "ミュート", "ハモリ", "サビ演出", "原音比較", "アンビエント", "刻みディレイ", "ピンポン" };
-        const char* actEn[7] = { "Mute",    "Harmony", "Chorus+", "Compare",  "Ambient",     "Stutter",     "PingPong" };
+        const char* actJa[7] = { "マイク消音", "自動ハモリ", "サビ演出", "原音比較", "幻想リバーブ", "刻みディレイ", "左右ピンポン" };
+        const char* actEn[7] = { "Mic Mute",  "Harmony",    "Chorus+",  "Compare",  "Ambient",     "Stutter",     "Ping-Pong" };
         const bool actOn[7]  = { coughMuted, harmonyOn, chorusOn, compareOn, ambOn, rewriteOn, pingPongOn };
         const bool padHeld[7] = {
             curGamepadState.btnWest, curGamepadState.btnNorth, curGamepadState.btnEast, curGamepadState.btnSouth,
@@ -8968,24 +9138,52 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
             g.setColour (actOn[i] ? actCols[i] : actCols[i].withAlpha (0.32f));
             g.fillRoundedRectangle (ledSlit, 1.5f);
 
-            const juce::Point<float> symC (af.getX() + 23.0f, af.getCentreY() + 2.0f);
-            g.setColour (isYuruDay ? juce::Colour (0xfffff3eb) : juce::Colour (0xff090d14));
-            g.fillEllipse (symC.x - 12.0f, symC.y - 12.0f, 24.0f, 24.0f);
-            g.setColour (actCols[i].withAlpha (actOn[i] ? 1.0f : 0.72f));
-            g.drawEllipse (symC.x - 12.0f, symC.y - 12.0f, 24.0f, 24.0f, actOn[i] ? 1.6f : 1.1f);
-            if (i < 4)
+            if (hasPad)
             {
-                const int symMap[4] = { 3, 0, 1, 2 };
-                vg_vivid::drawSymbolGlyph (g, symMap[i], symC, 6.4f, actCols[i], 2.2f);
+                const juce::Point<float> symC (af.getX() + 23.0f, af.getCentreY() + 2.0f);
+                g.setColour (isYuruDay ? juce::Colour (0xfffff3eb) : juce::Colour (0xff090d14));
+                g.fillEllipse (symC.x - 12.0f, symC.y - 12.0f, 24.0f, 24.0f);
+                g.setColour (actCols[i].withAlpha (actOn[i] ? 1.0f : 0.72f));
+                g.drawEllipse (symC.x - 12.0f, symC.y - 12.0f, 24.0f, 24.0f, actOn[i] ? 1.6f : 1.1f);
+                if (i < 4)
+                {
+                    const int symMap[4] = { 3, 0, 1, 2 };
+                    vg_vivid::drawSymbolGlyph (g, symMap[i], symC, 6.4f, actCols[i], 2.2f);
+                }
+                else
+                {
+                    vg_vivid::drawArrowGlyph (g, i - 4, symC, 6.4f, actCols[i], 2.2f);
+                }
+                drawCrispText (language->T (actJa[i], actEn[i]),
+                               ar.translated (0, (int) dep).withTrimmedLeft (40).withTrimmedRight (42), 14.5f,
+                               juce::Colours::white, true, juce::Justification::centredLeft);
             }
             else
             {
-                vg_vivid::drawArrowGlyph (g, i - 4, symC, 6.4f, actCols[i], 2.2f);
+                // v8.0.0: ゲームパッド未接続時はPS風記号(□△○✕)を出さず、端正なスタジオ機材LEDパイロットランプ＋明快ラベルを表示
+                const juce::Point<float> ledC (af.getX() + 18.0f, af.getCentreY() + 1.5f);
+                g.setColour (isYuruDay ? juce::Colour (0xfff8e6dc) : juce::Colour (0xff0a0f18));
+                g.fillEllipse (ledC.x - 7.5f, ledC.y - 7.5f, 15.0f, 15.0f);
+                g.setColour (actCols[i].withAlpha (actOn[i] ? 0.95f : 0.48f));
+                g.drawEllipse (ledC.x - 7.5f, ledC.y - 7.5f, 15.0f, 15.0f, 1.2f);
+                if (actOn[i])
+                {
+                    g.setColour (actCols[i].withAlpha (0.35f));
+                    g.fillEllipse (ledC.x - 9.5f, ledC.y - 9.5f, 19.0f, 19.0f);
+                    g.setColour (actCols[i]);
+                    g.fillEllipse (ledC.x - 4.5f, ledC.y - 4.5f, 9.0f, 9.0f);
+                    g.setColour (juce::Colours::white.withAlpha (0.85f));
+                    g.fillEllipse (ledC.x - 1.8f, ledC.y - 2.2f, 2.6f, 2.2f);
+                }
+                else
+                {
+                    g.setColour (actCols[i].withAlpha (0.28f));
+                    g.fillEllipse (ledC.x - 3.2f, ledC.y - 3.2f, 6.4f, 6.4f);
+                }
+                drawCrispText (language->T (actJa[i], actEn[i]),
+                               ar.translated (0, (int) dep).withTrimmedLeft (31).withTrimmedRight (42), 14.5f,
+                               juce::Colours::white, true, juce::Justification::centredLeft);
             }
-
-            drawCrispText (language->T (actJa[i], actEn[i]),
-                           ar.translated (0, (int) dep).withTrimmedLeft (40).withTrimmedRight (42), 14.5f,
-                           juce::Colours::white, true, juce::Justification::centredLeft);
 
             drawCrispText (actOn[i] ? language->T ("●入", "●ON") : language->T ("○切", "○OFF"),
                            { ar.getRight() - 44, ar.getY() + 4 + (int) dep, 38, ar.getHeight() - 4 }, 12.2f,
@@ -9165,6 +9363,40 @@ bool VocalGzzioContent::handleVividHeroMouseDown (juce::Point<int> pt)
         return true;
     }
 
+    if (themeMode != 2 && vividWorldPillRects[1].isEmpty()
+        && ! vividWorldPillRects[0].isEmpty() && vividWorldPillRects[0].expanded (2, 3).contains (pt))
+    {
+        triggerVividRipple (pt, juce::Colour (0xfff97316));
+        juce::PopupMenu m;
+        m.addSectionHeader (language->T ("🎨 背景テーマ ＆ 日本の四季パノラマ切替", "🎨 Studio Theme & Four-Seasons Panorama"));
+        m.addItem (1, language->T ("🎛 スタジオ黒 (Obsidian Studio Console)", "🎛 Obsidian Studio Dark"), true, themeMode == 0);
+        m.addItem (2, language->T ("🌸 ゆるふわ・ひる (苺ミルクパティスリー)", "🌸 Yurufuwa Pastel Day"), true, themeMode == 1);
+        m.addItem (3, language->T ("🌙 ゆるふわ・よる (夜カフェ・ベリー)", "🌙 Yurufuwa Berry Night"), true, themeMode == 8);
+        m.addSeparator();
+        const int curSeason = themePainter.getActiveSeasonIndex();
+        m.addItem (10, language->T ("🌸 日本の四季：春・桜パノラマ", "🌸 Four Seasons: Spring Sakura"), true, themeMode == 2 && curSeason == 0);
+        m.addItem (11, language->T ("🌊 日本の四季：夏・蒼海パノラマ", "🌊 Four Seasons: Summer Ocean"), true, themeMode == 2 && curSeason == 1);
+        m.addItem (12, language->T ("🍁 日本の四季：秋・紅葉パノラマ", "🍁 Four Seasons: Autumn Maple"), true, themeMode == 2 && curSeason == 2);
+        m.addItem (13, language->T ("❄️ 日本の四季：冬・銀雪パノラマ", "❄️ Four Seasons: Winter Snow"), true, themeMode == 2 && curSeason == 3);
+        juce::Component::SafePointer<VocalGzzioContent> safe (this);
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea (localAreaToGlobal (vividWorldPillRects[0])),
+                         [safe] (int res)
+                         {
+                             if (safe == nullptr || res <= 0) return;
+                             if (res == 1)      { safe->setThemeMode (0); safe->setOverviewLayoutMode (4, true); }
+                             else if (res == 2) { safe->yuruNight = false; safe->setThemeMode (1); safe->setOverviewLayoutMode (4, true); }
+                             else if (res == 3) { safe->yuruNight = true;  safe->setThemeMode (8); safe->setOverviewLayoutMode (4, true); }
+                             else if (res >= 10 && res <= 13)
+                             {
+                                 safe->setThemeMode (2);
+                                 safe->forceSeason (res - 10);
+                                 safe->setOverviewLayoutMode (4, true);
+                             }
+                             safe->overviewBackdropKey.w = 0;
+                             safe->repaint();
+                         });
+        return true;
+    }
     for (int i = 0; i < 5; ++i)
     {
         if (! vividWorldPillRects[(size_t) i].isEmpty() && vividWorldPillRects[(size_t) i].expanded (2, 3).contains (pt))
@@ -9464,6 +9696,18 @@ bool VocalGzzioContent::handleVividHeroMouseDown (juce::Point<int> pt)
         }
     }
 
+    if (! vividL2ArcRect.isEmpty() && vividL2ArcRect.contains (pt))
+    {
+        triggerVividRipple (pt, juce::Colour (0xff00d8ff));
+        processor.setPadWahAmount (0.0f);
+        processor.setPadAmbientActive (false);
+        processor.setPadRewriteDelayActive (false);
+        processor.setPadPingPongActive (false);
+        showVividToast (language->T ("↺ ライブ表現エフェクトを 0%（通常状態）へリセットしました", "↺ Live Expression FX reset to 0%"),
+                        juce::Colour (0xff00d8ff));
+        repaint();
+        return true;
+    }
     if (! vividR2ArcRect.isEmpty() && vividR2ArcRect.contains (pt))
     {
         vividDragging = 6;

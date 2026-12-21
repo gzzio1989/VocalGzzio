@@ -1900,20 +1900,7 @@ public:
             g.setColour (juce::Colours::white.withAlpha (0.58f + 0.30f * effInt));
             g.strokePath (value, juce::PathStrokeType (ring * 0.42f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
-            // 宵闇の花火スパーク粒子トレイル（アークの先端付近に煌めく光の粒が追従する）
-            if (isMidnightFlagship && pos > 0.08f)
-            {
-                for (int sp = 1; sp <= 4; ++sp)
-                {
-                    const float spAng = angle - (float) sp * (isHero ? 0.14f : 0.18f);
-                    if (spAng <= startAngle) break;
-                    const float sx = c.x + radius * std::sin (spAng);
-                    const float sy = c.y - radius * std::cos (spAng);
-                    const float sr = (isHero ? 2.1f : 1.6f) * (1.0f - (float) sp * 0.16f);
-                    g.setColour (Palette::metalHi.withAlpha (0.88f - (float) sp * 0.16f));
-                    g.fillEllipse (sx - sr, sy - sr, sr * 2.0f, sr * 2.0f);
-                }
-            }
+            // v8.0.0: AI風の花火スパーク粒子トレイル（4連ドット）を廃止し、実機スタジオコンソールの端正な光学リングへ統一
 
             // アーク先端の3Dジュエルコロナ・レーザービーコン（効いているツマミだけが鮮烈に輝く）
             const float tipX = c.x + radius * std::sin (angle), tipY = c.y - radius * std::cos (angle);
@@ -2648,68 +2635,27 @@ public:
             g.drawEllipse (c.x - kr, c.y - kr, kr * 2.0f, kr * 2.0f, isHero ? 1.4f : 1.1f);
         }
 
-        // 3. 内側のディープ・オブシディアン・サファイア光学凹面レンズ＆綿毛状花火フィラメント天球
+        // 3. 内側のサテン・アノダイズド旋盤コンケーブキャップ（v8.0.0: AI風の3色ボケ玉＆16本タンポポ花火線を廃止し、精密削り出し金属質感へ刷新）
         const float capR = kr * (isHero ? 0.84f : 0.85f);
         {
-            juce::ColourGradient lensGrad (juce::Colour (0xff030612), c.x, c.y - capR,
-                                           juce::Colour (0xff0b1938), c.x, c.y + capR, false);
-            lensGrad.addColour (0.60, juce::Colour (0xff050b1c));
+            juce::ColourGradient lensGrad (juce::Colour (0xff273246), c.x - capR * 0.65f, c.y - capR * 0.65f,
+                                           juce::Colour (0xff0d1320), c.x + capR * 0.70f, c.y + capR * 0.70f, false);
+            lensGrad.addColour (0.48, juce::Colour (0xff182030));
             g.setGradientFill (lensGrad);
             g.fillEllipse (c.x - capR, c.y - capR, capR * 2.0f, capR * 2.0f);
 
-            // レンズ下縁の純粋色度メニスカス屈折光（.withAlpha(0.0f) で茶濁りを完全防止！）
-            const juce::Colour meniscusCol = groupAccent.interpolatedWith (Palette::yellow, 0.45f);
-            g.setGradientFill (juce::ColourGradient (meniscusCol.withAlpha (isHero ? 0.46f : 0.36f), c.x, c.y + capR * 0.92f,
-                                                     meniscusCol.withAlpha (0.0f),                   c.x, c.y + capR * 0.08f, true));
-            g.fillEllipse (c.x - capR * 0.94f, c.y - capR * 0.94f, capR * 1.88f, capR * 1.88f);
+            // 下縁の控えめなアクセント反射と微細な同心旋盤ヘアラインリング
+            const juce::Colour meniscusCol = groupAccent.interpolatedWith (Palette::metalHi, 0.30f);
+            g.setGradientFill (juce::ColourGradient (meniscusCol.withAlpha (isWorking ? 0.22f : 0.10f), c.x, c.y + capR * 0.90f,
+                                                     meniscusCol.withAlpha (0.0f),                      c.x, c.y + capR * 0.10f, true));
+            g.fillEllipse (c.x - capR * 0.92f, c.y - capR * 0.92f, capR * 1.84f, capR * 1.84f);
 
-            // レンズ深層に浮かぶ3色のアウトフォーカス玉ボケ（Amber Gold / Rose Coral / Cerulean）
-            const juce::Colour b1 = Palette::yellow;
-            g.setGradientFill (juce::ColourGradient (b1.withAlpha (0.32f), c.x - capR * 0.26f, c.y + capR * 0.34f,
-                                                     b1.withAlpha (0.0f),  c.x + capR * 0.04f, c.y + capR * 0.34f, true));
-            g.fillEllipse (c.x - capR * 0.56f, c.y + capR * 0.04f, capR * 0.60f, capR * 0.60f);
+            g.setColour (juce::Colours::white.withAlpha (0.06f));
+            g.drawEllipse (c.x - capR * 0.72f, c.y - capR * 0.72f, capR * 1.44f, capR * 1.44f, 0.8f);
+            g.drawEllipse (c.x - capR * 0.44f, c.y - capR * 0.44f, capR * 0.88f, capR * 0.88f, 0.8f);
 
-            const juce::Colour b2 = Palette::salmon;
-            g.setGradientFill (juce::ColourGradient (b2.withAlpha (0.28f), c.x + capR * 0.28f, c.y + capR * 0.26f,
-                                                     b2.withAlpha (0.0f),  c.x + capR * 0.54f, c.y + capR * 0.26f, true));
-            g.fillEllipse (c.x + capR * 0.02f, c.y, capR * 0.52f, capR * 0.52f);
-
-            const juce::Colour b3 = Palette::ice;
-            g.setGradientFill (juce::ColourGradient (b3.withAlpha (0.24f), c.x - capR * 0.22f, c.y - capR * 0.26f,
-                                                     b3.withAlpha (0.0f),  c.x + capR * 0.06f, c.y - capR * 0.26f, true));
-            g.fillEllipse (c.x - capR * 0.50f, c.y - capR * 0.54f, capR * 0.56f, capR * 0.56f);
-
-            // ★ 回転する花火の光の綿毛フィラメント（Dandelion Firework Filaments inside the Sapphire Lens）
-            const int numFilaments = isHero ? 16 : 10;
-            const float filAlpha = isWorking ? (0.32f + 0.28f * effInt) : 0.20f;
-            for (int f = 0; f < numFilaments; ++f)
-            {
-                const float fa = angle * 0.45f + (float) f * juce::MathConstants<float>::twoPi / (float) numFilaments;
-                const float rInF  = capR * 0.20f;
-                const float rOutF = capR * ((f % 2 == 0) ? 0.72f : 0.54f);
-                const juce::Colour fCol = (f % 3 == 0) ? Palette::metalHi
-                                        : (f % 3 == 1) ? groupAccent.brighter (0.25f)
-                                                       : Palette::salmon.brighter (0.20f);
-                const float x0 = c.x + rInF  * std::sin (fa), y0 = c.y - rInF  * std::cos (fa);
-                const float x1 = c.x + rOutF * std::sin (fa), y1 = c.y - rOutF * std::cos (fa);
-                g.setGradientFill (juce::ColourGradient (fCol.withAlpha (filAlpha), x0, y0,
-                                                         fCol.withAlpha (0.0f),     x1, y1, false));
-                g.drawLine (x0, y0, x1, y1, isHero ? 1.15f : 0.9f);
-                if (f % 2 == 0)
-                {
-                    g.setColour (fCol.withAlpha (filAlpha * 1.25f));
-                    g.fillEllipse (x1 - 1.3f, y1 - 1.3f, 2.6f, 2.6f);
-                }
-            }
-
-            // 内周の超極細オプティカル・アストロラーベリング
-            g.setColour (Palette::metalHi.interpolatedWith (groupAccent, 0.42f).withAlpha (isHero ? 0.58f : 0.42f));
+            g.setColour (Palette::metalHi.interpolatedWith (groupAccent, 0.35f).withAlpha (isHero ? 0.46f : 0.34f));
             g.drawEllipse (c.x - capR, c.y - capR, capR * 2.0f, capR * 2.0f, 1.0f);
-            if (isHero)
-            {
-                g.setColour (Palette::metalHi.withAlpha (0.24f));
-                g.drawEllipse (c.x - capR * 0.66f, c.y - capR * 0.66f, capR * 1.32f, capR * 1.32f, 0.8f);
-            }
         }
 
         // 4. 天面サファイアクリスタルの三日月スペキュラ反射
@@ -6306,7 +6252,7 @@ public:
         int         ovLayout;       // overviewLayoutMode (0..3)
         int         knobStyle;      // GzzioLnF::s_knobStyle
     };
-    static constexpr int kLegacyVersionCount = 34;
+    static constexpr int kLegacyVersionCount = 35;
     static const LegacyVersionSpec& getLegacyVersionSpec (int id) noexcept;
     void applyLegacyVersion (int versionId, bool keepEcoGate = true);
     void applyReferenceMixPresetByIndex (int refIdx, bool showToast = true);
@@ -6324,6 +6270,15 @@ public:
     juce::TextButton& getDetailMuteButtonForTest() noexcept { return detailMuteBtn; }
     juce::TextButton& getDetailLiteButtonForTest() noexcept { return detailLiteBtn; }
     juce::TextButton& getGlobalLangButtonForTest() noexcept { return globalLangBtn; }
+    juce::Rectangle<int> getEasySceneCardRectForTest (int idx) const noexcept
+    {
+        return (idx >= 0 && idx < 6) ? easySceneRects[(size_t) idx] : juce::Rectangle<int>();
+    }
+    int getActiveEasySceneForTest() const noexcept { return activeEasyScene; }
+    juce::Rectangle<int> getOvNavTabRectForTest (int idx) const noexcept
+    {
+        return (idx >= 0 && idx < 4) ? ovNavTabRects[(size_t) idx] : juce::Rectangle<int>();
+    }
     juce::Rectangle<int> getMicSafuPillBoundsForTest() const noexcept { return micSafuPillRect; }
     juce::Rectangle<int> getOverviewKeyPillBoundsForTest() const noexcept { return overviewKeyPillRect; }
     juce::String getGateLabelTextForTest() const { return gate.label.getText(); }
@@ -6474,6 +6429,9 @@ private:
     juce::Rectangle<int> vividTopLiteRect;
     juce::Rectangle<int> vividTopLangRect;
     std::array<juce::Rectangle<int>, 5> navSwitchTabRects;
+    std::array<juce::Rectangle<int>, 4> ovNavTabRects {};
+    std::array<juce::Rectangle<int>, 6> easySceneRects {};
+    int activeEasyScene { -1 };
     juce::Rectangle<int> vividPaletteBtnRect;
     std::array<juce::Rectangle<int>, 6> vividRefMixPillRects;
     juce::Rectangle<int> vividKeyPillRect;
@@ -6497,11 +6455,7 @@ private:
     int   vividActiveRefMix { -1 }; // 0..4 = MIX 01..05
     float vividRefMixSlideX { -1.0f };
     std::array<float, 4> vividToggleAnim { { 1.0f, 0.0f, 0.0f, 0.0f } };
-    std::array<float, 24> vividWaveHist { {
-        0.16f, 0.28f, 0.44f, 0.60f, 0.42f, 0.24f, 0.48f, 0.68f,
-        0.52f, 0.30f, 0.20f, 0.38f, 0.62f, 0.46f, 0.25f, 0.34f,
-        0.50f, 0.40f, 0.26f, 0.18f, 0.32f, 0.45f, 0.30f, 0.20f
-    } };
+    std::array<float, 24> vividWaveHist {};
     int   vividWaveWritePos { 0 };
     juce::String vividToastText;
     juce::Colour vividToastCol { 0xfff97316 };
@@ -6520,6 +6474,7 @@ private:
     juce::Point<int> vividDragStartPt;
     bool  vividCompareHeld { false };
     int   lastVividLiveHash { -1 };
+    int   lastVividMeterHash { -1 };
     void resizedVividHeroOverview();
     void paintVividHeroOverview (juce::Graphics& dstG);
     bool handleVividHeroMouseDown (juce::Point<int> pt);

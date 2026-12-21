@@ -220,6 +220,7 @@ int main (int argc, char** argv)
         if (argc > 15 && std::atoi (argv[15]) > 0)
         {
             content.applyReferenceMixPresetByIndex (std::atoi (argv[15]) - 1, argc > 16 && std::atoi (argv[16]) != 0);
+            content.clearVividToastForTest();
             if (argc > 14 && std::atoi (argv[14]) != 0)
             {
                 juce::AudioBuffer<float> mixBuf (2, 512);

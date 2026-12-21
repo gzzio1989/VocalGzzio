@@ -1,23 +1,22 @@
-# VocalGzzio 7.0.0 — グローバル10言語対応 × 真の超軽量DSPエンジン × 『🌸ゆるふわ』完全復活 × 統一5画面遷移＆左列ホバー連動 × 全34世代タイムマシン（Windows 10/11 & macOS Universal）
+# VocalGzzio 8.0.0 — 全画面グランド・スタジオ・オーバーホール × 完全実測スタジオ計器 × 新かんたん1クリック6大シーン × 全5画面統一ナビ × 『🌸ゆるふわ』100%パステル調和 × 超軽量差分描画＆世界10言語（Windows 10/11 & macOS Universal）
 
 [![BOOTH 製品版 2,500円 / 無料体験版 0円](https://img.shields.io/badge/BOOTH-製品版_2,500円_%2F_無料体験版_0円-f97316?style=for-the-badge)](https://gzzio.booth.pm/items/8764003)
-[![Windows Trial v7.0.0](https://img.shields.io/badge/Windows_10%2F11-無料体験版_v7.0.0-00d8ff?style=for-the-badge)](https://github.com/gzzio1989/VocalGzzio/releases/download/v7.0.0/VocalGzzio_v7.0.0_Windows_Trial.zip)
-[![macOS Universal Trial v7.0.0](https://img.shields.io/badge/macOS_Universal-無料体験版_v7.0.0-10e89e?style=for-the-badge)](https://github.com/gzzio1989/VocalGzzio/releases/download/v7.0.0/VocalGzzio_v7.0.0_Mac_Trial.zip)
+[![Windows Trial v8.0.0](https://img.shields.io/badge/Windows_10%2F11-無料体験版_v8.0.0-00d8ff?style=for-the-badge)](https://github.com/gzzio1989/VocalGzzio/releases/download/v8.0.0/VocalGzzio_v8.0.0_Windows_Trial.zip)
+[![macOS Universal Trial v8.0.0](https://img.shields.io/badge/macOS_Universal-無料体験版_v8.0.0-10e89e?style=for-the-badge)](https://github.com/gzzio1989/VocalGzzio/releases/download/v8.0.0/VocalGzzio_v8.0.0_Mac_Trial.zip)
 [![特設サイト & 実演動画](https://img.shields.io/badge/Official_Site-実演ビフォーアフター動画_%26_10言語解説-6366f1?style=for-the-badge)](https://gzzio1989.github.io/apps/vocalgzzio/)
 
-![VocalGzzio v7.0.0 Obsidian & Pastel Patisserie Studio — 10-Language Global & True Ultra-Lite Edition](https://gzzio1989.github.io/apps/vocalgzzio/assets/vivid-overview-v7.0.0.png?v=v700)
+![VocalGzzio v8.0.0 Grand Studio Overhaul Edition — Honest Real-Time Studio Metering, 5-Screen Unified Navigation & 10-Language Support](https://gzzio1989.github.io/apps/vocalgzzio/assets/vivid-overview-v8.0.0.png?v=v800)
 
 歌・弾き語り・SYNCROOM遠隔バンドセッション・VTuber歌枠配信（OBS / YouTube / Twitch / ColorSing / VRChat / cluster / Discord / Bilibili / SOOP）からDAW宅録（REAPER / Cubase / Studio One / Logic Pro — VST3 / AU / 単体起動アプリ）まで、これ1本で完結する **Windows 10/11 ＆ macOS Universal（Apple Silicon + Intel）両対応・世界10言語ネイティブ対応フラッグシップ・ボーカルスイート** です。
 
-> **メジャーアップデート VocalGzzio v7.0.0 公開中（2026年12月21日）**
-> - **⚡ 新搭載：『真の超軽量DSPモード（UI＋音声スレッド直結）』**：上部の **`[⚡ 軽量]`** ボタン1つで、画面アニメーション休止に加えて高負荷な補助DSP（2048点ハモリSTFT・多重倍音マスタリング・残響ポケット等）を一括スリープ＆ゼロFFT・モジュレーションダブラーへ自動切替！通常モードも `adaaTanh` 逆双曲線キャッシュとSIMD連続コピーでさらに軽快化し、REAPER低バッファ録音時のバリバリ音を徹底解消！
-> - **🌸 完全復活：『ゆるふわ（苺ミルクパティスリー／夜ベリーカフェ）』1クリック直通**：大好評の温かいクリーム配色・波打つフルーツ果汁グラスダイヤル・丸文字フォント・水彩玉ボケ・さくらんぼサーバーが完全復活！上部タブ **`[🌸 ゆるふわ]`** から1クリックで切り替えられます！
-> - **🧭 一目瞭然の『統一5画面スイッチャー』＆ 詳細・かんたん画面の『🔇 瞬間ミュート』常設復活**：全モダン画面の上部に **`[🎛 メイン] [★ かんたん] [🌸 ゆるふわ] [🎚 14ノブ] [🔧 詳細調整]`** の共通5タブと **`[🔇 ミュート]`**（REAPER VST3／単体起動共通 8ms 無音フェード）を常設！
-> - **🔍 詳細画面・左列『音のとおり道』カーソル乗せスポットライト連動**：左列の各機能カードやON/OFFスイッチにカーソルを合わせるだけで、右側の対象ツマミ枠がハイライト発光（`◀ ここのツマミが対象`）し、「何をする機能で、切ると何がバイパスされるか」を分かりやすくガイド！クリックで `EQ`／`エフェクト` タブも自動切替！
-> - **🕰️ 歴代全34世代タイムマシン（`v1.0.0`〜`v7.0.0`）完全UI保持**：過去バージョンを選んだら、省負荷ゲートのON/OFFやREAPERでのウィンドウ開閉に関わらず、当時の歴史的UI・ツマミ・配色のまま忠実に動作！
-> - **🌐 世界10言語ネイティブ対応（Global 10-Language Edition）**：上部 **`[🌐]`** ボタン1クリックで **日本語 / English / 简体中文 / 繁體中文 / 한국어 / Español / Português / Français / Deutsch / Bahasa Indonesia** の10言語へ文字化けゼロで即座に切替！
-> - **✨ 起動0秒音質ロック＆無変調シルク・ノイズ純化 × SYNCROOM 0.0ms 防音室浄化・高音鎮静 × ★特別版『BNモード』** も全搭載。
-> - 製品版（**2,500円・税込買い切り／Win版＋Mac版同梱／購入済みの方はBOOTH購入履歴から0円無償アップデート可**）および無料体験版（**0円**）は [BOOTH商品ページ](https://gzzio.booth.pm/items/8764003) または [GitHub Releases（無料体験版）](https://github.com/gzzio1989/VocalGzzio/releases/tag/v7.0.0) から入手できます。
+> **グランド・メジャーアップデート VocalGzzio v8.0.0 公開中（2026年12月22日）**
+> - **📊 完全実測スタジオ計器 ＆ AI装飾ゼロの精密ハードウェア意匠**：無音待機中のダミースペクトラム・ダミー出力LED点灯・固定LUFS表示を全面撤廃！無音時は完全静寂（`-∞ LUFS / -∞ dBTP / 0点灯`）、声を出した瞬間に52帯域倍音スペクトラムと34段L/RマスタリングLEDが実音声のみに忠実応答。既定ライブ表現スロットを「空間リバーブ余韻（0%待機）」へ改め、未接続時の不要なゲームパッド記号も一掃！
+> - **🧭 『🎚 14ノブ』を含む全5画面『真・統一5画面ナビゲーション』＆ 上部バー余白整理**：**`[🎛 メイン] [★ かんたん] [🌸 ゆるふわ] [🎚 14ノブ] [🔧 詳細調整]`** の全5画面すべてに統一5タブバーを搭載し、どの画面からでも1クリック直通！メイン上部は **`[🎨 背景・四季 ▼]`** 統合メニューでゆとりある高視認レイアウトへ整理！
+> - **★ 『かんたん』画面に『1クリック・6大ボーカルシーン直通デッキ』新搭載**：目的を選ぶだけで最適チェーンが完成する大型6カード（`🎤 歌枠・カラオケ` / `🎸 弾き語り・アコギ` / `⚡ SYNCROOM合奏` / `🎙️ 歌ってみた録音` / `❄️ 特別バラードBN` / `💬 雑談・トーク配信`）を新設！世界10言語すべてにネイティブ翻訳済み！
+> - **🌸 『ゆるふわ』100%パステル調和（黒塗りHUD一掃・重なりゼロ）**：昼パティスリー画面に残っていた黒塗りHUDバーや暗色カプセルを温かい苺ミルクガラス配色へ全面統一し、右下マスコットの重なりも解消！
+> - **⚡ 歌唱中の『Dirty-Rect RectangleList 精密差分再描画』による UI 超軽量化**：歌唱中の30Hz更新を動く計器3領域のみへ限定し、静止ノブ・フェーダー・上部バーの再描画CPU負荷をゼロ化（`⚡ 真・超軽量DSPモード` と合わせてREAPER極小バッファ歌唱がさらに軽快）！
+> - **🕰️ 歴代全35世代タイムマシン（`v1.0.0`〜`v8.0.0`）完全UI保持 ＆ 🌐 世界10言語ネイティブ対応**！
+> - 製品版（**2,500円・税込買い切り／Win版＋Mac版同梱／購入済みの方はBOOTH購入履歴から0円無償アップデート可**）および無料体験版（**0円**）は [BOOTH商品ページ](https://gzzio.booth.pm/items/8764003) または [GitHub Releases（無料体験版）](https://github.com/gzzio1989/VocalGzzio/releases/tag/v8.0.0) から入手できます。
 
 [BOOTH（製品版 2,500円・無料体験版 0円）](https://gzzio.booth.pm/items/8764003) · [特設サイト＆実声ビフォーアフター動画](https://gzzio1989.github.io/apps/vocalgzzio/) · [歌ってみた・SYNCROOM MIXレシピ解説](https://gzzio1989.github.io/apps/vocalgzzio/guide-utattemita-mix-recipes.html) · [使い方・OBS連携](https://gzzio1989.github.io/apps/vocalgzzio/manual.html) · [Mac版の導入手順](https://gzzio1989.github.io/apps/vocalgzzio/mac-install.html) · [English / Global Guide](https://gzzio1989.github.io/apps/vocalgzzio/en.html)
 

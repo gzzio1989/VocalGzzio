@@ -61,17 +61,19 @@ int main()
     // [1] バージョン 7.0.0 ＆ 歴代全34世代タイムマシン完全UIロック監査
     // =========================================================================
     {
-        check (juce::String (JucePlugin_VersionString) == "7.0.0",
-               "v7.0.0 JucePlugin_VersionString is strictly 7.0.0");
-        check (VocalGzzioContent::kLegacyVersionCount == 34,
-               "v7.0.0 Exposes all 34 generations (v1.0.0 .. v7.0.0)");
-        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (0).verTag) == "v7.0.0"
-               && VocalGzzioContent::getLegacyVersionSpec (0).era == 700
-               && juce::String (VocalGzzioContent::getLegacyVersionSpec (31).verTag) == "v1.7.0"
-               && VocalGzzioContent::getLegacyVersionSpec (31).era == 170
-               && juce::String (VocalGzzioContent::getLegacyVersionSpec (33).verTag) == "v1.0.0"
-               && VocalGzzioContent::getLegacyVersionSpec (33).era == 100,
-               "v7.0.0 Catalog slots preserve v7.0.0 (0), v1.7.0 Yurufuwa (31), and v1.0.0 Original (33)");
+        check (juce::String (JucePlugin_VersionString) == "8.0.0",
+               "v8.0.0 JucePlugin_VersionString is strictly 8.0.0");
+        check (VocalGzzioContent::kLegacyVersionCount == 35,
+               "v8.0.0 Exposes all 35 generations (v1.0.0 .. v8.0.0)");
+        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (0).verTag) == "v8.0.0"
+               && VocalGzzioContent::getLegacyVersionSpec (0).era == 800
+               && juce::String (VocalGzzioContent::getLegacyVersionSpec (1).verTag) == "v7.0.0"
+               && VocalGzzioContent::getLegacyVersionSpec (1).era == 700
+               && juce::String (VocalGzzioContent::getLegacyVersionSpec (32).verTag) == "v1.7.0"
+               && VocalGzzioContent::getLegacyVersionSpec (32).era == 170
+               && juce::String (VocalGzzioContent::getLegacyVersionSpec (34).verTag) == "v1.0.0"
+               && VocalGzzioContent::getLegacyVersionSpec (34).era == 100,
+               "v8.0.0 Catalog slots preserve v8.0.0 (0), v7.0.0 (1), v1.7.0 Yurufuwa (32), and v1.0.0 Original (34)");
 
         VocalGzzioProcessor proc;
         proc.prepareToPlay (48000.0, 128);
@@ -82,7 +84,7 @@ int main()
         view.restoreUiState (true, 0, false, 0);
 
         // 過去世代を選択したあと EcoGate (省負荷ゲート) を OFF にしても getActiveUiEra() と過去UIが絶対に崩れないこと
-        const int testSlots[] = { 33, 31, 27, 25, 10, 9, 1 };
+        const int testSlots[] = { 34, 32, 28, 26, 11, 10, 1 };
         bool allLocked = true;
         for (int slot : testSlots)
         {
@@ -101,7 +103,7 @@ int main()
                "v7.0.0 Legacy versions keep their exact historical UI era & page layout even when Eco-Gate is turned OFF");
 
         // VST3 プロジェクト状態保存 -> 別インスタンス復元 -> エディタ再生成で過去バージョンUIが維持されること
-        view.applyLegacyVersion (31, true); // v1.7.0 ゆるふわ世代
+        view.applyLegacyVersion (32, true); // v1.7.0 ゆるふわ世代
         juce::MemoryBlock stateBlob;
         proc.getStateInformation (stateBlob);
 
@@ -111,11 +113,11 @@ int main()
         std::unique_ptr<juce::AudioProcessorEditor> ed (procRestored.createEditor());
         auto* vgEd = dynamic_cast<VocalGzzioEditor*> (ed.get());
         check (vgEd != nullptr
-               && procRestored.getLegacyVersionId() == 31
+               && procRestored.getLegacyVersionId() == 32
                && procRestored.getActiveUiEra() == 170
                && ! vgEd->getContent().isOverview()
                && vgEd->getContent().getThemeMode() == 1,
-               "v7.0.0 Closing/reopening VST3 editor after state restore preserves saved legacy v1.7.0 UI instead of reverting to v7.0.0");
+               "v8.0.0 Closing/reopening VST3 editor after state restore preserves saved legacy v1.7.0 UI instead of reverting to latest");
 
         ed.reset();
         procRestored.releaseResources();
