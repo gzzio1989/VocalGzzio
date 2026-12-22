@@ -8000,7 +8000,7 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
     const float cleanNorm    = juce::jlimit (0.0f, 1.0f, rawVal ("denoise", 28.0f) / 100.0f);
     const float presDb       = rawVal ("presence", 1.5f);
     const float presNorm     = juce::jlimit (0.0f, 1.0f, (presDb + 6.0f) / 15.0f);
-    const float warmthPct    = rawVal ("warmth", 15.0f);
+    const float warmthPct    = rawVal ("drive", 15.0f);
     const float silkPct      = rawVal ("argon_silk", 54.0f);
     const float velvetPct    = rawVal ("argon_velvet", 28.0f);
     const float coolWarmNorm = (vividDragging == 2)
@@ -9815,7 +9815,7 @@ void VocalGzzioContent::handleVividHeroMouseDrag (juce::Point<int> pt)
         vividCoolWarmPos = n;
         setParamReal ("mod_neiro", 1.0f);
         setParamReal ("mod_totonoe", 1.0f);
-        setParamReal ("warmth",       n * 54.0f);
+        setParamReal ("drive",        n * 54.0f);
         setParamReal ("mud",          -4.2f + n * 4.6f);
         setParamReal ("argon_silk",   84.0f - n * 52.0f);
         setParamReal ("argon_velvet", 22.0f + n * 66.0f);
@@ -9891,7 +9891,7 @@ bool VocalGzzioContent::handleVividHeroDoubleClick (juce::Point<int> pt)
     if (vividControlHitRects[2].contains (pt))
     {
         vividCoolWarmPos = 0.50f;
-        setParamReal ("warmth", 18.0f);
+        setParamReal ("drive", 18.0f);
         setParamReal ("mud", -2.0f);
         setParamReal ("argon_silk", 54.0f);
         setParamReal ("argon_velvet", 54.0f);
@@ -9930,7 +9930,7 @@ bool VocalGzzioContent::handleVividHeroWheel (juce::Point<int> pt, float deltaNo
     if (vividControlHitRects[2].contains (pt))
     {
         vividCoolWarmPos = juce::jlimit (0.0f, 1.0f, vividCoolWarmPos + deltaNorm);
-        setParamReal ("warmth", vividCoolWarmPos * 54.0f);
+        setParamReal ("drive", vividCoolWarmPos * 54.0f);
         setParamReal ("argon_silk", 84.0f - vividCoolWarmPos * 52.0f);
         setParamReal ("argon_velvet", 22.0f + vividCoolWarmPos * 66.0f);
         repaint();

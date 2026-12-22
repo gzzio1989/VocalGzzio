@@ -77,14 +77,14 @@ int main()
     // 1. バージョン 6.6.0・全30世代タイムマシン・6大リファレンスMIX（SYNCROOM合奏含む）・状態保存/復元
     // =========================================================================
     {
-        check (juce::String (JucePlugin_VersionString) == "8.1.0",
-               "v8.1.0 JucePlugin_VersionString is strictly 8.1.0");
+        check (juce::String (JucePlugin_VersionString) == "8.1.1",
+               "v8.1.1 JucePlugin_VersionString is strictly 8.1.1");
         check (VocalGzzioContent::kLegacyVersionCount == 36,
-               "v8.1.0 Legacy Version Time Machine has 36 generations (v1.0.0..v8.1.0)");
-        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (0).verTag) == "v8.1.0"
+               "v8.1.1 Legacy Version Time Machine has 36 generations (v1.0.0..v8.1.1)");
+        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (0).verTag) == "v8.1.1"
                && VocalGzzioContent::getLegacyVersionSpec (0).era == 810
                && VocalGzzioContent::getLegacyVersionSpec (0).ovLayout == 4,
-               "v8.1.0 Slot 0 is v8.1.0 SYNCROOM Mix-Glue & OBS Headroom Edition (era=810, ovLayout=4)");
+               "v8.1.1 Slot 0 is v8.1.1 SYNCROOM Mix-Glue & OBS Headroom Edition (era=810, ovLayout=4)");
         check (juce::String (VocalGzzioContent::getLegacyVersionSpec (1).verTag) == "v8.0.0"
                && VocalGzzioContent::getLegacyVersionSpec (1).era == 800,
                "v8.1.0 Slot 1 preserves v8.0.0 Grand Studio Overhaul Edition (era=800)");

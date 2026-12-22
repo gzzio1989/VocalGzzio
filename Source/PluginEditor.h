@@ -6808,9 +6808,11 @@ private:
 
 public:
     void showUpdateNotice (const juce::String& versionTag);
+    void debugPumpTimerTick();
 
 private:
     float fontScale { 1.0f };
+    bool  forceTimerTickInAudit { false };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VocalGzzioContent)
 };
@@ -6827,6 +6829,11 @@ public:
     void setMiniBarMode (bool enable);
     bool isMiniBarMode() const noexcept { return miniBarMode; }
     VocalGzzioContent& getContent() noexcept { return content; }
+    void debugPumpEditorTimerTicks()
+    {
+        timerCallback();
+        content.debugPumpTimerTick();
+    }
 
     // ★ここが**唯一**の既定サイズ。中身は必ずこの寸法で組んでから、窓の大きさに
     //  合わせて拡大縮小される（content.setBounds(0,0,baseW,baseH) + Transform）。

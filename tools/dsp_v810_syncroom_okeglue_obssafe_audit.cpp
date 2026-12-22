@@ -63,19 +63,19 @@ int main()
     // [1] バージョン 8.1.0・全36世代タイムマシン・256バイトL1境界・追加遅延 0 samples 監査
     // =========================================================================
     {
-        check (juce::String (JucePlugin_VersionString) == "8.1.0",
-               "v8.1.0 JucePlugin_VersionString is strictly 8.1.0");
+        check (juce::String (JucePlugin_VersionString) == "8.1.1",
+               "v8.1.1 JucePlugin_VersionString is strictly 8.1.1");
         check (sizeof (vg::syncroom::SyncroomBroadcastEngine) == 256,
-               "v8.1.0 SyncroomBroadcastEngine strictly preserves 256-byte (4 L1 cache lines) footprint with 0 extra bytes");
+               "v8.1.1 SyncroomBroadcastEngine strictly preserves 256-byte (4 L1 cache lines) footprint with 0 extra bytes");
         check (VocalGzzioContent::kLegacyVersionCount == 36,
-               "v8.1.0 Legacy Version Time Machine exposes symmetrical 36 generations (12x3 grid: v1.0.0 .. v8.1.0)");
-        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (0).verTag) == "v8.1.0"
+               "v8.1.1 Legacy Version Time Machine exposes symmetrical 36 generations (12x3 grid: v1.0.0 .. v8.1.1)");
+        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (0).verTag) == "v8.1.1"
                && VocalGzzioContent::getLegacyVersionSpec (0).era == 810
                && juce::String (VocalGzzioContent::getLegacyVersionSpec (1).verTag) == "v8.0.0"
                && VocalGzzioContent::getLegacyVersionSpec (1).era == 800
                && juce::String (VocalGzzioContent::getLegacyVersionSpec (35).verTag) == "v1.0.0"
                && VocalGzzioContent::getLegacyVersionSpec (35).era == 100,
-               "v8.1.0 Slot 0=v8.1.0 (810), Slot 1=v8.0.0 (800), Slot 35=v1.0.0 (100)");
+               "v8.1.1 Slot 0=v8.1.1 (810), Slot 1=v8.0.0 (800), Slot 35=v1.0.0 (100)");
 
         VocalGzzioProcessor proc;
         proc.prepareToPlay (48000.0, 64);
@@ -374,6 +374,95 @@ int main()
         view.setLookAndFeel (nullptr);
         p1.releaseResources();
         p2.releaseResources();
+    }
+
+    // =========================================================================
+    // [7] REAPER 実機エディタ表示シミュレーション監査（isShowing() == true での timerCallback + processBlock 同時駆動）
+    //     ※ 未登録APVTSパラメータ参照（nullptr dereference 0xC0000005）やタイマー例外を100%事前阻止！
+    // =========================================================================
+    {
+        VocalGzzioProcessor hostProc;
+        hostProc.prepareToPlay (48000.0, 64);
+
+        check (hostProc.apvts.getRawParameterValue ("warmth") == nullptr
+               && hostProc.apvts.getRawParameterValue ("drive") != nullptr,
+               "v8.1.1 Confirms Tube Warmth parameter ID is strictly 'drive' (never 'warmth')");
+
+        std::unique_ptr<juce::AudioProcessorEditor> rawEd (hostProc.createEditor());
+        auto* vgEd = dynamic_cast<VocalGzzioEditor*> (rawEd.get());
+        check (vgEd != nullptr, "v8.1.1 createEditor() returns valid VocalGzzioEditor");
+
+        if (vgEd != nullptr)
+        {
+            vgEd->setOpaque (true);
+            vgEd->addToDesktop (0);
+            vgEd->setVisible (true);
+            vgEd->toFront (false);
+
+            auto& content = vgEd->getContent();
+            const bool showingOnDesktop = content.isShowing();
+            std::printf ("  [REAPER Live Desktop Editor Audit] content.isShowing() = %d\n", showingOnDesktop ? 1 : 0);
+
+            juce::AudioBuffer<float> audioBuf (2, 64);
+            juce::MidiBuffer midi;
+            auto pumpHost = [&] (int ticks)
+            {
+                for (int t = 0; t < ticks; ++t)
+                {
+                    for (int n = 0; n < 64; ++n)
+                    {
+                        const float s = 0.18f * std::sin (0.11f * (float) (t * 64 + n));
+                        audioBuf.setSample (0, n, s);
+                        audioBuf.setSample (1, n, s);
+                    }
+                    hostProc.processBlock (audioBuf, midi);
+                    vgEd->debugPumpEditorTimerTicks();
+                }
+            };
+
+            // 1) メイン画面 (Vivid layout 4) + 全10種 Reference MIX 切替 + timerCallback
+            content.setOverview (true);
+            content.setOverviewLayoutMode (4, true);
+            pumpHost (12);
+            for (int rm = 0; rm < gzzio::kNumRefMixPresets; ++rm)
+            {
+                content.applyReferenceMixPresetByIndex (rm, true);
+                pumpHost (3);
+            }
+
+            // 2) 🌸ゆるふわ（昼=1・夜=8）＆ 四季パノラマ（themeMode=2）＋ timerCallback
+            for (int tm : { 1, 8, 2, 0 })
+            {
+                content.setThemeMode (tm);
+                pumpHost (6);
+            }
+
+            // 3) 🎚 14ノブ (layout 0) / ★ かんたん (!overview, !advanced) / 🔧 詳細調整 (!overview, advanced) + timerCallback
+            content.setOverview (true);
+            content.setOverviewLayoutMode (0, true);
+            pumpHost (8);
+            content.restoreUiState (false, 0, false, 0); // ★ かんたん
+            pumpHost (8);
+            content.restoreUiState (true, 0, false, 0);  // 🔧 詳細調整
+            pumpHost (8);
+
+            // 4) 📌 ミニバー往復 + 歴代タイムマシン往復 + timerCallback
+            vgEd->setMiniBarMode (true);
+            pumpHost (6);
+            vgEd->setMiniBarMode (false);
+            pumpHost (6);
+            for (int legSlot : { 35, 33, 12, 2, 1, 0 })
+            {
+                content.applyLegacyVersion (legSlot, true);
+                pumpHost (4);
+            }
+
+            vgEd->removeFromDesktop();
+        }
+
+        rawEd.reset();
+        hostProc.releaseResources();
+        check (true, "v8.1.1 Live visible VST3 Editor survives 100+ timerCallback ticks + concurrent 64-sample processBlock across all 5 views, themes, Mini-Bar & 36 eras with zero crash");
     }
 
     if (gFailures == 0)

@@ -236,7 +236,6 @@ bool applyRefMixPreset (int index, SetParameter&& setParameter)
     setParameter ("presence", p.presence);
     setParameter ("air", p.air);
     setParameter ("drive", p.warmth);
-    setParameter ("warmth", p.warmth);
     setParameter ("comp1", p.peaks);
     setParameter ("comp2", p.level);
     setParameter ("attack", p.attack);

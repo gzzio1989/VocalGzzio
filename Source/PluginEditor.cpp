@@ -9375,6 +9375,12 @@ void VocalGzzioContent::pollGamepadAndApply()
     prevGamepadState = gs;
 }
 
+void VocalGzzioContent::debugPumpTimerTick()
+{
+    const juce::ScopedValueSetter<bool> sv (forceTimerTickInAudit, true);
+    timerCallback();
+}
+
 void VocalGzzioContent::timerCallback()
 {
     if (! gz::isTestDataIsolated())
@@ -9453,7 +9459,7 @@ void VocalGzzioContent::timerCallback()
 
     // v5.7.0 Smart Sleep: ウィンドウ最小化・背面非表示・ミニバー切替中はUI描画＆マウス走査を完全休止（0% UI/GPU負荷）
     // ※ただし「うた自動」や「10秒おまかせ」実行中・完了直後は最小化中でも音作り適用が止まらないよう状態遷移のみ通す
-    const bool autoBusyNow = (easyComboPhase != 0) || processor.isAutoSetupRunning() || (processor.getAutoSetupResult() == 100);
+    const bool autoBusyNow = forceTimerTickInAudit || (easyComboPhase != 0) || processor.isAutoSetupRunning() || (processor.getAutoSetupResult() == 100);
     if (! autoBusyNow)
     {
         if (! isShowing())
@@ -9467,6 +9473,13 @@ void VocalGzzioContent::timerCallback()
     const bool mouseMoved = (curMousePos != lastHoverMousePos);
     if (mouseMoved)
         lastHoverMousePos = curMousePos;
+
+    auto safeRaw = [this] (const char* pid, float fallback = 0.0f) noexcept -> float
+    {
+        if (const auto* v = processor.apvts.getRawParameterValue (pid))
+            return v->load (std::memory_order_relaxed);
+        return fallback;
+    };
 
     if (isOverview() && overviewLayoutMode == 4)
     {
@@ -9506,7 +9519,7 @@ void VocalGzzioContent::timerCallback()
         const bool targToggles[4] = {
             vividActiveScene == 0,
             vividActiveScene == 1,
-            (processor.apvts.getRawParameterValue ("jn_on")->load() > 0.5f) && (processor.apvts.getRawParameterValue ("mod_henshin")->load() > 0.5f),
+            (safeRaw ("jn_on") > 0.5f) && (safeRaw ("mod_henshin", 1.0f) > 0.5f),
             processor.isStandalone() ? processor.getMonitorMute() : processor.compareBypass.load()
         };
         for (size_t ti = 0; ti < 4; ++ti)
@@ -9549,10 +9562,10 @@ void VocalGzzioContent::timerCallback()
 
         const int wahQ  = (int) std::round (processor.getPadWahAmount() * 100.0f);
         const int slotQ = processor.getPadTargetSlot();
-        const int pDnQ  = (int) std::round (processor.apvts.getRawParameterValue ("denoise")->load());
-        const int pPrQ  = (int) std::round (processor.apvts.getRawParameterValue ("presence")->load() * 10.0f);
-        const int pWmQ  = (int) std::round (processor.apvts.getRawParameterValue ("warmth")->load());
-        const int pRvQ  = (int) std::round (processor.apvts.getRawParameterValue ("revmix")->load());
+        const int pDnQ  = (int) std::round (safeRaw ("denoise", 28.0f));
+        const int pPrQ  = (int) std::round (safeRaw ("presence", 1.5f) * 10.0f);
+        const int pWmQ  = (int) std::round (safeRaw ("drive", 15.0f) + safeRaw ("argon_velvet", 28.0f) - safeRaw ("argon_silk", 54.0f));
+        const int pRvQ  = (int) std::round (safeRaw ("revmix", 24.0f));
         const int pVoQ  = (int) std::round (processor.getOutputVolumePct());
         const int vividFlags = (processor.getCoughMute() ? 1 : 0)
                              | (processor.getChorusBoostMode() ? 2 : 0)
@@ -9560,7 +9573,7 @@ void VocalGzzioContent::timerCallback()
                              | (processor.getPadRewriteDelayActive() ? 8 : 0)
                              | (processor.getPadPingPongActive() ? 16 : 0)
                              | (processor.getMonitorMute() ? 32 : 0)
-                             | ((processor.apvts.getRawParameterValue ("jn_on")->load() > 0.5f) ? 64 : 0)
+                             | ((safeRaw ("jn_on") > 0.5f) ? 64 : 0)
                              | (curLearn ? 128 : 0)
                              | (curAuto ? 256 : 0)
                              | (processor.getSyncroomLiveMode() ? 512 : 0)
@@ -9623,9 +9636,9 @@ void VocalGzzioContent::timerCallback()
             const int inQ   = (int) std::round (juce::Decibels::gainToDecibels (processor.getInputLevel(), -60.0f) * 2.0f);
             const int outQ  = (int) std::round (juce::Decibels::gainToDecibels (processor.getOutputLevel(), -60.0f) * 2.0f);
             const int grQ   = (int) std::round (processor.getGainReductionDb() * 2.0f);
-            const int vQ    = (int) std::round (processor.apvts.getRawParameterValue ("argon_velvet")->load());
-            const int fQ    = (int) std::round (processor.apvts.getRawParameterValue ("argon_focus")->load());
-            const int hQ    = (int) std::round (processor.apvts.getRawParameterValue ("argon_halo")->load());
+            const int vQ    = (int) std::round (safeRaw ("argon_velvet", 28.0f));
+            const int fQ    = (int) std::round (safeRaw ("argon_focus", 50.0f));
+            const int hQ    = (int) std::round (safeRaw ("argon_halo", 40.0f));
             const int rMode = processor.getInputRouteMode();
             const int oMono = processor.getOutputMonoMode() ? 1 : 0;
             const int aCh   = processor.getAutoCenterChannel();
@@ -9727,7 +9740,7 @@ void VocalGzzioContent::timerCallback()
     // v1.8.0: background theme state update (no periodic full-window repaint; static backdrop is cached)
     if (! effectiveLiteMode())
     {
-        const bool jnOnNow = processor.apvts.getRawParameterValue ("jn_on")->load() > 0.5f;
+        const bool jnOnNow = safeRaw ("jn_on") > 0.5f;
         themePainter.jnActive = jnOnNow;
     }
     syncQuickAssistButtons();
@@ -9757,10 +9770,10 @@ void VocalGzzioContent::timerCallback()
                 msg += language->T ("【AI識別: ", " [AI Pattern: ")
                      + processor.getDenoisePatternBadge (language->english)
                      + language->T ("】", "]");
-                if (processor.apvts.getRawParameterValue ("mod_souji")->load() < 0.5f
-                    || processor.apvts.getRawParameterValue ("dn_on")->load() < 0.5f)
+                if (safeRaw ("mod_souji", 1.0f) < 0.5f
+                    || safeRaw ("dn_on", 1.0f) < 0.5f)
                     msg += language->T (" ノイズ除去は切れています。使うときは処理を入れてください。", " Noise reduction is bypassed. Enable it when you want to use the learned profile.");
-                else if (processor.apvts.getRawParameterValue ("denoise")->load() < 0.5f)
+                else if (safeRaw ("denoise", 28.0f) < 0.5f)
                     msg += language->T (" 除去量は0%です。まず20〜40%に上げて聴き比べてください。", " The amount is 0%. Start at 20-40% and compare the sound.");
             }
             if (res != 1)
@@ -13740,11 +13753,11 @@ void VocalGzzioContent::openIrSelectorMenu (juce::Rectangle<int> anchorScreenBou
 const VocalGzzioContent::LegacyVersionSpec& VocalGzzioContent::getLegacyVersionSpec (int id) noexcept
 {
     static constexpr LegacyVersionSpec kSpecs[kLegacyVersionCount] = {
-        { 0,  810, "v8.1.0",
+        { 0,  810, "v8.1.1",
           "最新 SYNCROOMオケ馴染みテープ接着＆OBS合算不割 (-3.5dBTP)・全88種MIX",
           "Current Flagship — 0.0ms Abbey-Road Oke-Glue & OBS -3.5dBTP Safe Ceiling",
-          "最新の『v8.1.0 SYNCROOM Oke-Glue & OBS Safe-Headroom Edition』！追加遅延0.00ms『アナログテープ・クレスト接着＆アビーロード残響ダッキング』でカラオケ・合奏オケからの声浮きを解消し、OBSやSYNCROOM多人数加算でも割れない『-3.5 dBTP 安全ヘッドルーム天井』＆新プリセット MIX 10（全88種）＆v8.0全画面オーバーホール基盤・歴代全36世代（12×3完全対称）を搭載。",
-          "Latest v8.1.0 Flagship! Zero-latency 0.00ms Abbey-Road Oke-Glue Tape Cohesion & Active-Phrase Reverb Ducking + OBS/Multi-Member -3.5 dBTP Broadcast Safe Ceiling, Reference MIX 10 (88 total presets), v8.0 Grand Studio Overhaul UI & 36-Era Time Machine.",
+          "最新の『v8.1.1 SYNCROOM Oke-Glue & OBS Safe-Headroom Edition』！REAPER等でエディタ表示時のタイマー参照クラッシュを緊急根治し、追加遅延0.00ms『アナログテープ・クレスト接着＆アビーロード残響ダッキング』＆『OBS/多人数 -3.5 dBTP 安全天井』・新プリセット MIX 10（全88種）・歴代全36世代（12×3完全対称）を搭載。",
+          "Latest v8.1.1 Flagship! Fixes VST3 editor timer startup crash in REAPER, with 0.00ms Abbey-Road Oke-Glue Tape Cohesion & OBS/Multi-Member -3.5 dBTP Broadcast Safe Ceiling, Reference MIX 10 (88 presets) & 36-Era Time Machine.",
           "assets/styles-5.0.0.png", 0, true, 0, 4, 0 },
 
         { 1,  800, "v8.0.0",
@@ -14041,8 +14054,8 @@ void VocalGzzioContent::applyLegacyVersion (int versionId, bool keepEcoGate)
     tuner.resized();
 
     const juce::String msg = (spec.id == 0)
-        ? language->T ("最新 v8.1.0（SYNCROOMオケ馴染みテープ接着＆OBS合算不割 -3.5dBTP・完全実測計器・真の統一5画面・かんたん6大シーン）に戻しました。",
-                       "Restored latest v8.1.0 (SYNCROOM Mix-Glue & OBS -3.5dBTP Safe Headroom, Honest Metering, Unified 5-Screen Nav & 6-Scene Easy Deck).")
+        ? language->T ("最新 v8.1.1（SYNCROOMオケ馴染みテープ接着＆OBS合算不割 -3.5dBTP・完全実測計器・真の統一5画面・かんたん6大シーン）に戻しました。",
+                       "Restored latest v8.1.1 (SYNCROOM Mix-Glue & OBS -3.5dBTP Safe Headroom, Honest Metering, Unified 5-Screen Nav & 6-Scene Easy Deck).")
         : (language->T ("歴代バージョン再現: ", "Recalled Legacy Version: ")
            + juce::String (spec.verTag) + " — "
            + juce::String::fromUTF8 (language->english ? spec.titleEn : spec.titleJa)
