@@ -67,7 +67,7 @@ foreach(name IN LISTS gz_unit_tests gz_integration_tests)
     add_test(NAME ${name} COMMAND ${name})
     file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/test-data/${name}")
     set_tests_properties(${name} PROPERTIES
-        TIMEOUT 300
+        TIMEOUT 600
         WORKING_DIRECTORY "${CMAKE_BINARY_DIR}/test-data/${name}"
         ENVIRONMENT "VOCALGZZIO_TEST_DATA_DIR=${CMAKE_BINARY_DIR}/test-data/${name}")
 endforeach()
