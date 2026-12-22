@@ -22,7 +22,7 @@ concurrency:
 jobs:
   validate-mac:
     name: 回帰検査 (Mac)
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -58,7 +58,7 @@ jobs:
     name: Mac の配布物
     needs: validate-mac
     if: github.event.repository.private || github.event.inputs.edition != 'product'
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     env:
       GZ_EDITION: ${{ github.event.inputs.edition || 'trial' }}
     steps:
@@ -150,7 +150,7 @@ jobs:
     needs: validate-mac
     # mainの更新でも販売用Mac版を準備する。公開されるのは暗号化したZIPだけ。
     if: (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.edition == 'product')) && !github.event.repository.private
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
