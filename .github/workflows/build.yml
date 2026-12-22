@@ -35,7 +35,7 @@ jobs:
       - name: 検査をビルド
         run: cmake --build build/validation --config Release --target VocalGzzioTests --parallel 4
       - name: 全回帰検査
-        run: ctest --test-dir build/validation -C Release --output-on-failure --no-tests=error --output-junit results.xml
+        run: ctest --test-dir build/validation -C Release -j 4 --output-on-failure --no-tests=error --output-junit results.xml
 
   validate-win:
     name: 回帰検査 (Windows)
@@ -52,7 +52,7 @@ jobs:
       - name: 検査をビルド
         run: cmake --build build/validation --config Release --target VocalGzzioTests --parallel 4
       - name: 全回帰検査
-        run: ctest --test-dir build/validation -C Release --output-on-failure --no-tests=error --output-junit results.xml
+        run: ctest --test-dir build/validation -C Release -j 4 --output-on-failure --no-tests=error --output-junit results.xml
 
   package-mac:
     name: Mac の配布物

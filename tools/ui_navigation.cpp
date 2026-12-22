@@ -48,7 +48,7 @@ public:
                 std::this_thread::sleep_for (std::chrono::milliseconds (5));
             }
         });
-        startTimer (260);
+        startTimer (450);
     }
 
     ~NavigationCheck() override
@@ -137,7 +137,7 @@ private:
         }
         // Step 5 inspects CallOutBox before JUCE's 200 ms background-process
         // auto-dismiss timer fires; all other steps keep 260 ms cold AppKit margin.
-        if (! finished.load()) startTimer (step == 5 ? 90 : 260);
+        if (! finished.load()) startTimer (step == 5 ? 90 : 450);
     }
     void finish() { stopTimer(); juce::MessageManager::getInstance()->stopDispatchLoop(); }
     std::unique_ptr<VocalGzzioProcessor> processor;
