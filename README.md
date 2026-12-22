@@ -1,21 +1,21 @@
-# VocalGzzio 8.1.1 — SYNCROOM オケ馴染みテープ接着 ＆ OBS多人数合算不割 -3.5dBTP安全天井 × 完全実測スタジオ計器 × 新かんたん6大シーン × 全5画面統一ナビ × 超軽量差分描画＆世界10言語（Windows 10/11 & macOS Universal）
+# VocalGzzio 8.2.0 — SYNCROOM オケ馴染みテープ接着 ＆ OBS多人数合算不割 -3.5dBTP安全天井 × 完全実測スタジオ計器 × 新かんたん6大シーン × 全5画面統一ナビ × 超軽量差分描画＆世界10言語（Windows 10/11 & macOS Universal）
 
 [![BOOTH 製品版 2,500円 / 無料体験版 0円](https://img.shields.io/badge/BOOTH-製品版_2,500円_%2F_無料体験版_0円-f97316?style=for-the-badge)](https://gzzio.booth.pm/items/8764003)
-[![Windows Trial v8.1.1](https://img.shields.io/badge/Windows_10%2F11-無料体験版_v8.1.1-00d8ff?style=for-the-badge)](https://github.com/gzzio1989/VocalGzzio/releases/download/v8.1.1/VocalGzzio_v8.1.1_Windows_Trial.zip)
-[![macOS Universal Trial v8.1.1](https://img.shields.io/badge/macOS_Universal-無料体験版_v8.1.1-10e89e?style=for-the-badge)](https://github.com/gzzio1989/VocalGzzio/releases/download/v8.1.1/VocalGzzio_v8.1.1_Mac_Trial.zip)
+[![Windows Trial v8.2.0](https://img.shields.io/badge/Windows_10%2F11-無料体験版_v8.2.0-00d8ff?style=for-the-badge)](https://github.com/gzzio1989/VocalGzzio/releases/download/v8.2.0/VocalGzzio_v8.2.0_Windows_Trial.zip)
+[![macOS Universal Trial v8.2.0](https://img.shields.io/badge/macOS_Universal-無料体験版_v8.2.0-10e89e?style=for-the-badge)](https://github.com/gzzio1989/VocalGzzio/releases/download/v8.2.0/VocalGzzio_v8.2.0_Mac_Trial.zip)
 [![特設サイト & 実演動画](https://img.shields.io/badge/Official_Site-実演ビフォーアフター動画_%26_10言語解説-6366f1?style=for-the-badge)](https://gzzio1989.github.io/apps/vocalgzzio/)
 
 ![VocalGzzio v8.1.0 SYNCROOM Mix-Glue & OBS Broadcast-Safe Headroom Edition](https://gzzio1989.github.io/apps/vocalgzzio/assets/vivid-overview-v8.1.0.png?v=v810)
 
 歌・弾き語り・SYNCROOM遠隔バンドセッション・VTuber歌枠配信（OBS / YouTube / Twitch / ColorSing / VRChat / cluster / Discord / Bilibili / SOOP）からDAW宅録（REAPER / Cubase / Studio One / Logic Pro — VST3 / AU / 単体起動アプリ）まで、これ1本で完結する **Windows 10/11 ＆ macOS Universal（Apple Silicon + Intel）両対応・世界10言語ネイティブ対応フラッグシップ・ボーカルスイート** です。
 
-> **最新アップデート VocalGzzio v8.1.1 公開中（2026年12月22日）**
+> **最新アップデート VocalGzzio v8.2.0 公開中（2026年12月22日）**
 > - **📼 新搭載『SYNCROOM オケ馴染みテープ接着 ＆ OBS多人数合算不割 -3.5 dBTP 安全天井』（追加遅延 `0.00 ms` / L1常駐256B維持）**：「カラオケ2mix伴奏から声だけ浮く・お風呂場っぽくなる」「OBSでカラオケ伴奏や3〜5人のSYNCROOMボーカルを足し算するとサビで合計 `0 dBFS` を超えて配信がバリッと割れる」2大悩みを0.00msで同時解決！有理パデ・アナログテープ接着（`u/(1+0.24u^2)`）＋240〜420Hz伴奏衝突整理＋5.1kHz以上デジタル硬さ吸収＋歌唱中 `-5.0 dB` アビーロード式残響ダッキングに加え、出力天井を **`-3.5 dBTP`** へ自動確保！**新プリセット `MIX 10｜オケ馴染み＆OBS`**（全88種）で1クリック起動！
 > - **📊 完全実測スタジオ計器 ＆ AI装飾ゼロの精密ハードウェア意匠**：無音待機中のダミースペクトラム・ダミー出力LED点灯・固定LUFS表示を全面撤廃！無音時は完全静寂（`-∞ LUFS / -∞ dBTP / 0点灯`）、声を出した瞬間に52帯域倍音スペクトラムと34段L/RマスタリングLEDが実音声のみに忠実応答。
 > - **🧭 『🎚 14ノブ』を含む全5画面『真・統一5画面ナビゲーション』＆ ★かんたん『6大ボーカルシーン直通デッキ』**：**`[🎛 メイン] [★ かんたん] [🌸 ゆるふわ] [🎚 14ノブ] [🔧 詳細調整]`** の全5画面すべてに統一5タブバーを搭載！
 > - **🌸 『ゆるふわ』100%パステル調和 ＆ ⚡ 歌唱中『Dirty-Rect 精密差分再描画』超軽量化**：昼パティスリー画面を温かい苺ミルクガラス配色へ全面統一し、歌唱中の30Hz更新を動く計器3領域のみへ限定！
 > - **🕰️ 歴代全36世代タイムマシン（`v1.0.0`〜`v8.1.0`・12×3完全対称グリッド）完全UI保持 ＆ 🌐 世界10言語ネイティブ対応**！
-> - 製品版（**2,500円・税込買い切り／Win版＋Mac版同梱／購入済みの方はBOOTH購入履歴から0円無償アップデート可**）および無料体験版（**0円**）は [BOOTH商品ページ](https://gzzio.booth.pm/items/8764003) または [GitHub Releases（無料体験版）](https://github.com/gzzio1989/VocalGzzio/releases/tag/v8.1.1) から入手できます。
+> - 製品版（**2,500円・税込買い切り／Win版＋Mac版同梱／購入済みの方はBOOTH購入履歴から0円無償アップデート可**）および無料体験版（**0円**）は [BOOTH商品ページ](https://gzzio.booth.pm/items/8764003) または [GitHub Releases（無料体験版）](https://github.com/gzzio1989/VocalGzzio/releases/tag/v8.2.0) から入手できます。
 
 [BOOTH（製品版 2,500円・無料体験版 0円）](https://gzzio.booth.pm/items/8764003) · [特設サイト＆実声ビフォーアフター動画](https://gzzio1989.github.io/apps/vocalgzzio/) · [歌ってみた・SYNCROOM MIXレシピ解説](https://gzzio1989.github.io/apps/vocalgzzio/guide-utattemita-mix-recipes.html) · [使い方・OBS連携](https://gzzio1989.github.io/apps/vocalgzzio/manual.html) · [Mac版の導入手順](https://gzzio1989.github.io/apps/vocalgzzio/mac-install.html) · [English / Global Guide](https://gzzio1989.github.io/apps/vocalgzzio/en.html)
 

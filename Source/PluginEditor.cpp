@@ -1381,9 +1381,10 @@ void EQGraph::paint (juce::Graphics& g)
         cachedPres   = vPres;
         cachedAir    = vAir;
 
+        const bool lcBypassed = (vLowcut <= 20.5f);
         Co::Ptr chain[5] =
         {
-            Co::makeHighPass   (sr, juce::jmax (20.0f, vLowcut), 0.707f),
+            lcBypassed ? nullptr : Co::makeHighPass (sr, juce::jmax (20.0f, vLowcut), 0.707f),
             Co::makePeakFilter (sr, 300.0,   1.0f,   rawGain (vMud)),
             Co::makePeakFilter (sr, 3200.0,  1.2f,   rawGain (vHarsh)),
             Co::makePeakFilter (sr, 4200.0,  0.9f,   rawGain (vPres)),
@@ -1396,7 +1397,8 @@ void EQGraph::paint (juce::Graphics& g)
             const double hz = (double) xToFreq (plot.getX() + (float) i);
             double m = 1.0;
             for (auto& c : chain)
-                m *= c->getMagnitudeForFrequency (hz, sr);
+                if (c != nullptr)
+                    m *= c->getMagnitudeForFrequency (hz, sr);
             cachedStatDb[(size_t) i] = 20.0f * (float) std::log10 (juce::jmax (1.0e-4, m));
         }
     }
@@ -1411,11 +1413,11 @@ void EQGraph::paint (juce::Graphics& g)
         for (int b = 0; b < nb; ++b)
         {
             bandCut[b] = proc.getSeqBandCutDb (b);
-            bandHz[b]  = juce::jlimit (30.0f, 18000.0f, proc.getSeqBandFreq (b));
-            if (bandCut[b] > 0.05f)
+            bandHz[b]  = juce::jlimit (20.0f, 20000.0f, proc.getSeqBandFreq (b));
+            if (std::abs (bandCut[b]) > 0.05f)
             {
                 const float qb = juce::jmax (0.3f, proc.getSeqBandQ (b));
-                bandCo[b] = Co::makePeakFilter (sr, bandHz[b], qb,
+                bandCo[b] = Co::makePeakFilter (sr, juce::jmin (bandHz[b], (float) (sr * 0.46)), qb,
                                                 juce::Decibels::decibelsToGain (-bandCut[b]));
                 ++nAct;
             }
@@ -1521,10 +1523,13 @@ void EQGraph::paint (juce::Graphics& g)
                 const float by = dbToY (liveDb[(size_t) ii]);
                 g.setColour (Palette::salmon);
                 g.fillEllipse (bx - 3.5f, by - 3.5f, 7.0f, 7.0f);
-                if (bandCut[b] > 0.8f)
-                    g.drawText ("-" + juce::String (bandCut[b], 1),
-                                juce::Rectangle<float> (bx - 22, by + 5, 44, 12),
+                if (std::abs (bandCut[b]) > 0.8f)
+                {
+                    const float gainVal = -bandCut[b];
+                    g.drawText ((gainVal > 0.0f ? "+" : "") + juce::String (gainVal, 1),
+                                juce::Rectangle<float> (bx - 24, by + 5, 48, 13),
                                 juce::Justification::centred);
+                }
             }
     }
 
@@ -1584,8 +1589,10 @@ void EQGraph::paint (juce::Graphics& g)
                 const float pf = pv (b == 0 ? "seq_f1" : b == 1 ? "seq_f2" : "seq_f3");
                 const float pd = pv (b == 0 ? "seq_d1" : b == 1 ? "seq_d2" : "seq_d3");
                 const float pq = pv (b == 0 ? "seq_q1" : b == 1 ? "seq_q2" : "seq_q3");
-                const juce::String txt = juce::String ((int) pf) + " Hz  -"
-                                       + juce::String (pd, 1) + " dB  Q " + juce::String (pq, 1);
+                const float gainDb = -pd;
+                const juce::String txt = juce::String ((int) pf) + " Hz  "
+                                       + (gainDb >= 0.0f ? "+" : "") + juce::String (gainDb, 1)
+                                       + " dB  Q " + juce::String (pq, 1);
                 const float pillW = 166.0f, pillH = 20.0f;
                 const float pillX = juce::jlimit (plot.getX() + 4.0f, plot.getRight() - pillW - 4.0f, p.x - pillW * 0.5f);
                 const float pillY = (p.y - r - pillH - 6.0f >= plot.getY() + 2.0f) ? (p.y - r - pillH - 6.0f) : (p.y + r + 6.0f);
@@ -1596,6 +1603,37 @@ void EQGraph::paint (juce::Graphics& g)
                 g.drawRoundedRectangle (pillR, 5.0f, 1.4f);
                 g.setColour (Palette::ink);
                 g.drawText (txt, pillR, juce::Justification::centred);
+            }
+        }
+        // v8.2.0: 手動EQ時にローカット(20Hz=OFF〜220Hz)もグラフ上で直接左右ドラッグして20Hzまで完全解除できるLCハンドルを表示
+        {
+            const auto lcPt = bandNodePos (3);
+            const bool lcHot = (dragBand == 3 || hoverBand == 3);
+            const float rLc  = lcHot ? 11.0f : 8.5f;
+            g.setColour (Palette::ice.withAlpha (lcHot ? 0.28f : 0.14f));
+            g.fillEllipse (lcPt.x - (rLc + 4.5f), lcPt.y - (rLc + 4.5f), (rLc + 4.5f) * 2.0f, (rLc + 4.5f) * 2.0f);
+            g.setColour (Palette::bgTop.withAlpha (0.94f));
+            g.fillEllipse (lcPt.x - rLc, lcPt.y - rLc, rLc * 2.0f, rLc * 2.0f);
+            g.setColour (Palette::ice);
+            g.drawEllipse (lcPt.x - rLc, lcPt.y - rLc, rLc * 2.0f, rLc * 2.0f, lcHot ? 2.4f : 1.8f);
+            g.setFont (lf (11.5f, true));
+            g.drawText ("LC", juce::Rectangle<float> (lcPt.x - 11.0f, lcPt.y - 6.5f, 22.0f, 13.0f), juce::Justification::centred);
+            if (dragBand == 3)
+            {
+                const juce::String lcTxt = (vLowcut <= 20.5f)
+                    ? language->T ("ローカット: OFF (20Hz全域開放)", "Low Cut: OFF (Full 20Hz)")
+                    : ("Low Cut: " + juce::String ((int) std::round (vLowcut)) + " Hz");
+                const float pillW = 196.0f, pillH = 20.0f;
+                const float pillX = juce::jlimit (plot.getX() + 4.0f, plot.getRight() - pillW - 4.0f, lcPt.x - pillW * 0.5f);
+                const float pillY = (lcPt.y - rLc - pillH - 6.0f >= plot.getY() + 2.0f) ? (lcPt.y - rLc - pillH - 6.0f) : (lcPt.y + rLc + 6.0f);
+                const juce::Rectangle<float> pillR (pillX, pillY, pillW, pillH);
+                g.setColour (Palette::bgTop.darker (0.65f).withAlpha (0.95f));
+                g.fillRoundedRectangle (pillR, 5.0f);
+                g.setColour (Palette::ice);
+                g.drawRoundedRectangle (pillR, 5.0f, 1.4f);
+                g.setColour (Palette::ink);
+                g.setFont (lf (12.5f, true));
+                g.drawText (lcTxt, pillR, juce::Justification::centred);
             }
         }
         g.setColour (Palette::inkSoft.withAlpha (0.75f));
@@ -1630,6 +1668,12 @@ bool EQGraph::manualEditActive() const
 
 juce::Point<float> EQGraph::bandNodePos (int b) const
 {
+    if (b == 3)
+    {
+        const auto* lc = proc.apvts.getRawParameterValue ("lowcut");
+        const float f  = lc != nullptr ? juce::jmax (20.0f, lc->load()) : 100.0f;
+        return { freqToX (f), dbToY (-12.5f) };
+    }
     const float f = proc.apvts.getRawParameterValue (seqFreqIds [b])->load();
     const float d = proc.apvts.getRawParameterValue (seqDepthIds[b])->load();
     return { freqToX (f), dbToY (-d) };
@@ -1639,12 +1683,10 @@ int EQGraph::hitTestBand (juce::Point<float> p) const
 {
     if (! manualEditActive())
         return -1;
-    // ★ 指が太い人・タブレットPCタッチ操作対応：
-    //   従来の12px半径（直径24px）では太い指の腹で掴み損ねるため、半径28px（直径56px）へ拡大し、
-    //   3バンドのうち最も指の中心に近いノードへ優先スナップする！
+    // ★ 指が太い人・タブレットPCタッチ操作対応：3バンド(20Hz-20kHz ±15dB) ＋ ローカットハンドル(b=3)
     int bestBand = -1;
     float bestDist = 28.0f;
-    for (int b = 0; b < 3; ++b)
+    for (int b = 0; b < 4; ++b)
     {
         const float d = bandNodePos (b).getDistanceFrom (p);
         if (d <= bestDist)
@@ -1686,8 +1728,15 @@ void EQGraph::mouseDown (const juce::MouseEvent& e)
         lastEqTapMs  = nowMs;
         lastEqTapPos = e.position;
 
-        if (auto* pf = proc.apvts.getParameter (seqFreqIds [dragBand])) pf->beginChangeGesture();
-        if (auto* pd = proc.apvts.getParameter (seqDepthIds[dragBand])) pd->beginChangeGesture();
+        if (dragBand == 3)
+        {
+            if (auto* plc = proc.apvts.getParameter ("lowcut")) plc->beginChangeGesture();
+        }
+        else
+        {
+            if (auto* pf = proc.apvts.getParameter (seqFreqIds [dragBand])) pf->beginChangeGesture();
+            if (auto* pd = proc.apvts.getParameter (seqDepthIds[dragBand])) pd->beginChangeGesture();
+        }
         repaint();
         if (auto* p = getParentComponent()) p->repaint (getBounds().expanded (24, 92));
     }
@@ -1696,6 +1745,20 @@ void EQGraph::mouseDown (const juce::MouseEvent& e)
 void EQGraph::mouseDoubleClick (const juce::MouseEvent& e)
 {
     const int b = hitTestBand (e.position);
+    if (b == 3)
+    {
+        // LCノードのダブルクリックで 20Hz(完全フラットOFF) ⇄ 100Hz をワンタッチ切替
+        if (auto* plc = proc.apvts.getParameter ("lowcut"))
+        {
+            const float cur = proc.apvts.getRawParameterValue ("lowcut")->load();
+            const float nextLc = (cur > 20.5f) ? 20.0f : 100.0f;
+            plc->beginChangeGesture();
+            plc->setValueNotifyingHost (proc.apvts.getParameterRange ("lowcut").convertTo0to1 (nextLc));
+            plc->endChangeGesture();
+            repaint();
+        }
+        return;
+    }
     if (b >= 0)
     {
         lastEqTapMs = 0;
@@ -1709,8 +1772,18 @@ void EQGraph::mouseDrag (const juce::MouseEvent& e)
         return;
     if (e.getDistanceFromDragStart() >= 5)
         lastEqTapMs = 0;
-    const float f = juce::jlimit (120.0f, 8000.0f, xToFreq (e.position.x));
-    const float d = juce::jlimit (0.0f, 15.0f, -yToDb (e.position.y));
+    if (dragBand == 3)
+    {
+        const float lcHz = juce::jlimit (20.0f, 220.0f, xToFreq (e.position.x));
+        if (auto* plc = proc.apvts.getParameter ("lowcut"))
+            plc->setValueNotifyingHost (proc.apvts.getParameterRange ("lowcut").convertTo0to1 (lcHz));
+        repaint();
+        if (auto* p = getParentComponent()) p->repaint (getBounds().expanded (24, 92));
+        return;
+    }
+    // v8.2.0: 20Hz〜20,000Hz 全帯域・±15dB（ブースト/カット両対応）自由自在の手動EQドラッグ
+    const float f = juce::jlimit (20.0f, 20000.0f, xToFreq (e.position.x));
+    const float d = juce::jlimit (-15.0f, 15.0f, -yToDb (e.position.y));
     if (auto* pf = proc.apvts.getParameter (seqFreqIds [dragBand]))
         pf->setValueNotifyingHost (proc.apvts.getParameterRange (seqFreqIds [dragBand]).convertTo0to1 (f));
     if (auto* pd = proc.apvts.getParameter (seqDepthIds[dragBand]))
@@ -1721,7 +1794,11 @@ void EQGraph::mouseDrag (const juce::MouseEvent& e)
 
 void EQGraph::mouseUp (const juce::MouseEvent&)
 {
-    if (dragBand >= 0)
+    if (dragBand == 3)
+    {
+        if (auto* plc = proc.apvts.getParameter ("lowcut")) plc->endChangeGesture();
+    }
+    else if (dragBand >= 0)
     {
         if (auto* pf = proc.apvts.getParameter (seqFreqIds [dragBand])) pf->endChangeGesture();
         if (auto* pd = proc.apvts.getParameter (seqDepthIds[dragBand])) pd->endChangeGesture();
@@ -1753,7 +1830,7 @@ void EQGraph::mouseExit (const juce::MouseEvent&)
 void EQGraph::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
 {
     const int b = dragBand >= 0 ? dragBand : hitTestBand (e.position);
-    if (b < 0)
+    if (b < 0 || b >= 3)
         return;
     const float cur = proc.apvts.getRawParameterValue (seqQIds[b])->load();
     const float q   = juce::jlimit (0.5f, 8.0f, cur * std::pow (2.0f, w.deltaY));
@@ -9579,7 +9656,8 @@ void VocalGzzioContent::timerCallback()
                              | (processor.getSyncroomLiveMode() ? 512 : 0)
                              | ((processor.getAutoMcMode() & 3) << 10)
                              | ((processor.getSyncroomGuardMode() & 7) << 12)
-                             | (processor.getBnSpecialMode() ? 32768 : 0);
+                             | (processor.getBnSpecialMode() ? 32768 : 0)
+                             | ((processor.getUpstreamInputIssue() & 7) << 16);
 
         const int staticHash = (wahQ & 0x7f) ^ ((slotQ & 3) << 8) ^ (vividFlags << 10)
                              ^ (pDnQ * 37) ^ (pPrQ * 73) ^ (pWmQ * 109) ^ (pRvQ * 149) ^ (pVoQ * 193);
@@ -11293,6 +11371,24 @@ void VocalGzzioContent::paint (juce::Graphics& g)
                 .translated (mx, my), false);
         g.setOpacity (1.0f);
     }
+
+    // v8.2.0 プラグイン前段の外部入力トラブル（AG03バッファ不足プツプツ・電子ビープピピピ・前段ADC飽和）バナー表示
+    const int upIssueSub = processor.getUpstreamInputIssue();
+    if (upIssueSub > 0)
+    {
+        const juce::String upMsg = gz::i18n::upstreamIssueMessage (getGlobalLanguageId(), upIssueSub);
+        if (upMsg.isNotEmpty())
+        {
+            const juce::Rectangle<float> banR (16.0f, 8.0f, (float) getWidth() - 32.0f, 34.0f);
+            g.setColour (juce::Colour (0xf21e1305));
+            g.fillRoundedRectangle (banR, 8.0f);
+            g.setColour (juce::Colour (0xfff59e0b));
+            g.drawRoundedRectangle (banR.reduced (0.5f), 8.0f, 1.8f);
+            g.setColour (juce::Colour (0xfffef3c7));
+            g.setFont (GzzioLnF::fitFont (GzzioLnF::uiFont (14.8f, true), upMsg, (int) banR.getWidth() - 24));
+            g.drawText (upMsg, banR.toNearestInt().reduced (12, 0), juce::Justification::centred, false);
+        }
+    }
 }
 
 void VocalGzzioContent::placeRow (juce::Rectangle<int> area, std::initializer_list<Knob*> ks)
@@ -11340,13 +11436,14 @@ void VocalGzzioContent::placeRowVec (juce::Rectangle<int> area, const std::vecto
             k->label.setBounds (cell.removeFromTop (labH));
             k->slider.setBounds (cell.reduced (1));
 
-            // ツマミ名と、下の数値表示のフォント
-            k->label.getProperties().set ("fontH", 12.0 * rowScale);
+            // ツマミ名と、下の数値表示のフォント（v8.2.0: 余白を活かして視認性・太字コントラストを向上）
+            k->label.getProperties().set ("fontH", 13.0 * rowScale);
+            k->label.getProperties().set ("bold",  true);
             for (auto* c : k->slider.getChildren())
                 if (auto* lb = dynamic_cast<juce::Label*> (c))
                 {
-                    lb->getProperties().set ("fontH", 13.0 * rowScale);
-                    lb->getProperties().set ("bold", rowScale > 1.05f);
+                    lb->getProperties().set ("fontH", 14.0 * rowScale);
+                    lb->getProperties().set ("bold",  true);
                 }
         }
         ++i;
@@ -13753,11 +13850,11 @@ void VocalGzzioContent::openIrSelectorMenu (juce::Rectangle<int> anchorScreenBou
 const VocalGzzioContent::LegacyVersionSpec& VocalGzzioContent::getLegacyVersionSpec (int id) noexcept
 {
     static constexpr LegacyVersionSpec kSpecs[kLegacyVersionCount] = {
-        { 0,  810, "v8.1.1",
-          "最新 SYNCROOMオケ馴染みテープ接着＆OBS合算不割 (-3.5dBTP)・全88種MIX",
-          "Current Flagship — 0.0ms Abbey-Road Oke-Glue & OBS -3.5dBTP Safe Ceiling",
-          "最新の『v8.1.1 SYNCROOM Oke-Glue & OBS Safe-Headroom Edition』！REAPER等でエディタ表示時のタイマー参照クラッシュを緊急根治し、追加遅延0.00ms『アナログテープ・クレスト接着＆アビーロード残響ダッキング』＆『OBS/多人数 -3.5 dBTP 安全天井』・新プリセット MIX 10（全88種）・歴代全36世代（12×3完全対称）を搭載。",
-          "Latest v8.1.1 Flagship! Fixes VST3 editor timer startup crash in REAPER, with 0.00ms Abbey-Road Oke-Glue Tape Cohesion & OBS/Multi-Member -3.5 dBTP Broadcast Safe Ceiling, Reference MIX 10 (88 presets) & 36-Era Time Machine.",
+        { 0,  820, "v8.2.0",
+          "最新 発声ゼロヒス・20Hz手動EQ・外部音飛び診断・世界15言語＆高視認文字",
+          "Current Flagship — Zero-Hiss Onset, 20Hz-20kHz EQ, Input Glitch Guard & 15-Lang",
+          "最新の『v8.2.0 Global 15-Language, Zero-Hiss Onset, 20Hz Manual EQ & Input Glitch Guard Edition』！喋り始めのホワイトノイズ浮き（サフサフ音）根絶、20Hz〜20kHz・±15dB完全自由の手動EQ＆20Hzフラットローカット、AG03等の前段バッファ不足プツプツ/ピピピ自動判別通知、世界15言語完全対応＆高視認大文字バランス、オケ馴染み接着＆OBS -3.5dBTP安全天井を搭載。",
+          "Latest v8.2.0 Flagship! Speech-onset Zero-Hiss Guard, unrestricted 20Hz-20kHz +/-15dB Manual EQ & 20Hz flat low-cut bypass, Upstream Hardware Buffer/Beep Glitch Detector, Native 15-Language Global UI with high-visibility typography, plus 0.00ms Oke-Glue & OBS -3.5dBTP Safe Ceiling.",
           "assets/styles-5.0.0.png", 0, true, 0, 4, 0 },
 
         { 1,  800, "v8.0.0",
@@ -14054,8 +14151,8 @@ void VocalGzzioContent::applyLegacyVersion (int versionId, bool keepEcoGate)
     tuner.resized();
 
     const juce::String msg = (spec.id == 0)
-        ? language->T ("最新 v8.1.1（SYNCROOMオケ馴染みテープ接着＆OBS合算不割 -3.5dBTP・完全実測計器・真の統一5画面・かんたん6大シーン）に戻しました。",
-                       "Restored latest v8.1.1 (SYNCROOM Mix-Glue & OBS -3.5dBTP Safe Headroom, Honest Metering, Unified 5-Screen Nav & 6-Scene Easy Deck).")
+        ? language->T ("最新 v8.2.0（発声ゼロヒス・20Hz全域手動EQ・外部音飛び検知・世界15言語・高視認文字・オケ馴染み＆OBS不割）に戻しました。",
+                       "Restored latest v8.2.0 (Zero-Hiss Onset, 20Hz-20kHz Manual EQ, Input Glitch Guard, 15 Languages & OBS -3.5dBTP Safe Headroom).")
         : (language->T ("歴代バージョン再現: ", "Recalled Legacy Version: ")
            + juce::String (spec.verTag) + " — "
            + juce::String::fromUTF8 (language->english ? spec.titleEn : spec.titleJa)

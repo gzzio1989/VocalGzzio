@@ -39,6 +39,7 @@ static constexpr int kRevTypeCount = kHeyaFirst + heya::kNumRooms;   // 13
 #include "CarbonVocalEngine.h"      // v6.0.0 Carbon 統合バジェット調停・シルク保護De-Esser・M/S残響ポケット・BS.1770テレメトリ
 #include "SyncroomBroadcastEngine.h"// v6.3.0 SYNCROOM 0.0ms 合奏ポケット・Aメロ浮上ライダー・MC自動ドライ・-1.0dBTP不割ガード
 #include "BnWinterClimaxEngine.h"   // v6.6.0 特別版『BNモード』(冬バラード落ちサビ微熱近接〜ラスサビ50/58ms空間ブルーム)
+#include "UpstreamInputSignalMonitor.h" // v8.2.0 プラグイン前段（AG03バッファ不足プツプツ・ピピピビープ・ADC飽和）自動判別モニター
 
 //==============================================================================
 // v2.10.0 #77/#78 音源モード — 同じツマミが「見る場所」を持ち替える
@@ -1069,12 +1070,12 @@ public:
     {
         return (legacyVersionId.load (std::memory_order_relaxed) > 0)
                    ? legacyVersionEra.load (std::memory_order_relaxed)
-                   : 810;
+                   : 820;
     }
     void  setLegacyVersionState (int id, int era)
     {
         const int clampedId  = juce::jlimit (0, 35, id);
-        const int clampedEra = (clampedId == 0) ? 810 : juce::jlimit (100, 810, era);
+        const int clampedEra = (clampedId == 0) ? 820 : juce::jlimit (100, 820, era);
         legacyVersionId.store (clampedId, std::memory_order_relaxed);
         legacyVersionEra.store (clampedEra, std::memory_order_relaxed);
         markStateDirty();
@@ -1083,6 +1084,8 @@ public:
             flushAutosaveNow();
        #endif
     }
+    int   getUpstreamInputIssue() const noexcept { return upstreamMonitor.currentIssue(); }
+    void  clearUpstreamInputIssue() noexcept     { upstreamMonitor.clearIssue(); }
     bool  getLegacyEcoGate() const noexcept    { return legacyEcoGate.load (std::memory_order_relaxed); }
     void  setLegacyEcoGate (bool on)
     {
@@ -2092,7 +2095,7 @@ private:
 
     // ---- 🕰️ 歴代バージョン呼び出し（世代タイムマシン）＆ 世代別省負荷エコゲート ----
     std::atomic<int>   legacyVersionId    { 0 };
-    std::atomic<int>   legacyVersionEra   { 810 };
+    std::atomic<int>   legacyVersionEra   { 820 };
     std::atomic<bool>  legacyEcoGate      { true };
 
     // ---- v5.0.0 柱④：サビ1クリック華やか演出（Chorus Boost） ----
@@ -2425,6 +2428,11 @@ private:
 
     // ---- v6.6.0 特別版『BNモード』（冬バラード 4:15〜4:45 落ちサビ〜ラスサビ開放 0.0ms DSP） ----
     vg::bn::BnWinterClimaxEngine                      bnClimaxEngine;
+    gz::diag::UpstreamInputSignalMonitor              upstreamMonitor;
+    float                                             dnOnsetHfSnr01 { 1.0f };
+    float                                             onsetHissCutDb { 0.0f };
+    float                                             onsetHissAppliedDb { -99.0f };
+    juce::dsp::IIR::Filter<float>                     onsetHissShelfL, onsetHissShelfR;
     std::atomic<bool>                                 bnSpecialModeOn { false };
     std::atomic<float>                                meterBnIntimacyDb { 0.0f };
     std::atomic<float>                                meterBnTearBridgeDb { 0.0f };

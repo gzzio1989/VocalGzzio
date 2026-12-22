@@ -1,12 +1,12 @@
 ================================================================
- VocalGzzio v8.1.1 — SYNCROOM Mix-Glue & OBS Safe Headroom Edition （製品版）
+ VocalGzzio v8.2.0 — SYNCROOM Mix-Glue & OBS Safe Headroom Edition （製品版）
  お買い上げありがとうございます。
 ================================================================
 
 ■ 3分で音が出るまで（使い方に合わせて A・B・C から選んでください）
 
   【推奨】まずはこのフォルダ内のインストーラー
-         「VocalGzzio_Setup_v8.1.1.exe」を実行してください。
+         「VocalGzzio_Setup_v8.2.0.exe」を実行してください。
          単体起動アプリ・VST3プラグイン・オフライン取扱説明書がすべて一括導入されます。
          ※ Windowsで青い画面「Windows によって PC が保護されました」が出たときは、
             画面内の「詳細情報」をクリック →「実行」を押すとそのまま進めます。
@@ -94,7 +94,7 @@
 
 ■ 入っているもの
 
-  VocalGzzio_Setup_v8.1.1.exe … オールインワン公式インストーラー（推奨）
+  VocalGzzio_Setup_v8.2.0.exe … オールインワン公式インストーラー（推奨）
   VST3プラグイン/             … DAW・OBSに挿して使う本体（手動配置用）
   単体起動アプリ/             … DAWなしで使うアプリ（歌枠・カラオケ練習・単体録音・SNS動画保存用）
   説明書/                     … 詳しいつかいかた・OBS連携ガイド・対応インターフェース一覧
@@ -120,12 +120,12 @@
 
 
 ================================================================
- 🌐 English Quick Start Guide — VocalGzzio v8.1.1 (Full Version)
+ 🌐 English Quick Start Guide — VocalGzzio v8.2.0 (Full Version)
  Thank you for purchasing VocalGzzio!
 ================================================================
 
 1. How to Get Sound in 60 Seconds
-   ★ RECOMMENDED: Run "VocalGzzio_Setup_v8.1.1.exe" included in this folder!
+   ★ RECOMMENDED: Run "VocalGzzio_Setup_v8.2.0.exe" included in this folder!
      It installs the Standalone App, VST3 Plug-in, and offline manuals cleanly.
      (If Windows SmartScreen shows "Windows protected your PC", click
       "More info" -> "Run anyway".)
@@ -145,7 +145,7 @@
        proprietary virtual driver has been postponed to a future roadmap release.
 
    [C] DAWs (REAPER / Studio One / FL Studio / Ableton):
-     - Run "VocalGzzio_Setup_v8.1.1.exe", or copy "VocalGzzio.vst3" into:
+     - Run "VocalGzzio_Setup_v8.2.0.exe", or copy "VocalGzzio.vst3" into:
        C:\Program Files\Common Files\VST3\
 
 2. Built-in 100% English UI Mode & New v6.0.0 Carbon Highlights

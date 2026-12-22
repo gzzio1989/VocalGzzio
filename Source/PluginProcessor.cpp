@@ -42,7 +42,7 @@ VocalGzzioProcessor::VocalGzzioProcessor()
     if (gz::isTestDataIsolated())
     {
         legacyVersionId.store  (0,    std::memory_order_relaxed);
-        legacyVersionEra.store (810,  std::memory_order_relaxed);
+        legacyVersionEra.store (820,  std::memory_order_relaxed);
         legacyEcoGate.store    (true, std::memory_order_relaxed);
     }
    #endif
@@ -403,7 +403,7 @@ VocalGzzioProcessor::createParameterLayout()
 
     // Cleanup
     layout.add (std::make_unique<P>(pid ("gate"),     "Gate",       R (-80.0f, -20.0f, 0.5f), -80.0f, unit ("dB")));
-    layout.add (std::make_unique<P>(pid ("lowcut"),   "Low Cut",    freqRange (60.0f, 220.0f), 100.0f, unit ("Hz")));
+    layout.add (std::make_unique<P>(pid ("lowcut"),   "Low Cut",    freqRange (20.0f, 220.0f), 100.0f, unit ("Hz")));
     layout.add (std::make_unique<P>(pid ("mud"),      "Mud",        R (-12.0f, 0.0f, 0.1f),    -3.0f, unit ("dB")));
     layout.add (std::make_unique<P>(pid ("harsh"),    "Harsh",      R (-12.0f, 0.0f, 0.1f),    -1.5f, unit ("dB")));
     layout.add (std::make_unique<P>(pid ("denoise"),  "De-Noise",   R (0.0f, 100.0f, 1.0f),     0.0f, unit ("%")));
@@ -520,12 +520,12 @@ VocalGzzioProcessor::createParameterLayout()
                                         juce::String::fromUTF8 ("\xe6\x89\x8b\xe5\x8b\x95") }, 0)); // 手動
     layout.add (std::make_unique<P>(pid ("seq_amount"), "SEQ Amount", R (0.0f, 100.0f, 1.0f), 45.0f, unit ("%")));
     layout.add (std::make_unique<P>(pid ("seq_focus"),  "SEQ Focus",  R (0.0f, 100.0f, 1.0f), 50.0f, unit ("%")));
-    layout.add (std::make_unique<P>(pid ("seq_f1"), "SEQ Freq 1", R (120.0f, 8000.0f, 1.0f, 0.35f),  350.0f, unit ("Hz")));
-    layout.add (std::make_unique<P>(pid ("seq_d1"), "SEQ Depth 1", R (0.0f, 15.0f, 0.1f),              6.0f, unit ("dB")));
-    layout.add (std::make_unique<P>(pid ("seq_f2"), "SEQ Freq 2", R (120.0f, 8000.0f, 1.0f, 0.35f), 1500.0f, unit ("Hz")));
-    layout.add (std::make_unique<P>(pid ("seq_d2"), "SEQ Depth 2", R (0.0f, 15.0f, 0.1f),              6.0f, unit ("dB")));
-    layout.add (std::make_unique<P>(pid ("seq_f3"), "SEQ Freq 3", R (120.0f, 8000.0f, 1.0f, 0.35f), 4500.0f, unit ("Hz")));
-    layout.add (std::make_unique<P>(pid ("seq_d3"), "SEQ Depth 3", R (0.0f, 15.0f, 0.1f),              6.0f, unit ("dB")));
+    layout.add (std::make_unique<P>(pid ("seq_f1"), "SEQ Freq 1", R (20.0f, 20000.0f, 1.0f, 0.30f),  350.0f, unit ("Hz")));
+    layout.add (std::make_unique<P>(pid ("seq_d1"), "SEQ Depth 1", R (-15.0f, 15.0f, 0.1f),            6.0f, unit ("dB")));
+    layout.add (std::make_unique<P>(pid ("seq_f2"), "SEQ Freq 2", R (20.0f, 20000.0f, 1.0f, 0.30f), 1500.0f, unit ("Hz")));
+    layout.add (std::make_unique<P>(pid ("seq_d2"), "SEQ Depth 2", R (-15.0f, 15.0f, 0.1f),            6.0f, unit ("dB")));
+    layout.add (std::make_unique<P>(pid ("seq_f3"), "SEQ Freq 3", R (20.0f, 20000.0f, 1.0f, 0.30f), 4500.0f, unit ("Hz")));
+    layout.add (std::make_unique<P>(pid ("seq_d3"), "SEQ Depth 3", R (-15.0f, 15.0f, 0.1f),            6.0f, unit ("dB")));
 
     // Tuner
     layout.add (std::make_unique<P>(pid ("refpitch"), "Ref Pitch",  R (415.0f, 445.0f, 1.0f), 440.0f, unit ("Hz")));
@@ -851,8 +851,9 @@ void VocalGzzioProcessor::applyTotonoe (juce::AudioBuffer<float>& buffer)
     juce::dsp::ProcessContextReplacing<float> ctx (block);
     juce::ignoreUnused (numCh);
 
-    // ---- subtractive EQ ----
-    hpf.process (ctx);
+    // ---- subtractive EQ (v8.2.0: lowcut <= 20.5Hz のときは強制ローカットを完全バイパスし20Hz以下の超低域まで100%フラット保持) ----
+    if (apvts.getRawParameterValue ("lowcut")->load() > 20.5f)
+        hpf.process (ctx);
     mud.process (ctx);
     if (mud2On) mud2.process (ctx);   // v3.1 弾き語りだけ。胴鳴り 220Hz の2点目
     harsh.process (ctx);
@@ -1200,6 +1201,11 @@ void VocalGzzioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     //  ここで先に2次の係数を入れておく理由は dsShelf と同じ（音声側で確保しない）。
     dsDipL.coefficients = Coefficients::makePeakFilter (sampleRate, 3500.0, 1.2f, 1.0f);
     dsDipR.coefficients = Coefficients::makePeakFilter (sampleRate, 3500.0, 1.2f, 1.0f);
+    onsetHissShelfL.prepare (mono); onsetHissShelfR.prepare (mono);
+    onsetHissShelfL.coefficients = Coefficients::makeHighShelf (sampleRate, 5200.0, 0.707f, 1.0f);
+    onsetHissShelfR.coefficients = Coefficients::makeHighShelf (sampleRate, 5200.0, 0.707f, 1.0f);
+    dnOnsetHfSnr01 = 1.0f; onsetHissCutDb = 0.0f; onsetHissAppliedDb = -99.0f;
+    upstreamMonitor.reset (sampleRate);
     dsEnv2 = 0.0f; dsCurrentReduction2 = 0.0f;
     // v2.8.0: ここで2次の係数を入れておく。入れておかないと、最初に音が来た
     // ときに次数が 1→2 に変わって Filter::reset() が1回だけメモリを確保する
@@ -2693,11 +2699,19 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
     // 🕰️ 世代タイムマシン・省負荷ゲート: 旧バージョンが選ばれているときは、
     // その世代以降に追加されたDSPステージを丸ごと休止させて当時の軽快なCPU負荷を再現する。
     const int   eraNow  = (legacyEcoGate.load (std::memory_order_relaxed) && legacyVersionId.load (std::memory_order_relaxed) > 0)
-                              ? legacyVersionEra.load (std::memory_order_relaxed) : 810;
+                              ? legacyVersionEra.load (std::memory_order_relaxed) : 820;
     const bool  dawEcoNow = dawLiveEcoMode.load (std::memory_order_relaxed)
                          && ! selfTestRunning.load (std::memory_order_relaxed);
     const bool  crushOn = (eraNow >= 300) && (apvts.getRawParameterValue ("crush_on")->load() > 0.5f);
     const float crushCg = crushOn ? crushGuard : 0.0f;
+
+    // v8.2.0 プラグイン前段（AG03・ASIOバッファ不足プツプツ・電子ビープピピピ・前段ADC飽和）完全読み取り専用監視
+    if (eraNow >= 820 && ! selfTestRunning.load (std::memory_order_relaxed))
+    {
+        upstreamMonitor.observeRawInput (buffer.getReadPointer (0),
+                                         numCh > 1 ? buffer.getReadPointer (1) : nullptr,
+                                         numSamples, currentSampleRate);
+    }
 
     // ---- v2.6.0 入力の防火壁 ＋ v4.8.1 32bitフロート機(ZOOM UAC-232/432・Steinberg URX等)の0dBFS超え自動ヘッドルーム制御 ----
     // ホストや他のプラグインから NaN/Inf が一度でも流れ込むと、内部の再帰状態が汚染されるため入口で 0 に置き換える。
@@ -3646,6 +3660,7 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
         {
             dnSplitSleeping = true;
             dnSilenceQuiet01 = 0.0f;
+            dnOnsetHfSnr01   = 1.0f;
             meterDN.store (meterDN.load() * 0.9f);
             meterDnHarmonicCleanDb.store (0.0f, std::memory_order_relaxed);
         }
@@ -3962,16 +3977,21 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
                         const float hold2 = juce::jlimit (0.0f, 1.0f, (float) dnMid2VoiceHold / (float) holdFadeSpan);
                         const float hold3 = juce::jlimit (0.0f, 1.0f, (float) dnHfVoiceHold  / (float) holdFadeSpan);
                         float protect01 = 0.0f;
+                        const bool v820OnsetGuard = (eraNow >= 820 && ! selfTestRunning.load (std::memory_order_relaxed));
                         if (b == 3)
                         {
-                            const float snr3 = juce::jlimit (0.0f, 1.0f,
-                                (dnEnv[3] - vFloor3 * 1.35f) / juce::jmax (vFloor3 * 1.65f, 1.0e-6f));
+                            const float thr3  = v820OnsetGuard ? 2.35f : 1.35f;
+                            const float span3 = v820OnsetGuard ? 2.50f : 1.65f;
+                            const float snr3  = juce::jlimit (0.0f, 1.0f,
+                                (dnEnv[3] - vFloor3 * thr3) / juce::jmax (vFloor3 * span3, 1.0e-6f));
                             protect01 = juce::jmax (hold3, voiceOpen ? snr3 : 0.0f);
                         }
                         else if (b == 2)
                         {
-                            const float snr2 = juce::jlimit (0.0f, 1.0f,
-                                (dnEnv[2] - vFloor2 * 1.35f) / juce::jmax (vFloor2 * 1.95f, 1.0e-6f));
+                            const float thr2  = v820OnsetGuard ? 1.85f : 1.35f;
+                            const float span2 = v820OnsetGuard ? 2.25f : 1.95f;
+                            const float snr2  = juce::jlimit (0.0f, 1.0f,
+                                (dnEnv[2] - vFloor2 * thr2) / juce::jmax (vFloor2 * span2, 1.0e-6f));
                             protect01 = juce::jmax (hold3, juce::jmax (hold2, voiceOpen ? snr2 * 0.88f : 0.0f));
                         }
                         else
@@ -4025,14 +4045,51 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
                 const float wantQuiet  = (! anyVoiceInBlock && ! anyHfOnsetInBlock && avgAtten01 > 0.10f)
                                              ? juce::jmin (0.95f, amount * 1.35f * juce::jlimit (0.0f, 1.0f, avgAtten01 * 2.0f))
                                              : 0.0f;
-                const float qAlpha = (wantQuiet < dnSilenceQuiet01) ? 0.65f : 0.28f;
+                const bool v820SmoothRelease = (eraNow >= 820 && ! selfTestRunning.load (std::memory_order_relaxed));
+                const float qAlpha = (wantQuiet < dnSilenceQuiet01) ? (v820SmoothRelease ? 0.18f : 0.65f) : 0.28f;
                 dnSilenceQuiet01 += qAlpha * (wantQuiet - dnSilenceQuiet01);
-                if (anyVoiceInBlock || anyHfOnsetInBlock)
+                if (! v820SmoothRelease && (anyVoiceInBlock || anyHfOnsetInBlock))
                     dnSilenceQuiet01 = 0.0f;
+
+                if (v820SmoothRelease)
+                {
+                    if (! dnLearned && ! anyVoiceInBlock && ! anyHfOnsetInBlock
+                        && dnClassifier.isStationary() && ! dnClassifier.isPeriodic())
+                    {
+                        const float c2 = dnClassifier.floorTarget (2);
+                        const float c3 = dnClassifier.floorTarget (3);
+                        if (c3 > 2.0e-5f && c3 <= 0.020f && c2 >= c3 * 0.16f)
+                        {
+                            dnFloor[2] = juce::jmax (dnFloor[2], c2 * 0.92f);
+                            dnFloor[3] = juce::jmax (dnFloor[3], c3 * 0.92f);
+                        }
+                    }
+                    const float statHf   = (! dnClassifier.isPeriodic() && dnClassifier.isStationary())
+                                               ? (dnClassifier.floorTarget (2) + dnClassifier.floorTarget (3)) : 0.0f;
+                    const float floorHf  = juce::jmax (1.5e-5f, juce::jmax (dnFloor[2] + dnFloor[3], statHf));
+                    const float envHf    = dnEnv[2] + dnEnv[3];
+                    if (anyHfOnsetInBlock || dnHfVoiceHold > 0)
+                    {
+                        // 「さ・し・す」等の実高域子音立ち上がりは 0ms で完全保護（頭欠け・曇りゼロ）
+                        dnOnsetHfSnr01 = 1.0f;
+                    }
+                    else
+                    {
+                        const float rawHfSnr = (! anyVoiceInBlock)
+                                                   ? 0.0f
+                                                   : juce::jlimit (0.0f, 1.0f, (envHf / floorHf - 1.85f) / 3.2f);
+                        dnOnsetHfSnr01 += (rawHfSnr > dnOnsetHfSnr01 ? 0.65f : 0.35f) * (rawHfSnr - dnOnsetHfSnr01);
+                    }
+                }
+                else
+                {
+                    dnOnsetHfSnr01 = 1.0f;
+                }
             }
             else
             {
                 dnSilenceQuiet01 = 0.0f;
+                dnOnsetHfSnr01   = 1.0f;
             }
 
             // v5.7.0 歌唱中も倍音の隙間ノイズだけを抜き出す「ピッチ同期ハーモニック・コム声抽出器」:
@@ -5493,6 +5550,7 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
     {
         presence.process (ctx);
         air.process (ctx);
+
     }
 
     // ---- v2.0.0 息(Breath): 小声のときだけ息の帯域を持ち上げる ----
@@ -5519,7 +5577,9 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
                 const float brFloorGate = (eraNow >= 690 && ! selfTestRunning.load (std::memory_order_relaxed))
                                               ? juce::jlimit (0.0f, 1.0f, (envDb + 35.0f) / 8.0f)
                                               : 1.0f;
-                want = juce::jlimit (0.0f, 8.0f, (-20.0f - envDb) * 0.36f) * brAmt * brFloorGate * (1.0f - dnSilenceQuiet01);
+                const float brOnsetHfGate = (eraNow >= 820 && ! selfTestRunning.load (std::memory_order_relaxed))
+                                                ? (0.15f + 0.85f * dnOnsetHfSnr01) : 1.0f;
+                want = juce::jlimit (0.0f, 8.0f, (-20.0f - envDb) * 0.36f) * brAmt * brFloorGate * (1.0f - dnSilenceQuiet01) * brOnsetHfGate;
             }
             brGainDb += 0.12f * (want - brGainDb);   // ~ブロック単位のスムージング
 
@@ -5623,24 +5683,29 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
                 const float envDb = gzFastGainToDb (upwardEnv, -80.0f);
 
                 // 1) 上向きコンプレッサー：背景ヒス床(-40dBFS以下)は一切持ち上げず（「サフサフ」根絶）、-38dBFS〜-14dBFSの小声母音だけを自然に支える
-                const float quietGuard = 1.0f - dnSilenceQuiet01;
+                const bool v820HissGuard = (eraNow >= 820 && ! selfTestRunning.load (std::memory_order_relaxed))
+                                        && soujiRun && (apvts.getRawParameterValue ("dn_on")->load() > 0.5f)
+                                        && (apvts.getRawParameterValue ("denoise")->load() > 5.0f);
+                const float quietGuard = (1.0f - dnSilenceQuiet01) * (v820HissGuard ? (0.22f + 0.78f * dnOnsetHfSnr01) : 1.0f);
+                const float liftMinDb  = v820HissGuard ? -33.0f : -40.0f;
                 float wantLiftDb = 0.0f;
-                if (envDb > -40.0f && envDb < -14.0f)
+                if (envDb > liftMinDb && envDb < -14.0f)
                 {
-                    const float floorGate = juce::jlimit (0.0f, 1.0f, (envDb + 40.0f) / 8.0f);
+                    const float floorGate = juce::jlimit (0.0f, 1.0f, (envDb - liftMinDb) / 8.0f);
                     const float quietSpan = juce::jlimit (0.0f, 1.0f, (-14.0f - envDb) / 24.0f);
                     wantLiftDb = 3.2f * floorGate * quietSpan * cBudget.upwardScale * quietGuard;
                 }
                 upwardLiftDb += liftSlew * (wantLiftDb - upwardLiftDb);
                 const float liftGain = gzFastDbToGain (upwardLiftDb);
 
-                // 2) ドルビーA方式・動的倍音エアー：明確に声が出ている区間(-38dBFS以上)だけ 5.2kHz 以上のシルキー倍音を付加
+                // 2) ドルビーA方式・動的倍音エアー：明確に声が出ている区間だけ 5.2kHz 以上のシルキー倍音を付加（低SNR発声時はヒス励起を完全遮断）
                 upAirLpL += lpAlpha * (xL - upAirLpL);
                 upAirLpR += lpAlpha * (xR - upAirLpR);
                 const float hfL = xL - upAirLpL;
                 const float hfR = xR - upAirLpR;
-                const float airGate = juce::jlimit (0.0f, 1.0f, (envDb + 38.0f) / 16.0f);
-                const float airDrive = 0.42f * airGate * cBudget.airScale * quietGuard;
+                const float airGate  = juce::jlimit (0.0f, 1.0f, (envDb + (v820HissGuard ? 31.0f : 38.0f)) / 16.0f);
+                const float hfSnrSq  = v820HissGuard ? (dnOnsetHfSnr01 * dnOnsetHfSnr01) : 1.0f;
+                const float airDrive = 0.42f * airGate * cBudget.airScale * quietGuard * hfSnrSq;
                 const float excL = (hfL / (1.0f + 2.4f * std::abs (hfL)) + 0.12f * hfL * std::abs (hfL)) * airDrive;
                 const float excR = (hfR / (1.0f + 2.4f * std::abs (hfR)) + 0.12f * hfR * std::abs (hfR)) * airDrive;
 
@@ -6355,9 +6420,13 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
             const float arFocus  = juce::jlimit (0.0f, 1.0f,
                                        (apvts.getRawParameterValue ("argon_focus")->load() * 0.01f + 0.12f * chorusBoostEnv)
                                        * cBudget.presenceScale);
+            const float silkSnrScale = (eraNow >= 820 && ! selfTestRunning.load (std::memory_order_relaxed)
+                                        && soujiRun && apvts.getRawParameterValue ("dn_on")->load() > 0.5f
+                                        && apvts.getRawParameterValue ("denoise")->load() > 5.0f)
+                                           ? (0.06f + 0.94f * dnOnsetHfSnr01) : 1.0f;
             const float arSilk   = juce::jlimit (0.0f, 1.0f,
                                        (apvts.getRawParameterValue ("argon_silk")->load()  * 0.01f + 0.18f * chorusBoostEnv)
-                                       * cBudget.airScale);
+                                       * cBudget.airScale * silkSnrScale);
             const float arHalo   = monoOpt ? 0.0f : juce::jlimit (0.0f, 1.0f, apvts.getRawParameterValue ("argon_halo")->load() * 0.01f + 0.22f * chorusBoostEnv);
             argonEngine.setParams (arVelvet, arSilk, arHalo, crushCg, srcVoiceOnly, arFocus);
             argonEngine.process (buffer.getWritePointer (0),
@@ -6635,6 +6704,57 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
             meterArgonVoiced.store (0.0f, std::memory_order_relaxed);
             meterMasteringDensityDb.store (0.0f, std::memory_order_relaxed);
             meterRearBusDb.store (0.0f, std::memory_order_relaxed);
+        }
+
+        // v8.2.0 喋り始め「サフサフ／サーサー」ホワイトノイズ抑制（Onset Hiss Guard — Neiro最終段）：
+        // Presence / Air / Breath / Dolby-A / Sustain / Argon Silk / Auto Polish / Inflator の全倍音・高域段を通過した最終段で、
+        // 入力高域(>1.2kHz)がノイズ床付近で真の声倍音・子音を含まない立ち上がり瞬間のみ 3.4kHz ダイナミックハイシェルフで残留ホワイトノイズを吸収し、
+        // 本来の高次倍音やサ行子音が立ち上がった瞬間には 0.00 dB へ完全透過する。
+        {
+            const bool hissGuardActive = (eraNow >= 820 && ! selfTestRunning.load (std::memory_order_relaxed))
+                                      && soujiRun
+                                      && (apvts.getRawParameterValue ("dn_on")->load() > 0.5f)
+                                      && (apvts.getRawParameterValue ("denoise")->load() > 5.0f);
+            if (hissGuardActive)
+            {
+                const float dnAmt01 = juce::jlimit (0.0f, 1.0f, apvts.getRawParameterValue ("denoise")->load() * 0.01f);
+                const float hfBoost = juce::jmax (0.0f, apvts.getRawParameterValue ("presence")->load())
+                                    + juce::jmax (0.0f, apvts.getRawParameterValue ("air")->load())
+                                    + apvts.getRawParameterValue ("argon_silk")->load() * 0.06f;
+                // 無音隙間はDenoise本体が処理するため0dB待機とし（頭の子音『さ・し・す』が0msから曇らない）、
+                // 高域声倍音を伴わない母音立ち上がりかつ高域ブースト(Presence/Air/Silk)有効時のみ残留ホワイトノイズを滑らかに吸収する。
+                const bool vowelLowHfOnset = (dnVoiceHold > 0) && (dnHfVoiceHold == 0) && (hfBoost > 0.15f);
+                const float wantCut = vowelLowHfOnset
+                                          ? juce::jlimit (0.0f, 12.0f,
+                                                (1.0f - dnOnsetHfSnr01) * (2.6f + 0.85f * hfBoost) * (0.42f + 0.58f * dnAmt01))
+                                          : 0.0f;
+                if (dnHfVoiceHold > 0)
+                    onsetHissCutDb = 0.0f;
+                else
+                    onsetHissCutDb += (wantCut > onsetHissCutDb ? 0.62f : 0.22f) * (wantCut - onsetHissCutDb);
+                if (std::abs (onsetHissCutDb - onsetHissAppliedDb) > 0.08f)
+                {
+                    onsetHissAppliedDb = onsetHissCutDb;
+                    const auto cH = ACoefs::makeHighShelf (juce::jmax (16000.0, currentSampleRate), 3400.0f, 0.707f,
+                                        juce::Decibels::decibelsToGain (-onsetHissAppliedDb));
+                    *onsetHissShelfL.coefficients = cH;
+                    *onsetHissShelfR.coefficients = cH;
+                }
+                auto* L = buffer.getWritePointer (0);
+                auto* R = numCh > 1 ? buffer.getWritePointer (1) : nullptr;
+                for (int i = 0; i < numSamples; ++i)
+                {
+                    L[i] = onsetHissShelfL.processSample (L[i]);
+                    if (R != nullptr) R[i] = onsetHissShelfR.processSample (R[i]);
+                }
+            }
+            else if (onsetHissAppliedDb != -99.0f)
+            {
+                onsetHissCutDb = 0.0f;
+                onsetHissAppliedDb = -99.0f;
+                onsetHissShelfL.reset();
+                onsetHissShelfR.reset();
+            }
         }
         mods.restore (gz::ModuleChain::Neiro, buffer);
     }
@@ -9044,12 +9164,13 @@ void VocalGzzioProcessor::processSmartEQ (juce::AudioBuffer<float>& buffer)
             qArr[b]   = Q;
         }
     }
-    else             // MANUAL (3 bands, F6-style: per-band freq / depth / Q)
+    else             // MANUAL (3 bands, F6-style: per-band freq 20Hz..20kHz / depth -15..+15dB / Q)
     {
         N = 3;
-        wantF[0]  = juce::jlimit (120.0f, 8000.0f, pval ("seq_f1"));
-        wantF[1]  = juce::jlimit (120.0f, 8000.0f, pval ("seq_f2"));
-        wantF[2]  = juce::jlimit (120.0f, 8000.0f, pval ("seq_f3"));
+        const float maxEqHz = juce::jmin (20000.0f, (float) (sr * 0.46));
+        wantF[0]  = juce::jlimit (20.0f, maxEqHz, pval ("seq_f1"));
+        wantF[1]  = juce::jlimit (20.0f, maxEqHz, pval ("seq_f2"));
+        wantF[2]  = juce::jlimit (20.0f, maxEqHz, pval ("seq_f3"));
         maxCut[0] = pval ("seq_d1"); maxCut[1] = pval ("seq_d2"); maxCut[2] = pval ("seq_d3");
         qArr[0]   = juce::jlimit (0.5f, 8.0f, pval ("seq_q1"));
         qArr[1]   = juce::jlimit (0.5f, 8.0f, pval ("seq_q2"));
@@ -9084,6 +9205,9 @@ void VocalGzzioProcessor::processSmartEQ (juce::AudioBuffer<float>& buffer)
 
         if ((idx & 31) == 0)
         {
+            const int eraEq = (legacyEcoGate.load (std::memory_order_relaxed) && legacyVersionId.load (std::memory_order_relaxed) > 0)
+                                  ? legacyVersionEra.load (std::memory_order_relaxed) : 820;
+            const bool directManualEq = (mode == 1 && eraEq >= 820);
             // spectral average of the active bands (dB)
             float sumDb = 0.0f, lvl[seqBands];
             for (int b = 0; b < N; ++b) { lvl[b] = 20.0f * std::log10 (juce::jmax (seqEnv[b], 1e-6f)); sumDb += lvl[b]; }
@@ -9092,9 +9216,17 @@ void VocalGzzioProcessor::processSmartEQ (juce::AudioBuffer<float>& buffer)
             float maxc = 0.0f;
             for (int b = 0; b < N; ++b)
             {
-                const float eff    = lvl[b] + tiltDb[b];
-                const float excess = eff - avgDb - threshOff;
-                seqTarget[b] = excess > 0.0f ? juce::jmin (excess * ratio, maxCut[b]) : 0.0f;
+                if (directManualEq)
+                {
+                    // v8.2.0: 手動モード時は20Hz〜20kHz全域でユーザーの指定dB（カット+15dB〜ブースト-15dB）がそのまま直接効くフルレンジ手動パラメトリックEQとして動作
+                    seqTarget[b] = juce::jlimit (-15.0f, 15.0f, maxCut[b]);
+                }
+                else
+                {
+                    const float eff    = lvl[b] + tiltDb[b];
+                    const float excess = eff - avgDb - threshOff;
+                    seqTarget[b] = excess > 0.0f ? juce::jmin (excess * ratio, juce::jmax (0.0f, maxCut[b])) : 0.0f;
+                }
 
                 // rebuild the peak coeff when the applied gain or Q moved enough
                 if (std::abs (seqCut[b] - seqApplied[b]) > 0.05f
@@ -9108,7 +9240,7 @@ void VocalGzzioProcessor::processSmartEQ (juce::AudioBuffer<float>& buffer)
                     seqApplied[b]  = seqCut[b];
                     seqAppliedQ[b] = qArr[b];
                 }
-                maxc = juce::jmax (maxc, seqCut[b]);
+                maxc = juce::jmax (maxc, std::abs (seqCut[b]));
             }
             meterSEQ.store (juce::jlimit (0.0f, 1.0f, maxc / 12.0f));
         }
@@ -9626,14 +9758,14 @@ void VocalGzzioProcessor::applyStateXml (const juce::XmlElement& xml)
 
             if (auto* lv = xml.getChildByName ("LEGACY_VER"))
             {
-                static constexpr int kEraMap[36] = { 810, 800, 700, 690, 680, 670, 660, 650, 640, 630, 620, 610, 600, 590, 580, 570, 560, 550, 541, 540, 530, 520, 510, 500, 490, 480, 460, 440, 433, 400, 310, 240, 200, 170, 130, 100 };
+                static constexpr int kEraMap[36] = { 820, 800, 700, 690, 680, 670, 660, 650, 640, 630, 620, 610, 600, 590, 580, 570, 560, 550, 541, 540, 530, 520, 510, 500, 490, 480, 460, 440, 433, 400, 310, 240, 200, 170, 130, 100 };
                 const int rawId     = lv->getIntAttribute ("id",  0);
-                int       loadedEra = juce::jlimit (100, 810, lv->getIntAttribute ("era", 810));
+                int       loadedEra = juce::jlimit (100, 820, lv->getIntAttribute ("era", 820));
                 int       loadedId  = juce::jlimit (0, 35, rawId);
                 if (rawId <= 0)
                 {
                     loadedId  = 0;
-                    loadedEra = 810; // 最新版(id=0)が選ばれていた場合は v8.1.0 (era=810) へ自然昇格
+                    loadedEra = 820; // 最新版(id=0)が選ばれていた場合は v8.2.0 (era=820) へ自然昇格
                 }
                 else if (lv->hasAttribute ("era"))
                 {
@@ -9658,7 +9790,7 @@ void VocalGzzioProcessor::applyStateXml (const juce::XmlElement& xml)
             else if (gz::isTestDataIsolated())
             {
                 legacyVersionId.store  (0,    std::memory_order_relaxed);
-                legacyVersionEra.store (810,  std::memory_order_relaxed);
+                legacyVersionEra.store (820,  std::memory_order_relaxed);
                 legacyEcoGate.store    (true, std::memory_order_relaxed);
             }
 

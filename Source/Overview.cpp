@@ -7887,8 +7887,8 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
             bg.setColour (isYuruNight ? juce::Colour (0xff3c3658) : juce::Colour (0xffe6c2b3));
             bg.drawHorizontalLine (55, 28.0f, (float) w - 28.0f);
 
-            const juce::Font hdrTitleF = GzzioLnF::uiFont (16.0f * juce::jmin (1.28f, vividFontMult), true);
-            const juce::Font hdrSubF   = GzzioLnF::uiFont (12.2f * juce::jmin (1.26f, vividFontMult), true);
+            const juce::Font hdrTitleF = GzzioLnF::uiFont (17.8f * juce::jmin (1.28f, vividFontMult), true);
+            const juce::Font hdrSubF   = GzzioLnF::uiFont (13.6f * juce::jmin (1.26f, vividFontMult), true);
             const float modTop = isV611BackNum ? 126.0f : 362.0f;
             const float modH   = isV611BackNum ? 546.0f : 310.0f;
 
@@ -7941,8 +7941,8 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
             bg.setColour (isHiCon ? juce::Colour (0xff475569) : juce::Colour (0xff1a2232));
             bg.drawHorizontalLine (55, 28.0f, (float) w - 28.0f);
 
-            const juce::Font hdrTitleF = GzzioLnF::uiFont (16.0f * juce::jmin (1.28f, vividFontMult), true);
-            const juce::Font hdrSubF   = GzzioLnF::uiFont (12.2f * juce::jmin (1.26f, vividFontMult), true);
+            const juce::Font hdrTitleF = GzzioLnF::uiFont (17.8f * juce::jmin (1.28f, vividFontMult), true);
+            const juce::Font hdrSubF   = GzzioLnF::uiFont (13.6f * juce::jmin (1.26f, vividFontMult), true);
             const float modTop = isV611BackNum ? 126.0f : 362.0f;
             const float modH   = isV611BackNum ? 546.0f : 310.0f;
 
@@ -8110,7 +8110,7 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
                 ? (isYuruNight ? language->T ("🌙 ゆる夜・四季▼", "🌙 Berry / Theme▼")
                                : language->T ("🌸 苺カフェ・四季▼", "🌸 Pastel / Theme▼"))
                 : language->T ("🎨 背景・四季 ▼", "🎨 Theme / View ▼");
-            drawCrispText (thLbl, pr.reduced (4, 0), 12.6f,
+            drawCrispText (thLbl, pr.reduced (4, 0), 13.6f,
                            isYuruDay ? juce::Colour (0xff381e18) : juce::Colours::white, true, juce::Justification::centred, ! isYuruDay);
         }
         else
@@ -8161,7 +8161,7 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
                 g.fillRoundedRectangle (rf, 6.5f);
                 g.setColour (active ? acc : juce::Colour (0xff3c4a63));
                 g.drawRoundedRectangle (rf.reduced (0.5f), 6.5f, active ? 1.6f : 1.0f);
-                drawCrispText (lbl, r.reduced (2, 0), 12.5f, juce::Colours::white, true, juce::Justification::centred, true);
+                drawCrispText (lbl, r.reduced (2, 0), 13.5f, juce::Colours::white, true, juce::Justification::centred, true);
                 return;
             }
             if (isYuruDay)
@@ -8170,7 +8170,7 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
                 g.fillRoundedRectangle (rf, 6.5f);
                 g.setColour (active ? acc.darker (0.20f) : juce::Colour (0xffdfb5a4));
                 g.drawRoundedRectangle (rf.reduced (0.5f), 6.5f, active ? 1.5f : 1.0f);
-                drawCrispText (lbl, r.reduced (2, 0), 12.5f, active ? juce::Colours::white : juce::Colour (0xff381e18),
+                drawCrispText (lbl, r.reduced (2, 0), 13.5f, active ? juce::Colours::white : juce::Colour (0xff381e18),
                                true, juce::Justification::centred, active);
                 return;
             }
@@ -8178,7 +8178,7 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
             g.fillRoundedRectangle (rf, 6.5f);
             g.setColour (active ? acc : acc.withAlpha (0.62f));
             g.drawRoundedRectangle (rf.reduced (0.5f), 6.5f, active ? 1.6f : 1.0f);
-            drawCrispText (lbl, r.reduced (2, 0), 12.5f, juce::Colours::white, true, juce::Justification::centred, true);
+            drawCrispText (lbl, r.reduced (2, 0), 13.5f, juce::Colours::white, true, juce::Justification::centred, true);
         };
 
         drawUtilPill (vividTopMuteRect, coughMuted, isCud ? juce::Colour (0xffd55e00) : juce::Colour (0xfff43f5e),
@@ -8229,7 +8229,7 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
                 g.fillRoundedRectangle (nf, 6.5f);
                 g.setColour (nv.active ? nv.col.darker (0.22f) : juce::Colour (0xffdfb5a4));
                 g.drawRoundedRectangle (nf.reduced (0.5f), 6.5f, nv.active ? 1.7f : 1.0f);
-                drawCrispText (nv.label, nv.rect.reduced (2, 0), 12.8f,
+                drawCrispText (nv.label, nv.rect.reduced (2, 0), 13.8f,
                                nv.active ? juce::Colours::white : juce::Colour (0xff381e18),
                                true, juce::Justification::centred, nv.active);
             }
@@ -8245,7 +8245,7 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
                     g.setColour (nv.col.brighter (0.25f));
                     g.fillRoundedRectangle (nf.getX() + 10.0f, nf.getBottom() - 3.0f, nf.getWidth() - 20.0f, 2.2f, 1.1f);
                 }
-                drawCrispText (nv.label, nv.rect.reduced (2, 0), 12.8f, juce::Colours::white, true, juce::Justification::centred, true);
+                drawCrispText (nv.label, nv.rect.reduced (2, 0), 13.8f, juce::Colours::white, true, juce::Justification::centred, true);
             }
         }
     };
@@ -8550,7 +8550,7 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
         g.drawRoundedRectangle (vPill.reduced (0.5f), 6.0f, 1.2f);
         const juce::String vTagStr = juce::String (legId > 0 ? vSpec.verTag : ("v" + juce::String (JucePlugin_VersionString)))
                                    + juce::String::fromUTF8 ("▼");
-        drawCrispText (vTagStr, vPill.toNearestInt().reduced (2, 0), 12.2f, juce::Colours::white, true);
+        drawCrispText (vTagStr, vPill.toNearestInt().reduced (2, 0), 13.2f, juce::Colours::white, true);
 
         drawWorldPills();
 
@@ -8590,7 +8590,7 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
             }
 
             drawCrispText (language->T (rJa[r], rEn[r]),
-                           segR.translated (0, (int) pDepth).withTrimmedLeft (15).reduced (1, 0), 12.4f,
+                           segR.translated (0, (int) pDepth).withTrimmedLeft (15).reduced (1, 0), 13.6f,
                            rAct[r] ? juce::Colours::white : juce::Colour (0xffcbd5e1), true, juce::Justification::centredLeft);
         }
 
@@ -8627,7 +8627,7 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
         }
         drawCrispText (isAutoRunning ? language->T ("測定中…", "Running…")
                                      : (autoDone01 > 0.02f ? language->T ("完了！", "Done!") : language->T ("うた自動", "Auto Setup")),
-                       vividAutoSetupRect.translated (0, (int) autoDepth).withTrimmedLeft (20), 13.0f,
+                       vividAutoSetupRect.translated (0, (int) autoDepth).withTrimmedLeft (20), 14.2f,
                        juce::Colours::white, true, juce::Justification::centred, true);
     }
 
@@ -8642,10 +8642,10 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
         g.drawRoundedRectangle (pf.reduced (0.5f), 10.0f, 1.4f);
         drawCrispText (language->T ("3軸パレット・試聴", "PRESET BROWSER"),
                        { vividPaletteBtnRect.getX() + 10, vividPaletteBtnRect.getY() + 5 + (int) palDepth, vividPaletteBtnRect.getWidth() - 18, 17 },
-                       12.2f, isYuruDay ? Palette::salmon : juce::Colour (0xfffde047), true, juce::Justification::centredLeft);
+                       13.2f, isYuruDay ? Palette::salmon : juce::Colour (0xfffde047), true, juce::Justification::centredLeft);
         drawCrispText (language->T ("全プリセット (88) ▼", "All Presets (88) ▼"),
                        { vividPaletteBtnRect.getX() + 10, vividPaletteBtnRect.getY() + 23 + (int) palDepth, vividPaletteBtnRect.getWidth() - 14, 25 },
-                       14.2f, juce::Colours::white, true, juce::Justification::centredLeft);
+                       15.6f, juce::Colours::white, true, juce::Justification::centredLeft);
 
         static constexpr int kHeroMixMap[6] = { 0, 1, 2, 3, 4, 6 };
         const juce::Colour mixCols[6] = {
@@ -8717,10 +8717,10 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
             const auto& def = gzzio::kRefMixPresets[refIdx];
             drawCrispText (language->T (def.shortNameJa, def.shortNameEn),
                            { mr.getX() + 13, mr.getY() + 5 + (int) mDepth, mr.getWidth() - 18, 23 },
-                           14.0f, juce::Colours::white, true, juce::Justification::centredLeft);
+                           15.2f, juce::Colours::white, true, juce::Justification::centredLeft);
             drawCrispText (language->T (mixSubJa[m], mixSubEn[m]),
                            { mr.getX() + 13, mr.getY() + 28 + (int) mDepth, mr.getWidth() - 16, 20 },
-                           12.2f, isSel ? (isYuruDay ? mc : mc.brighter (0.45f)) : juce::Colour (0xffcbd5e1),
+                           13.4f, isSel ? (isYuruDay ? mc : mc.brighter (0.45f)) : juce::Colour (0xffcbd5e1),
                            true, juce::Justification::centredLeft);
         }
 
@@ -8744,10 +8744,10 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
 
             drawCrispText (language->T ("曲キー・ハモリ調号", "HARMONY & PITCH KEY"),
                            { vividKeyPillRect.getX() + 11, vividKeyPillRect.getY() + 5, vividKeyPillRect.getWidth() - 18, 17 },
-                           12.2f, keySet ? juce::Colour (0xff7dd3fc) : juce::Colour (0xffcbd5e1), true, juce::Justification::centredLeft);
+                           13.2f, keySet ? juce::Colour (0xff7dd3fc) : juce::Colour (0xffcbd5e1), true, juce::Justification::centredLeft);
             drawCrispText (keyValueOnly,
                            { vividKeyPillRect.getX() + 11, vividKeyPillRect.getY() + 23, vividKeyPillRect.getWidth() - 18, 25 },
-                           15.8f, juce::Colours::white, true, juce::Justification::centredLeft);
+                           16.8f, juce::Colours::white, true, juce::Justification::centredLeft);
         }
     }
 
@@ -8770,7 +8770,7 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
                 orderedWave[i] = vividWaveHist[(size_t) ((vividWaveWritePos + (int) i) % 24)];
 
             vg_vivid::drawLiveVoiceWaveformCapsule (g, vividWaveCapsuleRect, orderedWave, inDb, isClip, shakePx,
-                                                    GzzioLnF::uiFont (14.5f * juce::jmin (1.16f, vividFontMult), true),
+                                                    GzzioLnF::uiFont (15.6f * juce::jmin (1.16f, vividFontMult), true),
                                                     waveStatus, accessMode, en, pastelMode);
         }
     }
@@ -8836,8 +8836,8 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
                                  : (vividDragging >= 0  && vividDragging <= 3  ? vividDragging : -1);
         vg_vivid::drawVocalAcousticStage (g, vividAcousticStageRect.toFloat(), sp, vividStageNodePts,
                                           activeNodeDrag,
-                                          GzzioLnF::uiFont (12.8f * juce::jmin (1.14f, vividFontMult), true),
-                                          GzzioLnF::uiFont (12.0f * juce::jmin (1.14f, vividFontMult), true));
+                                          GzzioLnF::uiFont (13.8f * juce::jmin (1.16f, vividFontMult), true),
+                                          GzzioLnF::uiFont (13.0f * juce::jmin (1.16f, vividFontMult), true));
     }
 
     // Row 3 下段：4基のモジュール ＋ 右端マスタリングストリップ
@@ -8876,13 +8876,13 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
         }
         drawCrispText (isLearning ? language->T ("測定中…", "Learning…")
                                   : (learnDone01 > 0.02f ? language->T ("学習完了", "Learned") : language->T ("ノイズ学習", "Noise Learn")),
-                       vividLearnNoiseRect.withTrimmedLeft (showLearnRing ? 18 : 0), 12.2f,
+                       vividLearnNoiseRect.withTrimmedLeft (showLearnRing ? 18 : 0), 13.6f,
                        juce::Colours::white, true, juce::Justification::centred, isLearning);
     }
     drawCrispText (juce::String (juce::roundToInt (cleanNorm * 100.0f)) + "%",
-                   { 48, oledY, 108, 40 }, 22.5f, k1End, true, juce::Justification::centredLeft);
+                   { 48, oledY, 108, 40 }, 25.0f, k1End, true, juce::Justification::centredLeft);
     drawCrispText (language->T ("環境ノイズ浄化", "Room Noise Cut"),
-                   { 152, oledY, 146, 40 }, 13.8f, juce::Colour (0xffdbe4f0), true, juce::Justification::centredRight);
+                   { 152, oledY, 146, 40 }, 15.0f, juce::Colour (0xffdbe4f0), true, juce::Justification::centredRight);
 
     // ---- Module 02: 声の抜け ----
     if (pastelMode > 0)
@@ -8894,25 +8894,25 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
                                            k2Start, k2End,
                                            true, "-6dB", "0dB", "+9dB", accessMode);
     drawCrispText ((presDb >= 0.0f ? "+" : "") + juce::String (presDb, 1) + " dB",
-                   { 350, oledY, 126, 40 }, 22.0f, k2End, true, juce::Justification::centredLeft);
+                   { 350, oledY, 126, 40 }, 24.5f, k2End, true, juce::Justification::centredLeft);
     drawCrispText (language->T ("最前列フォーカス", "Front Presence"),
-                   { 476, oledY, 124, 40 }, 13.8f, juce::Colour (0xffdbe4f0), true, juce::Justification::centredRight);
+                   { 476, oledY, 124, 40 }, 15.0f, juce::Colour (0xffdbe4f0), true, juce::Justification::centredRight);
 
     // ---- Module 03: 声色トーン ----
     vg_vivid::drawStudioToneModuleControls (g, { 632.0f, modTop, 290.0f, modH }, vividCoolWarmTrackRect.toFloat(),
                                             coolWarmNorm, silkPct, velvetPct,
-                                            GzzioLnF::uiFont (12.2f * juce::jmin (1.26f, vividFontMult), true),
+                                            GzzioLnF::uiFont (13.6f * juce::jmin (1.26f, vividFontMult), true),
                                             accessMode, pastelMode,
                                             language->T ("◀ 透明エアー", "◀ Crystal Air"),
                                             language->T ("真空管の艶 ▶", "Tube Velvet ▶"));
     {
         const int tonePct = juce::roundToInt ((coolWarmNorm - 0.5f) * 200.0f);
         drawCrispText (language->T ("クール", "COOL"),
-                       { 650, oledY, 74, 40 }, 14.0f, isCud ? juce::Colour (0xff56b4e9) : juce::Colour (0xff38bdf8), true, juce::Justification::centredLeft);
+                       { 650, oledY, 76, 40 }, 15.2f, isCud ? juce::Colour (0xff56b4e9) : juce::Colour (0xff38bdf8), true, juce::Justification::centredLeft);
         drawCrispText ((tonePct > 0 ? "+" : "") + juce::String (tonePct) + "%",
-                       { 726, oledY, 102, 40 }, 21.5f, juce::Colours::white, true, juce::Justification::centred);
+                       { 726, oledY, 102, 40 }, 24.0f, juce::Colours::white, true, juce::Justification::centred);
         drawCrispText (language->T ("あたたかい", "WARM"),
-                       { 824, oledY, 80, 40 }, 14.0f, isCud ? juce::Colour (0xffe69f00) : juce::Colour (0xffff9f43), true, juce::Justification::centredRight);
+                       { 822, oledY, 82, 40 }, 15.2f, isCud ? juce::Colour (0xffe69f00) : juce::Colour (0xffff9f43), true, juce::Justification::centredRight);
     }
 
     // ---- Module 04: ひろがり ----
@@ -8928,10 +8928,10 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
         const char* revNamesEn[4] = { "", "Room ",  "Plate ",   "Hall " };
         drawCrispText (language->T (revNamesJa[revType], revNamesEn[revType])
                        + juce::String (juce::roundToInt (rawVal ("revmix", 24.0f))) + "%",
-                       { 954, oledY, 142, 40 }, 20.5f, isYuruDay ? Palette::blue : juce::Colour (0xffddd6fe), true, juce::Justification::centredLeft);
+                       { 954, oledY, 142, 40 }, 22.5f, isYuruDay ? Palette::blue : juce::Colour (0xffddd6fe), true, juce::Justification::centredLeft);
         drawCrispText (bnModeActive ? language->T ("冬50/58ms開花", "50/58ms Bloom")
                                     : language->T ("語尾ダッキング", "Auto Ducking"),
-                       { 1094, oledY, 110, 40 }, 13.5f, bnModeActive ? juce::Colour (0xfffde047) : juce::Colour (0xffdbe4f0), true, juce::Justification::centredRight);
+                       { 1094, oledY, 110, 40 }, 14.8f, bnModeActive ? juce::Colour (0xfffde047) : juce::Colour (0xffdbe4f0), true, juce::Justification::centredRight);
     }
     } // end paintKnobsRow
 
@@ -8944,9 +8944,9 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
         const juce::String dbStr = (outVolPct <= 0.5f) ? "-INF dB"
                                  : ((gainDb >= -0.05f ? "+" : "") + juce::String (gainDb, 1) + " dB");
         drawCrispText (juce::String (juce::roundToInt (outVolPct)) + "%",
-                       { 1256, 618, 128, 40 }, 23.5f, isYuruDay ? Palette::salmon : juce::Colour (0xffff9f1c), true, juce::Justification::centredLeft);
+                       { 1256, 618, 128, 40 }, 25.5f, isYuruDay ? Palette::salmon : juce::Colour (0xffff9f1c), true, juce::Justification::centredLeft);
         drawCrispText (dbStr + (std::abs (outVolPct - 100.0f) < 0.6f ? juce::String::fromUTF8 (" · UNITY") : juce::String()),
-                       { 1384, 618, 150, 40 }, 13.0f, juce::Colour (0xffcbd5e1), true, juce::Justification::centredRight);
+                       { 1384, 618, 150, 40 }, 14.2f, juce::Colour (0xffcbd5e1), true, juce::Justification::centredRight);
     }
 
     // Row 4: ライブパフォーマンス＆ワンタッチ演出デッキ（v8.0.0: 偽数値・未接続時のPS記号や(L2対応)表記を一掃し、スタジオ標準の実測表示へ刷新）
@@ -8957,8 +8957,8 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
         const float r2Live = juce::jmax (hasPad ? curGamepadState.r2 : 0.0f,
                                          processor.getPadWahAmount());
 
-        const juce::Font podTitleF = GzzioLnF::uiFont (17.0f * juce::jmin (1.26f, vividFontMult), true);
-        const juce::Font podSubF   = GzzioLnF::uiFont (12.6f * juce::jmin (1.24f, vividFontMult), true);
+        const juce::Font podTitleF = GzzioLnF::uiFont (18.0f * juce::jmin (1.26f, vividFontMult), true);
+        const juce::Font podSubF   = GzzioLnF::uiFont (13.8f * juce::jmin (1.24f, vividFontMult), true);
 
         vg_vivid::drawTriggerExpressionPod (g, vividL2ArcRect.toFloat(),
                                             hasPad ? "L2 PEDAL" : language->T ("↺ 表現リセット", "↺ FX RESET"),
@@ -9026,9 +9026,9 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
             g.setColour (isYuruDay ? juce::Colour (0xffe0b7a6) : (pastelMode == 2 ? juce::Colour (0xff433e60) : juce::Colour (0xff222d42)));
             g.drawRoundedRectangle (cf.reduced (0.5f), 10.0f, 1.0f);
             drawCrispText (side == 0 ? language->T ("◀ 前の効果", "◀ PREV FX") : language->T ("次の効果 ▶", "NEXT FX ▶"),
-                           { cr.getX() + 10, cr.getY() + 8, cr.getWidth() - 20, 17 }, 12.2f, juce::Colour (0xffb8c9df), true);
+                           { cr.getX() + 10, cr.getY() + 8, cr.getWidth() - 20, 17 }, 13.4f, juce::Colour (0xffb8c9df), true);
             drawCrispText (language->T (sideTitleJa[sIdx], mainTitleEn[sIdx]),
-                           { cr.getX() + 10, cr.getY() + 26, cr.getWidth() - 20, 36 }, 18.0f, juce::Colour (0xffe2e8f0), true);
+                           { cr.getX() + 10, cr.getY() + 26, cr.getWidth() - 20, 36 }, 19.2f, juce::Colour (0xffe2e8f0), true);
         }
 
         {
@@ -9071,10 +9071,10 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
 
             drawCrispText (heroTop,
                            { hr.getX() + 16, hr.getY() + 26 + (int) heroDep, hr.getWidth() - 32, 32 },
-                           22.0f, juce::Colours::white, true);
+                           23.5f, juce::Colours::white, true);
             drawCrispText (language->T (subTitleJa[slot], subTitleEn[slot]),
                            { hr.getX() + 16, hr.getY() + 58 + (int) heroDep, hr.getWidth() - 32, 22 },
-                           13.0f, juce::Colour (0xffdbe4f0), true);
+                           14.4f, juce::Colour (0xffdbe4f0), true);
 
             const float barMaxW = hf.getWidth() - 36.0f;
             const juce::Rectangle<float> expTrack (hf.getX() + 18.0f, hf.getBottom() - 8.5f, barMaxW, 3.5f);
@@ -9182,12 +9182,12 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
                     g.fillEllipse (ledC.x - 3.2f, ledC.y - 3.2f, 6.4f, 6.4f);
                 }
                 drawCrispText (language->T (actJa[i], actEn[i]),
-                               ar.translated (0, (int) dep).withTrimmedLeft (31).withTrimmedRight (42), 14.5f,
+                               ar.translated (0, (int) dep).withTrimmedLeft (31).withTrimmedRight (42), 15.6f,
                                juce::Colours::white, true, juce::Justification::centredLeft);
             }
 
             drawCrispText (actOn[i] ? language->T ("●入", "●ON") : language->T ("○切", "○OFF"),
-                           { ar.getRight() - 44, ar.getY() + 4 + (int) dep, 38, ar.getHeight() - 4 }, 12.2f,
+                           { ar.getRight() - 44, ar.getY() + 4 + (int) dep, 38, ar.getHeight() - 4 }, 13.2f,
                            actOn[i] ? (isYuruDay ? actCols[i] : actCols[i].brighter (0.40f)) : juce::Colour (0xffb8c9df),
                            true, juce::Justification::centredRight);
         }
@@ -9196,7 +9196,12 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
     if (vividRippleStartMs != 0 && (nowMs - vividRippleStartMs) < 280)
         vg_vivid::drawPressRipple (g, vividRipplePt, (float) (nowMs - vividRippleStartMs) / 280.0f, vividRippleCol);
 
-    if (compareOn && toastVis <= 0.01f)
+    const int upIssueMain = processor.getUpstreamInputIssue();
+    if (upIssueMain > 0 && toastVis <= 0.01f)
+        vg_vivid::drawToastNotification (g, w,
+                                         gz::i18n::upstreamIssueMessage (getGlobalLanguageId(), upIssueMain),
+                                         1.0f, juce::Colour (0xfff59e0b), GzzioLnF::uiFont (16.2f, true));
+    else if (compareOn && toastVis <= 0.01f)
         vg_vivid::drawToastNotification (g, w,
                                          language->T ("原音比較中（エフェクトを通さない素のマイク声）", "Comparing Raw Dry Voice"),
                                          1.0f, juce::Colour (0xff00d8ff), GzzioLnF::uiFont (16.5f, true));

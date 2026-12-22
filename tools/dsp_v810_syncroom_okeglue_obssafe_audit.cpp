@@ -63,14 +63,14 @@ int main()
     // [1] バージョン 8.1.0・全36世代タイムマシン・256バイトL1境界・追加遅延 0 samples 監査
     // =========================================================================
     {
-        check (juce::String (JucePlugin_VersionString) == "8.1.1",
+        check (juce::String (JucePlugin_VersionString) == "8.2.0",
                "v8.1.1 JucePlugin_VersionString is strictly 8.1.1");
         check (sizeof (vg::syncroom::SyncroomBroadcastEngine) == 256,
                "v8.1.1 SyncroomBroadcastEngine strictly preserves 256-byte (4 L1 cache lines) footprint with 0 extra bytes");
         check (VocalGzzioContent::kLegacyVersionCount == 36,
                "v8.1.1 Legacy Version Time Machine exposes symmetrical 36 generations (12x3 grid: v1.0.0 .. v8.1.1)");
-        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (0).verTag) == "v8.1.1"
-               && VocalGzzioContent::getLegacyVersionSpec (0).era == 810
+        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (0).verTag) == "v8.2.0"
+               && VocalGzzioContent::getLegacyVersionSpec (0).era == 820
                && juce::String (VocalGzzioContent::getLegacyVersionSpec (1).verTag) == "v8.0.0"
                && VocalGzzioContent::getLegacyVersionSpec (1).era == 800
                && juce::String (VocalGzzioContent::getLegacyVersionSpec (35).verTag) == "v1.0.0"
@@ -358,7 +358,7 @@ int main()
         juce::MemoryBlock stateXml;
         p1.getStateInformation (stateXml);
         p2.setStateInformation (stateXml.getData(), (int) stateXml.getSize());
-        check (p2.getLegacyVersionEra() == 810
+        check (p2.getLegacyVersionEra() == 820
                && p2.getSyncroomLiveMode()
                && p2.getSyncroomGuardMode() == 7,
                "v8.1.0 Guard Mode 7 & era=810 round-trip 100% intact through VST3 XML state");
@@ -368,7 +368,7 @@ int main()
         check (p1.getActiveUiEra() == 800,
                "v8.1.0 Recalling Slot 1 locks active UI & DSP era strictly to v8.0.0 (era=800)");
         view.applyLegacyVersion (0, true); // Return to v8.1.0
-        check (p1.getActiveUiEra() == 810,
+        check (p1.getActiveUiEra() == 820,
                "v8.1.0 Returning to Slot 0 restores v8.1.0 (era=810)");
 
         view.setLookAndFeel (nullptr);

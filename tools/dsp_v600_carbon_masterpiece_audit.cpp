@@ -77,12 +77,12 @@ int main()
     // 1. バージョン 6.6.0・全30世代タイムマシン・6大リファレンスMIX（SYNCROOM合奏含む）・状態保存/復元
     // =========================================================================
     {
-        check (juce::String (JucePlugin_VersionString) == "8.1.1",
+        check (juce::String (JucePlugin_VersionString) == "8.2.0",
                "v8.1.1 JucePlugin_VersionString is strictly 8.1.1");
         check (VocalGzzioContent::kLegacyVersionCount == 36,
                "v8.1.1 Legacy Version Time Machine has 36 generations (v1.0.0..v8.1.1)");
-        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (0).verTag) == "v8.1.1"
-               && VocalGzzioContent::getLegacyVersionSpec (0).era == 810
+        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (0).verTag) == "v8.2.0"
+               && VocalGzzioContent::getLegacyVersionSpec (0).era == 820
                && VocalGzzioContent::getLegacyVersionSpec (0).ovLayout == 4,
                "v8.1.1 Slot 0 is v8.1.1 SYNCROOM Mix-Glue & OBS Headroom Edition (era=810, ovLayout=4)");
         check (juce::String (VocalGzzioContent::getLegacyVersionSpec (1).verTag) == "v8.0.0"
@@ -134,7 +134,7 @@ int main()
         VocalGzzioProcessor p1, p2;
         p1.prepareToPlay (48000.0, 256);
         p2.prepareToPlay (48000.0, 256);
-        check (p1.getLegacyVersionId() == 0 && p1.getLegacyVersionEra() == 810 && p1.getCarbonEngineOn(),
+        check (p1.getLegacyVersionId() == 0 && p1.getLegacyVersionEra() == 820 && p1.getCarbonEngineOn(),
                "v8.1.0 Processor starts on era=810 with Carbon Engine enabled");
 
         // Verify all 6 Reference MIX presets apply cleanly, MIX 05 enables 3rd harmony, and MIX 06 flags SYNCROOM mode
@@ -163,7 +163,7 @@ int main()
         juce::MemoryBlock blob;
         p1.getStateInformation (blob);
         p2.setStateInformation (blob.getData(), (int) blob.getSize());
-        check (! p2.getCarbonEngineOn() && p2.getLegacyVersionEra() == 810
+        check (! p2.getCarbonEngineOn() && p2.getLegacyVersionEra() == 820
                && p2.getMasteringPrismMode() == 4 && p2.getJpopPolishMode() == 2
                && p2.getSyncroomLiveMode() && p2.getAutoMcMode() == 2 && p2.getSyncroomGuardMode() == 2,
                "v8.1.0 carbonEngineOn, syncroomLiveMode, autoMcMode, syncroomGuardMode & era=810 round-trip cleanly through VST3 state XML");

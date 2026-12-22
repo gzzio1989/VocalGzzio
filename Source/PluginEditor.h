@@ -892,7 +892,7 @@ public:
     static bool getKnobInnerArt   () noexcept              { return s_knobInnerArt; }
     static void setAccessMode     (int m) noexcept         { s_accessMode = juce::jlimit (0, 3, m); }
     static int  getAccessMode     () noexcept              { return s_accessMode; }
-    static void setLangId         (int id) noexcept        { s_langId     = juce::jlimit (0, 9, id); }
+    static void setLangId         (int id) noexcept        { s_langId     = juce::jlimit (0, (int) gz::i18n::Count - 1, id); }
     static int  getLangId         () noexcept              { return s_langId; }
     static void bumpJuicePhase    (float d)                { s_juicePhase = std::fmod (s_juicePhase + d, 6283.1853f); }
 
@@ -913,17 +913,19 @@ public:
 
         juce::FontOptions o;
        #if JUCE_WINDOWS
-        const char* faceName = (s_langId == 2) ? "Microsoft YaHei UI"
-                             : (s_langId == 3) ? "Microsoft JhengHei UI"
-                             : (s_langId == 4) ? "Malgun Gothic"
-                             : (s_langId >= 5) ? "Segoe UI"
-                                               : "Yu Gothic UI";
+        const char* faceName = (s_langId == 2)  ? "Microsoft YaHei UI"
+                             : (s_langId == 3)  ? "Microsoft JhengHei UI"
+                             : (s_langId == 4)  ? "Malgun Gothic"
+                             : (s_langId == 14) ? "Leelawadee UI"
+                             : (s_langId >= 5)  ? "Segoe UI"
+                                                : "Yu Gothic UI";
         o = juce::FontOptions (faceName, height, bold ? juce::Font::bold : juce::Font::plain);
        #elif JUCE_MAC
-        const char* faceName = (s_langId == 2) ? "PingFang SC"
-                             : (s_langId == 3) ? "PingFang TC"
-                             : (s_langId == 4) ? "Apple SD Gothic Neo"
-                                               : "Hiragino Sans";
+        const char* faceName = (s_langId == 2)  ? "PingFang SC"
+                             : (s_langId == 3)  ? "PingFang TC"
+                             : (s_langId == 4)  ? "Apple SD Gothic Neo"
+                             : (s_langId == 14) ? "Thonburi"
+                                                : "Hiragino Sans";
         o = juce::FontOptions (faceName, height, bold ? juce::Font::bold : juce::Font::plain);
        #else
         o = juce::FontOptions().withHeight (height).withStyle (bold ? "Bold" : "Regular");

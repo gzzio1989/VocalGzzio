@@ -1,5 +1,5 @@
 ================================================================
- VocalGzzio v8.1.1 — SYNCROOM Mix-Glue & OBS Safe Headroom Edition （無料体験版）
+ VocalGzzio v8.2.0 — SYNCROOM Mix-Glue & OBS Safe Headroom Edition （無料体験版）
 ================================================================
 
 ■ さいしょに ── 無料体験版（0円）と製品版（2,500円・買い切り）の違い
@@ -44,7 +44,7 @@
 ■ 3分で音が出るまで（使い方に合わせて A・B・C から選んでください）
 
   【推奨】まずはこのフォルダ内のインストーラー
-         「VocalGzzio_Trial_Setup_v8.1.1.exe」を実行してください。
+         「VocalGzzio_Trial_Setup_v8.2.0.exe」を実行してください。
          単体起動アプリ・VST3プラグイン・オフライン取扱説明書が一括導入されます。
          ※ Windowsで青い画面「Windows によって PC が保護されました」が出たときは、
             画面内の「詳細情報」をクリック →「実行」を押すとそのまま進めます。
@@ -85,11 +85,11 @@
 
 
 ================================================================
- 🌐 English Quick Start Guide — VocalGzzio v8.1.1 (Free Trial)
+ 🌐 English Quick Start Guide — VocalGzzio v8.2.0 (Free Trial)
 ================================================================
 
 1. How to Get Sound in 60 Seconds
-   ★ RECOMMENDED: Run "VocalGzzio_Trial_Setup_v8.1.1.exe" included in this folder!
+   ★ RECOMMENDED: Run "VocalGzzio_Trial_Setup_v8.2.0.exe" included in this folder!
      It installs the Standalone App, VST3 Plug-in, and offline manuals cleanly.
 
    [A] Direct OBS Studio VST3 Filter (Easiest — Zero Virtual Cables Needed):

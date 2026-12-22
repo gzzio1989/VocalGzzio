@@ -50,8 +50,8 @@ int main (int argc, char** argv)
         setP ("comp1",       42.0f);
         setP ("comp2",       48.0f);
         setP ("deess",       40.0f);
-        setP ("presence",     3.8f);
-        setP ("air",         40.0f);
+        setP ("presence",     2.6f);
+        setP ("air",          2.8f);
         setP ("argon_velvet",56.0f);
         setP ("argon_focus", 62.0f);
         setP ("argon_silk",  66.0f);
@@ -59,7 +59,7 @@ int main (int argc, char** argv)
         setP ("revon",        1.0f);
         setP ("revmix",      26.0f);
         proc.setSyncroomLiveMode (true);
-        proc.setSyncroomGuardMode (6); // 580Hz Booth De-Box + 3.1kHz Belt Silk
+        proc.setSyncroomGuardMode (7); // MIX 10 Abbey Road Tape Glue + OBS -3.5 dBTP Broadcast-Safe Ceiling
 
         if (mode == 1)
         {
@@ -151,8 +151,8 @@ int main (int argc, char** argv)
             setParam ("argon_halo",   42.0f);
             setParam ("denoise",      28.0f);
             setParam ("comp2",        48.0f);
-            setParam ("presence",     3.6f);
-            setParam ("air",          36.0f);
+            setParam ("presence",     2.8f);
+            setParam ("air",          2.8f);
             setParam ("revmix",       26.0f);
             content.syncArgonOrbFromParams();
             juce::AudioBuffer<float> demoBuf (2, 256);
@@ -286,6 +286,57 @@ int main (int argc, char** argv)
             content.restoreUiState (detailed, tb.getIntValue(), false, theme);
         if (const auto lg = juce::SystemStats::getEnvironmentVariable ("GZ_LANG", ""); lg.isNotEmpty())
             content.setGlobalLanguage (lg.getIntValue(), true);
+        if (const auto meq = juce::SystemStats::getEnvironmentVariable ("GZ_MANUAL_EQ", ""); meq.isNotEmpty() && meq.getIntValue() != 0)
+        {
+            auto setEqP = [&] (const char* id, float val)
+            {
+                if (auto* p = processor.apvts.getParameter (id))
+                    p->setValueNotifyingHost (processor.apvts.getParameterRange (id).convertTo0to1 (val));
+            };
+            setEqP ("lowcut",   20.0f);
+            setEqP ("seq_on",    1.0f);
+            setEqP ("seq_mode",  1.0f);
+            setEqP ("seq_f1",   52.0f);
+            setEqP ("seq_q1",    1.2f);
+            setEqP ("seq_d1",   -6.5f); // +6.5 dB sub-bass boost at 52 Hz (<80 Hz!)
+            setEqP ("seq_f2",  340.0f);
+            setEqP ("seq_q2",    1.8f);
+            setEqP ("seq_d2",   +4.2f); // -4.2 dB mud cut
+            setEqP ("seq_f3",12500.0f);
+            setEqP ("seq_q3",    1.1f);
+            setEqP ("seq_d3",   -4.8f); // +4.8 dB silky air boost
+        }
+        if (const auto ug = juce::SystemStats::getEnvironmentVariable ("GZ_UPSTREAM_GLITCH", ""); ug.isNotEmpty() && ug.getIntValue() != 0)
+        {
+            const int gMode = ug.getIntValue();
+            juce::AudioBuffer<float> gBuf (2, 256);
+            juce::MidiBuffer gMidi;
+            double phG = 0.0;
+            for (int blk = 0; blk < 32; ++blk)
+            {
+                for (int n = 0; n < 256; ++n)
+                {
+                    float s = 0.0f;
+                    if (gMode == 2)
+                    {
+                        const bool burst = (blk >= 2 && blk <= 12) || (blk >= 18 && blk <= 28);
+                        s = burst ? (float) (0.16 * std::sin (phG)) : 0.0f;
+                        phG += juce::MathConstants<double>::twoPi * 2000.0 / 48000.0;
+                    }
+                    else
+                    {
+                        s = (float) (0.24 * std::sin (phG));
+                        phG += juce::MathConstants<double>::twoPi * 220.0 / 48000.0;
+                        if ((blk == 8 || blk == 16 || blk == 24) && n >= 40 && n < 96)
+                            s = 0.0f;
+                    }
+                    gBuf.setSample (0, n, s);
+                    gBuf.setSample (1, n, s);
+                }
+                processor.processBlock (gBuf, gMidi);
+            }
+            content.debugPumpTimerTick();
+        }
         content.resized();
         if (const auto hm = juce::SystemStats::getEnvironmentVariable ("GZ_HOVER_MOD", ""); hm.isNotEmpty())
             content.setHoveredRailModuleForTest (hm.getIntValue());

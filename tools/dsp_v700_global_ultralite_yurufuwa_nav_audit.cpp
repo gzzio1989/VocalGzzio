@@ -61,12 +61,12 @@ int main()
     // [1] バージョン 7.0.0 ＆ 歴代全34世代タイムマシン完全UIロック監査
     // =========================================================================
     {
-        check (juce::String (JucePlugin_VersionString) == "8.1.1",
+        check (juce::String (JucePlugin_VersionString) == "8.2.0",
                "v8.1.1 JucePlugin_VersionString is strictly 8.1.1");
         check (VocalGzzioContent::kLegacyVersionCount == 36,
                "v8.1.1 Exposes all 36 generations (v1.0.0 .. v8.1.1)");
-        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (0).verTag) == "v8.1.1"
-               && VocalGzzioContent::getLegacyVersionSpec (0).era == 810
+        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (0).verTag) == "v8.2.0"
+               && VocalGzzioContent::getLegacyVersionSpec (0).era == 820
                && juce::String (VocalGzzioContent::getLegacyVersionSpec (1).verTag) == "v8.0.0"
                && VocalGzzioContent::getLegacyVersionSpec (1).era == 800
                && juce::String (VocalGzzioContent::getLegacyVersionSpec (2).verTag) == "v7.0.0"
@@ -325,7 +325,7 @@ int main()
         view.setHoveredRailModuleForTest (-1);
         view.setGlobalLanguage (0, false);
 
-        check (all10LangsOk && seenGuides.size() == 10 && manualLangKept && std::abs (presAfter - presBefore) < 1.0e-6f,
+        check (all10LangsOk && seenGuides.size() == (int) gz::i18n::Count && manualLangKept && std::abs (presAfter - presBefore) < 1.0e-6f,
                "v7.0.0 Global 10-Language engine renders distinct localized UI across JA/EN/ZH-Hans/ZH-Hant/KO/ES/PT/FR/DE/ID with zero parameter drift");
 
         view.setLookAndFeel (nullptr);
