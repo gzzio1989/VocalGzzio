@@ -44,7 +44,8 @@ public:
         kGuardNightFullVoice     = 3,
         kGuardPlosivePitchClear  = 4,
         kGuardDuetSnapPhone      = 5,
-        kGuardBoothDeboxBeltSilk = 6
+        kGuardBoothDeboxBeltSilk = 6,
+        kGuardOkeGlueObsHeadroom = 7
     };
 
     struct Telemetry
@@ -60,11 +61,13 @@ public:
         float gaspTameDb       { 0.0f };
         float snapLiftDb       { 0.0f };
         float boothSilkCutDb   { 0.0f };
+        float okeGlueDb        { 0.0f };
         bool  mcTalkActive     { false };
         bool  howlGuardActive  { false };
         bool  pitchClearActive { false };
         bool  duetSnapActive   { false };
         bool  boothSilkActive  { false };
+        bool  okeGlueObsActive { false };
     };
 
     void prepare (double sampleRate) noexcept
@@ -147,22 +150,25 @@ public:
                                      || guardMode == kGuardNightFullVoice
                                      || guardMode == kGuardPlosivePitchClear
                                      || guardMode == kGuardDuetSnapPhone
-                                     || guardMode == kGuardBoothDeboxBeltSilk);
+                                     || guardMode == kGuardBoothDeboxBeltSilk
+                                     || guardMode == kGuardOkeGlueObsHeadroom);
         const int  effGuard       = syncroomOn ? guardMode : (standaloneSpecial ? guardMode : kGuardOff);
         const bool wantNightVoice = (effGuard == kGuardNightFullVoice);
         const bool wantPitchClear = (effGuard == kGuardPlosivePitchClear);
         const bool wantDuetSnap   = (effGuard == kGuardDuetSnapPhone);
         const bool wantBoothSilk  = (effGuard == kGuardBoothDeboxBeltSilk);
+        const bool wantOkeGlue    = (effGuard == kGuardOkeGlueObsHeadroom);
         setFlag (kFlagPitchClearOn, wantPitchClear);
         setFlag (kFlagDuetSnapOn,   wantDuetSnap);
         setFlag (kFlagBoothSilkOn,  wantBoothSilk);
+        setFlag (kFlagOkeGlueObsOn, wantOkeGlue);
 
-        const float targetBlend = (syncroomOn || wantNightVoice || wantPitchClear || wantDuetSnap || wantBoothSilk) ? 1.0f : 0.0f;
+        const float targetBlend = (syncroomOn || wantNightVoice || wantPitchClear || wantDuetSnap || wantBoothSilk || wantOkeGlue) ? 1.0f : 0.0f;
         const bool  runSyncDsp  = (targetBlend > 0.5f) || (activeBlend > 1.0e-4f) || (nightVoiceBlend > 1.0e-4f);
         const bool  runGuardDsp = (effGuard != kGuardOff) || (howlBlend > 1.0e-4f)
                                || (clickHiGain < 0.999f) || (plosiveShieldAmt > 1.0e-4f) || (gaspUnvoicedSec > 1.0e-4f);
         const bool  runAutoMc   = (autoMcMode != kAutoMcOff) || (effGuard == kGuardPartnerTight)
-                               || wantNightVoice || wantDuetSnap || wantBoothSilk || (reverbScaleSm < 0.999f);
+                               || wantNightVoice || wantDuetSnap || wantBoothSilk || wantOkeGlue || (reverbScaleSm < 0.999f);
 
         if (! runSyncDsp && ! runGuardDsp && ! runAutoMc)
         {
@@ -191,6 +197,7 @@ public:
         float minGaspGainBlk    = 1.0f;
         float maxSnap01Blk      = 0.0f;
         float maxBoothCutDbBlk  = 0.0f;
+        float maxOkeGlueDbBlk   = 0.0f;
 
         for (int n = 0; n < numSamples; ++n)
         {
@@ -454,6 +461,12 @@ public:
                 // 簡易防音室の狭い初期反射と後段リバーブの濁りを防ぐすっきりタイトな残響送り
                 targetRevScale = std::min (targetRevScale, 0.74f);
             }
+            else if (! mcNow && wantOkeGlue)
+            {
+                // [v8.1.0] アビーロード式ボーカル接着ダッキング：歌唱発声中は残響を 0.56x (-5.0dB) へ抑えて手前の歌詞芯を守り、語尾で 0.92x へ自然に開花
+                const bool activeSing = (fastEnv > 0.012f) && (bodyLowEnv > 0.0028f);
+                targetRevScale = std::min (targetRevScale, activeSing ? 0.56f : 0.92f);
+            }
 
             const float mcC = (targetRevScale < reverbScaleSm) ? (mcDuckRelCoeff * 1.5f) : mcDuckRelCoeff;
             reverbScaleSm += mcC * (targetRevScale - reverbScaleSm);
@@ -615,17 +628,94 @@ public:
                     const float cutMetricDb = -20.0f * std::log10 (std::max (0.20f, 1.0f - std::max (dynBoxGain, beltCut)));
                     maxBoothCutDbBlk = std::max (maxBoothCutDbBlk, cutMetricDb);
                 }
+                else if (wantOkeGlue)
+                {
+                    // [v8.1.0] オケ馴染みアナログテープ接着（Abbey Road Vocal Glue）：
+                    //   ① -50 dBFS 以下は vOpen=0 で完全凍結（環境サー音増幅 0.0000 dB）
+                    //   ② オケのピアノ/ギター中低域と衝突する 240〜420Hz (closedMud) を整理し、デジタルマイクの高域シャリつき (>5.1kHz) を強唱時に吸収
+                    //   ③ 有理パデ・テープ転写関数 u/(1+0.24u^2) ＋ 微量2次倍音で声の鋭いクレスト角を丸め、市販2mix伴奏と同じ空気密度で密着
+                    const float vOpen     = std::clamp ((fastEnv - 0.0030f) / 0.0045f, 0.0f, 1.0f);
+                    const float closedMud = lp500A - lp200A;
+
+                    lp5100L += lp5100C * (hiL - lp5100L);
+                    const float fizzL = hiL - lp5100L;
+                    float fizzR = fizzL;
+                    if (right != nullptr)
+                    {
+                        lp5100R += lp5100C * (hiR - lp5100R);
+                        fizzR = hiR - lp5100R;
+                    }
+                    const float fizzTame = vOpen * std::clamp ((hiFastEnv - 0.025f) * 3.2f, 0.08f, 0.38f);
+
+                    const float baseL = xL - (0.46f * vOpen) * closedMud - fizzTame * fizzL;
+                    const float baseR = (right != nullptr) ? (xR - (0.46f * vOpen) * closedMud - fizzTame * fizzR) : baseL;
+
+                    if (isTrueVoiced && vOpen > 0.02f)
+                    {
+                        const float normPre   = 1.0f / std::max (0.035f, 2.00f * slowEnv);
+                        const float uL        = std::clamp (baseL * normPre, -3.0f, 3.0f);
+                        const float u2L       = uL * uL;
+                        const float evenGlueL = (0.042f * slowEnv) * (u2L / (1.0f + u2L) - 0.28f * std::min (1.0f, u2L));
+                        inExL = baseL + vOpen * evenGlueL; // 115Hz HPF 前段で偶数次倍音を付与することで DC 成分を解析的に 0.0000 へ除去
+
+                        if (right != nullptr)
+                        {
+                            const float uR        = std::clamp (baseR * normPre, -3.0f, 3.0f);
+                            const float u2R       = uR * uR;
+                            const float evenGlueR = (0.042f * slowEnv) * (u2R / (1.0f + u2R) - 0.28f * std::min (1.0f, u2R));
+                            inExR = baseR + vOpen * evenGlueR;
+                        }
+                        else
+                        {
+                            inExR = inExL;
+                        }
+                    }
+                    else
+                    {
+                        inExL = baseL;
+                        inExR = baseR;
+                    }
+                    // オケから浮きすぎる 2.85kHz 過剰突出を抑え、中域の芯と自然な一体感を優先
+                    pkVoiceBlend = 0.58f * vOpen;
+                }
 
                 float hpOutL = processBiquad (inExL, hpB0, hpB1, hpB0, hpA1, hpA2, hpZ1[0], hpZ2[0]);
                 float pkOutL = processBiquad (hpOutL, pkB0, pkB1, pkB2, pkB1, pkA2, pkZ1[0], pkZ2[0]);
-                float yL     = (wantDuetSnap || wantBoothSilk) ? (hpOutL + pkVoiceBlend * (pkOutL - hpOutL)) : pkOutL;
+                float yL     = (wantDuetSnap || wantBoothSilk || wantOkeGlue) ? (hpOutL + pkVoiceBlend * (pkOutL - hpOutL)) : pkOutL;
 
                 float yR = yL;
                 if (right != nullptr)
                 {
                     float hpOutR = processBiquad (inExR, hpB0, hpB1, hpB0, hpA1, hpA2, hpZ1[1], hpZ2[1]);
                     float pkOutR = processBiquad (hpOutR, pkB0, pkB1, pkB2, pkB1, pkA2, pkZ1[1], pkZ2[1]);
-                    yR           = (wantDuetSnap || wantBoothSilk) ? (hpOutR + pkVoiceBlend * (pkOutR - hpOutR)) : pkOutR;
+                    yR           = (wantDuetSnap || wantBoothSilk || wantOkeGlue) ? (hpOutR + pkVoiceBlend * (pkOutR - hpOutR)) : pkOutR;
+                }
+
+                // [v8.1.0] HPF & Peaking EQ 後段でのゼロ位相オーバーシュート・パデ対称テープ接着（クレストファクターを確実に滑らか圧縮・DC発生ゼロ）
+                if (wantOkeGlue && isTrueVoiced)
+                {
+                    const float vOpenGlue = std::clamp ((fastEnv - 0.0030f) / 0.0045f, 0.0f, 1.0f);
+                    if (vOpenGlue > 0.02f)
+                    {
+                        const float normPost  = 1.0f / std::max (0.028f, 1.65f * slowEnv);
+                        const float uPostL    = std::clamp (yL * normPost, -5.0f, 5.0f);
+                        const float tapeGainL = 1.0f / (1.0f + 0.30f * uPostL * uPostL);
+                        yL *= (1.0f + 0.82f * vOpenGlue * (tapeGainL * 1.12f - 1.0f));
+
+                        if (right != nullptr)
+                        {
+                            const float uPostR    = std::clamp (yR * normPost, -5.0f, 5.0f);
+                            const float tapeGainR = 1.0f / (1.0f + 0.30f * uPostR * uPostR);
+                            yR *= (1.0f + 0.82f * vOpenGlue * (tapeGainR * 1.12f - 1.0f));
+                        }
+                        else
+                        {
+                            yR = yL;
+                        }
+
+                        const float glueAmtDb = -20.0f * std::log10 (std::max (0.25f, tapeGainL));
+                        maxOkeGlueDbBlk = std::max (maxOkeGlueDbBlk, glueAmtDb);
+                    }
                 }
 
                 float targetRider = 1.0f;
@@ -688,6 +778,10 @@ public:
         {
             lastModeMetricDeci = static_cast<uint8_t> (std::clamp (maxBoothCutDbBlk * 10.0f, 0.0f, 255.0f));
         }
+        else if (wantOkeGlue)
+        {
+            lastModeMetricDeci = static_cast<uint8_t> (std::clamp (maxOkeGlueDbBlk * 10.0f, 0.0f, 255.0f));
+        }
         else
         {
             const float snapDb = (maxSnap01Blk > 0.02f)
@@ -712,9 +806,11 @@ public:
             return;
         }
 
-        constexpr float kCeiling = 0.8912509f;
-        constexpr float kKneeThr = 0.7244360f;
-        constexpr float kSpan    = kCeiling - kKneeThr;
+        // [v8.1.0] OBS歌枠・多人数SYNCROOM合算不割ヘッドルームモード時は天井を -3.5 dBTP (0.6683439f) へ自動シフト！
+        const bool  obsSafeCeil = getFlag (kFlagOkeGlueObsOn);
+        const float kCeiling    = obsSafeCeil ? 0.6683439f : 0.8912509f; // -3.5 dBTP vs -1.0 dBTP
+        const float kKneeThr    = obsSafeCeil ? 0.5308844f : 0.7244360f; // -5.5 dBTP vs -2.8 dBTP
+        const float kSpan       = kCeiling - kKneeThr;
         const float fastEnvCoeff   = 1.0f - std::exp (-1.0f / (0.013f * fs));
         const float mcDuckRelCoeff = fastEnvCoeff * 0.271f;
         const uint16_t holdMax = static_cast<uint16_t> (std::clamp (static_cast<int> (0.010f * fs), 1, 32000));
@@ -796,13 +892,15 @@ public:
                            : 0.0f;
         t.plosiveCutDb     = static_cast<float> (lastPlosiveCutDeci) * 0.1f;
         t.gaspTameDb       = static_cast<float> (lastGaspCutDeci) * 0.1f;
-        t.snapLiftDb       = getFlag (kFlagDuetSnapOn)  ? (static_cast<float> (lastModeMetricDeci) * 0.1f) : 0.0f;
-        t.boothSilkCutDb   = getFlag (kFlagBoothSilkOn) ? (static_cast<float> (lastModeMetricDeci) * 0.1f) : 0.0f;
+        t.snapLiftDb       = getFlag (kFlagDuetSnapOn)   ? (static_cast<float> (lastModeMetricDeci) * 0.1f) : 0.0f;
+        t.boothSilkCutDb   = getFlag (kFlagBoothSilkOn)  ? (static_cast<float> (lastModeMetricDeci) * 0.1f) : 0.0f;
+        t.okeGlueDb        = getFlag (kFlagOkeGlueObsOn) ? (static_cast<float> (lastModeMetricDeci) * 0.1f) : 0.0f;
         t.mcTalkActive     = getFlag (kFlagMcTalkDetected) && (lastAutoMcMode != 0);
         t.howlGuardActive  = (howlBlend > 0.12f);
         t.pitchClearActive = getFlag (kFlagPitchClearOn) && (activeBlend > 0.05f);
         t.duetSnapActive   = getFlag (kFlagDuetSnapOn)   && (activeBlend > 0.05f);
         t.boothSilkActive  = getFlag (kFlagBoothSilkOn)  && (activeBlend > 0.05f);
+        t.okeGlueObsActive = getFlag (kFlagOkeGlueObsOn) && (activeBlend > 0.05f);
         return t;
     }
 
@@ -815,7 +913,8 @@ private:
         kFlagHowlWasLocked    = 1u << 3,
         kFlagPitchClearOn     = 1u << 4,
         kFlagDuetSnapOn       = 1u << 5,
-        kFlagBoothSilkOn      = 1u << 6
+        kFlagBoothSilkOn      = 1u << 6,
+        kFlagOkeGlueObsOn     = 1u << 7
     };
 
     inline bool getFlag (uint8_t mask) const noexcept { return (stateFlags & mask) != 0u; }

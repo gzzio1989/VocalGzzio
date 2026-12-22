@@ -254,8 +254,8 @@ int main()
         content.resized();
 
         content.applyReferenceMixPresetByIndex (8, false); // MIX 09
-        check (gzzio::kNumRefMixPresets == 9 && procUi.getSyncroomLiveMode() && procUi.getSyncroomGuardMode() == 6,
-               "v6.8.0 Reference MIX 09 activates SYNCROOM Booth De-Box & Belt Silk mode (87 total presets)");
+        check (gzzio::kNumRefMixPresets >= 9 && procUi.getSyncroomLiveMode() && procUi.getSyncroomGuardMode() == 6,
+               "v6.8.0 Reference MIX 09 activates SYNCROOM Booth De-Box & Belt Silk mode (87+ total presets)");
 
         content.applyReferenceMixPresetByIndex (6, false); // MIX 07 (★特別 BNモード)
         check (procUi.getBnSpecialMode(),

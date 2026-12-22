@@ -8293,7 +8293,7 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
                 ? (vividActiveRefMix >= 0 && vividActiveRefMix < gzzio::kNumRefMixPresets
                     ? language->T (gzzio::kRefMixPresets[vividActiveRefMix].shortNameJa,
                                    gzzio::kRefMixPresets[vividActiveRefMix].shortNameEn) + juce::String::fromUTF8 (" ▼")
-                    : language->T ("全87種MIX ▼", "87 Presets ▼"))
+                    : language->T ("全88種MIX ▼", "88 Presets ▼"))
                 : keyValueOnly;
             drawCrispText (bTxt, br.reduced (4, 0), 13.0f, juce::Colours::white, true, juce::Justification::centred, true);
         }
@@ -8643,7 +8643,7 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
         drawCrispText (language->T ("3軸パレット・試聴", "PRESET BROWSER"),
                        { vividPaletteBtnRect.getX() + 10, vividPaletteBtnRect.getY() + 5 + (int) palDepth, vividPaletteBtnRect.getWidth() - 18, 17 },
                        12.2f, isYuruDay ? Palette::salmon : juce::Colour (0xfffde047), true, juce::Justification::centredLeft);
-        drawCrispText (language->T ("全プリセット (87) ▼", "All Presets (87) ▼"),
+        drawCrispText (language->T ("全プリセット (88) ▼", "All Presets (88) ▼"),
                        { vividPaletteBtnRect.getX() + 10, vividPaletteBtnRect.getY() + 23 + (int) palDepth, vividPaletteBtnRect.getWidth() - 14, 25 },
                        14.2f, juce::Colours::white, true, juce::Justification::centredLeft);
 
@@ -8809,7 +8809,8 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
                         ? (((uiEra < 650 && rawGuardMode >= 3)
                          || (uiEra < 660 && rawGuardMode >= 4)
                          || (uiEra < 670 && rawGuardMode >= 5)
-                         || (uiEra < 680 && rawGuardMode >= 6)) ? 1 : rawGuardMode)
+                         || (uiEra < 680 && rawGuardMode >= 6)
+                         || (uiEra < 810 && rawGuardMode >= 7)) ? 1 : rawGuardMode)
                         : 0;
         sp.mcTalkActive = sp.showSyncroomControls && processor.isAutoMcTalkActive();
         sp.howlActive   = sp.showAntiHowlControl  && processor.isSyncroomHowlGuardActive();
@@ -9249,7 +9250,7 @@ bool VocalGzzioContent::handleVividHeroMouseDown (juce::Point<int> pt)
     {
         triggerVividRipple (pt, juce::Colour (0xffa78bfa));
         const int uiEra    = processor.getActiveUiEra();
-        const int maxModes = (uiEra >= 680) ? 7 : ((uiEra >= 670) ? 6 : ((uiEra >= 660) ? 5 : ((uiEra >= 650) ? 4 : 3)));
+        const int maxModes = (uiEra >= 810) ? 8 : ((uiEra >= 680) ? 7 : ((uiEra >= 670) ? 6 : ((uiEra >= 660) ? 5 : ((uiEra >= 650) ? 4 : 3))));
         if (! processor.getSyncroomLiveMode() && processor.getSyncroomGuardMode() == 1)
         {
             processor.setSyncroomLiveMode (true);
@@ -9282,8 +9283,12 @@ bool VocalGzzioContent::handleVividHeroMouseDown (juce::Point<int> pt)
                 : (gm == 6)
                     ? language->T ("防音室浄化＆高音鎮静 ON — 0.0msでだんぼっち等の580Hz箱鳴り・密閉こもりを消し、サビ高音の3kHz耳刺さりをシルク鎮静＆距離ムラを自動補正します",
                                    "0.0ms Soundproof-Booth De-Boxer, High-Belt 3kHz Silk Tamer & Mic-Distance Balancer ON")
+                : (gm == 7)
+                    ? language->T ("オケ馴染み接着＆OBS不割 ON — 0.0msアナログテープ接着と歌唱中残響ダッキングで伴奏からの声浮きを消し、OBS/合奏合算でも割れない -3.5dBTP 安全天井を起動します",
+                                   "0.0ms Abbey-Road Oke-Glue Tape Cohesion & OBS -3.5dBTP Safe-Headroom Ceiling ON")
                     : language->T ("ハウリング＆吹かれ防御 OFF", "SYNCROOM Guard OFF");
-            const juce::Colour tCol = (gm == 6) ? juce::Colour (0xffe879f9)
+            const juce::Colour tCol = (gm == 7) ? juce::Colour (0xfffbbf24)
+                                    : (gm == 6) ? juce::Colour (0xffe879f9)
                                     : (gm == 5) ? juce::Colour (0xff34d399)
                                     : (gm == 4) ? juce::Colour (0xff2dd4bf)
                                     : (gm == 3) ? juce::Colour (0xff38bdf8)
@@ -10457,9 +10462,9 @@ public:
 
         if (activeTab == 0)
         {
-            addColumnGroup (0, language->T ("01 歌ってみた・SYNCROOM・特別版BNモード リファレンスMIX（9種・1クリック再現）",
-                                            "01 Reference Vocal, SYNCROOM & Special BN Mode Recipes (9 Complete Setups)"),
-                            0, gzzio::kNumRefMixPresets, 43, 3, 28);
+            addColumnGroup (0, language->T ("01 歌ってみた・SYNCROOM・特別版BNモード リファレンスMIX（10種・1クリック再現）",
+                                            "01 Reference Vocal, SYNCROOM & Special BN Mode Recipes (10 Complete Setups)"),
+                            0, gzzio::kNumRefMixPresets, 40, 3, 28);
             addColumnGroup (1, language->T ("02 基本の目的別・全体仕上がり（6種）",
                                             "02 Standard Quick Finish Presets (6 Types)"),
                             gzzio::kNumRefMixPresets, gzzio::kNumRefMixPresets + gzzio::kNumFinishPresets, 64, 6, 32);
@@ -10812,14 +10817,14 @@ public:
 
         // ---- 2. 5カテゴリ切替タブバー (y = 46..92, 26.5px太字) ----
         static const char* const kTabJa[5] = {
-            "名盤MIX・仕上がり (15)",
+            "名盤MIX・仕上がり (16)",
             "01 声質・発声・悩み (20)",
             "02 マイク・環境補正 (20)",
             "03 曲調・ジャンル (20)",
             "04 ボイチェン・演出 (12)"
         };
         static const char* const kTabEn[5] = {
-            "Ref MIX & Finish (15)",
+            "Ref MIX & Finish (16)",
             "01 Voice & Fix (20)",
             "02 Mic & Room (20)",
             "03 Genre & Style (20)",

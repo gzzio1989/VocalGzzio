@@ -21,7 +21,8 @@ set(gz_integration_tests
     dsp_v670_syncroom_duet_snap_phone_audit dsp_v680_syncroom_booth_debox_beltsilk_audit
     dsp_v690_startup_consistency_and_silky_denoise_audit
     dsp_v700_global_ultralite_yurufuwa_nav_audit
-    dsp_v800_grand_overhaul_audit)
+    dsp_v800_grand_overhaul_audit
+    dsp_v810_syncroom_okeglue_obssafe_audit)
 if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/dsp_dnquality.cpp")
     list(APPEND gz_integration_tests dsp_dnquality)
 endif()

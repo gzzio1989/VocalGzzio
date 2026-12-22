@@ -1,28 +1,27 @@
-# VocalGzzio 8.0.0 — 全画面グランド・スタジオ・オーバーホール × 完全実測スタジオ計器 × 新かんたん1クリック6大シーン × 全5画面統一ナビ × 『🌸ゆるふわ』100%パステル調和 × 超軽量差分描画＆世界10言語（Windows 10/11 & macOS Universal）
+# VocalGzzio 8.1.0 — SYNCROOM オケ馴染みテープ接着 ＆ OBS多人数合算不割 -3.5dBTP安全天井 × 完全実測スタジオ計器 × 新かんたん6大シーン × 全5画面統一ナビ × 超軽量差分描画＆世界10言語（Windows 10/11 & macOS Universal）
 
 [![BOOTH 製品版 2,500円 / 無料体験版 0円](https://img.shields.io/badge/BOOTH-製品版_2,500円_%2F_無料体験版_0円-f97316?style=for-the-badge)](https://gzzio.booth.pm/items/8764003)
-[![Windows Trial v8.0.0](https://img.shields.io/badge/Windows_10%2F11-無料体験版_v8.0.0-00d8ff?style=for-the-badge)](https://github.com/gzzio1989/VocalGzzio/releases/download/v8.0.0/VocalGzzio_v8.0.0_Windows_Trial.zip)
-[![macOS Universal Trial v8.0.0](https://img.shields.io/badge/macOS_Universal-無料体験版_v8.0.0-10e89e?style=for-the-badge)](https://github.com/gzzio1989/VocalGzzio/releases/download/v8.0.0/VocalGzzio_v8.0.0_Mac_Trial.zip)
+[![Windows Trial v8.1.0](https://img.shields.io/badge/Windows_10%2F11-無料体験版_v8.1.0-00d8ff?style=for-the-badge)](https://github.com/gzzio1989/VocalGzzio/releases/download/v8.1.0/VocalGzzio_v8.1.0_Windows_Trial.zip)
+[![macOS Universal Trial v8.1.0](https://img.shields.io/badge/macOS_Universal-無料体験版_v8.1.0-10e89e?style=for-the-badge)](https://github.com/gzzio1989/VocalGzzio/releases/download/v8.1.0/VocalGzzio_v8.1.0_Mac_Trial.zip)
 [![特設サイト & 実演動画](https://img.shields.io/badge/Official_Site-実演ビフォーアフター動画_%26_10言語解説-6366f1?style=for-the-badge)](https://gzzio1989.github.io/apps/vocalgzzio/)
 
-![VocalGzzio v8.0.0 Grand Studio Overhaul Edition — Honest Real-Time Studio Metering, 5-Screen Unified Navigation & 10-Language Support](https://gzzio1989.github.io/apps/vocalgzzio/assets/vivid-overview-v8.0.0.png?v=v800)
+![VocalGzzio v8.1.0 SYNCROOM Mix-Glue & OBS Broadcast-Safe Headroom Edition](https://gzzio1989.github.io/apps/vocalgzzio/assets/vivid-overview-v8.1.0.png?v=v810)
 
 歌・弾き語り・SYNCROOM遠隔バンドセッション・VTuber歌枠配信（OBS / YouTube / Twitch / ColorSing / VRChat / cluster / Discord / Bilibili / SOOP）からDAW宅録（REAPER / Cubase / Studio One / Logic Pro — VST3 / AU / 単体起動アプリ）まで、これ1本で完結する **Windows 10/11 ＆ macOS Universal（Apple Silicon + Intel）両対応・世界10言語ネイティブ対応フラッグシップ・ボーカルスイート** です。
 
-> **グランド・メジャーアップデート VocalGzzio v8.0.0 公開中（2026年12月22日）**
-> - **📊 完全実測スタジオ計器 ＆ AI装飾ゼロの精密ハードウェア意匠**：無音待機中のダミースペクトラム・ダミー出力LED点灯・固定LUFS表示を全面撤廃！無音時は完全静寂（`-∞ LUFS / -∞ dBTP / 0点灯`）、声を出した瞬間に52帯域倍音スペクトラムと34段L/RマスタリングLEDが実音声のみに忠実応答。既定ライブ表現スロットを「空間リバーブ余韻（0%待機）」へ改め、未接続時の不要なゲームパッド記号も一掃！
-> - **🧭 『🎚 14ノブ』を含む全5画面『真・統一5画面ナビゲーション』＆ 上部バー余白整理**：**`[🎛 メイン] [★ かんたん] [🌸 ゆるふわ] [🎚 14ノブ] [🔧 詳細調整]`** の全5画面すべてに統一5タブバーを搭載し、どの画面からでも1クリック直通！メイン上部は **`[🎨 背景・四季 ▼]`** 統合メニューでゆとりある高視認レイアウトへ整理！
-> - **★ 『かんたん』画面に『1クリック・6大ボーカルシーン直通デッキ』新搭載**：目的を選ぶだけで最適チェーンが完成する大型6カード（`🎤 歌枠・カラオケ` / `🎸 弾き語り・アコギ` / `⚡ SYNCROOM合奏` / `🎙️ 歌ってみた録音` / `❄️ 特別バラードBN` / `💬 雑談・トーク配信`）を新設！世界10言語すべてにネイティブ翻訳済み！
-> - **🌸 『ゆるふわ』100%パステル調和（黒塗りHUD一掃・重なりゼロ）**：昼パティスリー画面に残っていた黒塗りHUDバーや暗色カプセルを温かい苺ミルクガラス配色へ全面統一し、右下マスコットの重なりも解消！
-> - **⚡ 歌唱中の『Dirty-Rect RectangleList 精密差分再描画』による UI 超軽量化**：歌唱中の30Hz更新を動く計器3領域のみへ限定し、静止ノブ・フェーダー・上部バーの再描画CPU負荷をゼロ化（`⚡ 真・超軽量DSPモード` と合わせてREAPER極小バッファ歌唱がさらに軽快）！
-> - **🕰️ 歴代全35世代タイムマシン（`v1.0.0`〜`v8.0.0`）完全UI保持 ＆ 🌐 世界10言語ネイティブ対応**！
-> - 製品版（**2,500円・税込買い切り／Win版＋Mac版同梱／購入済みの方はBOOTH購入履歴から0円無償アップデート可**）および無料体験版（**0円**）は [BOOTH商品ページ](https://gzzio.booth.pm/items/8764003) または [GitHub Releases（無料体験版）](https://github.com/gzzio1989/VocalGzzio/releases/tag/v8.0.0) から入手できます。
+> **最新メジャーアップデート VocalGzzio v8.1.0 公開中（2026年12月22日）**
+> - **📼 新搭載『SYNCROOM オケ馴染みテープ接着 ＆ OBS多人数合算不割 -3.5 dBTP 安全天井』（追加遅延 `0.00 ms` / L1常駐256B維持）**：「カラオケ2mix伴奏から声だけ浮く・お風呂場っぽくなる」「OBSでカラオケ伴奏や3〜5人のSYNCROOMボーカルを足し算するとサビで合計 `0 dBFS` を超えて配信がバリッと割れる」2大悩みを0.00msで同時解決！有理パデ・アナログテープ接着（`u/(1+0.24u^2)`）＋240〜420Hz伴奏衝突整理＋5.1kHz以上デジタル硬さ吸収＋歌唱中 `-5.0 dB` アビーロード式残響ダッキングに加え、出力天井を **`-3.5 dBTP`** へ自動確保！**新プリセット `MIX 10｜オケ馴染み＆OBS`**（全88種）で1クリック起動！
+> - **📊 完全実測スタジオ計器 ＆ AI装飾ゼロの精密ハードウェア意匠**：無音待機中のダミースペクトラム・ダミー出力LED点灯・固定LUFS表示を全面撤廃！無音時は完全静寂（`-∞ LUFS / -∞ dBTP / 0点灯`）、声を出した瞬間に52帯域倍音スペクトラムと34段L/RマスタリングLEDが実音声のみに忠実応答。
+> - **🧭 『🎚 14ノブ』を含む全5画面『真・統一5画面ナビゲーション』＆ ★かんたん『6大ボーカルシーン直通デッキ』**：**`[🎛 メイン] [★ かんたん] [🌸 ゆるふわ] [🎚 14ノブ] [🔧 詳細調整]`** の全5画面すべてに統一5タブバーを搭載！
+> - **🌸 『ゆるふわ』100%パステル調和 ＆ ⚡ 歌唱中『Dirty-Rect 精密差分再描画』超軽量化**：昼パティスリー画面を温かい苺ミルクガラス配色へ全面統一し、歌唱中の30Hz更新を動く計器3領域のみへ限定！
+> - **🕰️ 歴代全36世代タイムマシン（`v1.0.0`〜`v8.1.0`・12×3完全対称グリッド）完全UI保持 ＆ 🌐 世界10言語ネイティブ対応**！
+> - 製品版（**2,500円・税込買い切り／Win版＋Mac版同梱／購入済みの方はBOOTH購入履歴から0円無償アップデート可**）および無料体験版（**0円**）は [BOOTH商品ページ](https://gzzio.booth.pm/items/8764003) または [GitHub Releases（無料体験版）](https://github.com/gzzio1989/VocalGzzio/releases/tag/v8.1.0) から入手できます。
 
 [BOOTH（製品版 2,500円・無料体験版 0円）](https://gzzio.booth.pm/items/8764003) · [特設サイト＆実声ビフォーアフター動画](https://gzzio1989.github.io/apps/vocalgzzio/) · [歌ってみた・SYNCROOM MIXレシピ解説](https://gzzio1989.github.io/apps/vocalgzzio/guide-utattemita-mix-recipes.html) · [使い方・OBS連携](https://gzzio1989.github.io/apps/vocalgzzio/manual.html) · [Mac版の導入手順](https://gzzio1989.github.io/apps/vocalgzzio/mac-install.html) · [English / Global Guide](https://gzzio1989.github.io/apps/vocalgzzio/en.html)
 
 ---
 
-## 🎸 リファレンス名盤MIX 9選（★特別版BNモード＆防音室/高音鎮静収録・全87種プリセット）
+## 🎸 リファレンス名盤MIX 10選（★特別版BNモード＆オケ馴染みOBS不割収録・全88種プリセット）
 
 | 番号 | 収録プリセット名 | 音響レシピと最適な用途 |
 | :--- | :--- | :--- |
@@ -34,7 +33,8 @@
 | **MIX 06** | **SYNCROOM 合奏ゼロ遅延＆無事故ガード** | **追加遅延0.00ms固定**・2.85kHzバンド抜け・**吹かれ遮断＆イヤモニ音程明瞭**・**夜・小声フルボイス**・**ハウリング遮断(-18dB)**・**MC自動ドライ**・サビ **`-1.0 dBTP` 天井ガード**を一括起動 |
 | **MIX 07** | **★特別版 BNモード（冬バラード落ちサビ〜開放）** | **`BnWinterClimaxEngine` (0.00ms)** 起動！落ちサビの30cm微熱チェスト＆生息ブレス浮上、高音泣きミックス倍音ブリッジ(`1.35kHz`)＆喉締めベルベット吸収(`3.56kHz`)、歌唱中ドライ直結→語尾 **`50/58ms` 冬ホール開花** を1クリック再現 |
 | **MIX 08** | **SYNCROOM デュエット分離＆スマホ歌枠明瞭** | **`kGuardDuetSnapPhone` (0.00ms)** 起動！P2P合奏の語頭遅れを解消する非歯擦・子音リズムスナップ、2人の声被りを解消する `420Hz` 分離ポケット、スマホ小型スピーカーでも低音が太く聴こえる `2f0/3f0` 倍音翻訳を一括起動 |
-| **MIX 09** | **SYNCROOM 防音室浄化＆サビ高音刺さりゼロ歌枠** | **新搭載 `kGuardBoothDeboxBeltSilk` (0.00ms)** 起動！だんぼっち・OTODASU等の `580Hz` 箱鳴り・密閉こもりを動的引き算で浄化し、サビ高音の `3kHz` 耳刺さりをシルク鎮静＆のけぞり声痩せを自動補正 |
+| **MIX 09** | **SYNCROOM 防音室浄化＆サビ高音刺さりゼロ歌枠** | **`kGuardBoothDeboxBeltSilk` (0.00ms)** 起動！だんぼっち・OTODASU等の `580Hz` 箱鳴り・密閉こもりを動的引き算で浄化し、サビ高音の `3kHz` 耳刺さりをシルク鎮静＆のけぞり声痩せを自動補正 |
+| **MIX 10** | **SYNCROOM オケ馴染みテープ接着＆OBS合算不割 (-3.5dBTP)** | **新搭載 `kGuardOkeGlueObsHeadroom` (0.00ms)** 起動！市販2mix伴奏から声だけ浮く硬さをアナログテープ接着＋歌唱中残響ダッキングで密着させ、OBS多人数合奏・歌枠合算でも絶対割れない **`-3.5 dBTP`** 安全天井を自動確保 |
 
 ![日本の四季パノラマUI 4選](https://gzzio1989.github.io/apps/vocalgzzio/assets/four-seasons-v6.9.0.png?v=v690)
 
@@ -48,7 +48,7 @@
 
 | 機能・項目 | 無料体験版（0円） | 製品版（2,500円・税込買い切り） |
 | :--- | :--- | :--- |
-| **音声エンジン・名盤MIX 9選・全87種プリセット・全33世代再現・v6.9.0全機能** | ○ すべて製品版と同じ | **◎ すべて制限なし** |
+| **音声エンジン・名盤MIX 10選・全88種プリセット・全36世代再現・v8.1.0全機能** | ○ すべて製品版と同じ | **◎ すべて制限なし** |
 | **連続使用時の試聴制限** | 60秒ごとに約0.6秒だけ音量が低下 | **◎ 音量低下なし（何時間の歌枠配信・録音でも途切れず使用可能）** |
 | **設定・ノイズ学習・お気に入りテーマの自動保存＆読込（A/B比較）** | ×（終了すると初期状態へリセット） | **◎ 完全対応（毎回起動0秒でいつもの自分の声で歌える）** |
 | **商用利用・収益化配信・動画投稿・OS対応** | 機材相性・音質確認用（公開・配信利用不可） | **◎ 収益化配信・スパチャ歌枠・案件・歌ってみた投稿・同人販売すべて自由（報告・クレジット不要）／Win＆Mac同梱（PC3台まで・無償アップデート対象）** |

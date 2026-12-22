@@ -698,6 +698,16 @@ inline void drawVocalAcousticStage (juce::Graphics& g, juce::Rectangle<float> bo
                        - 2.2f * std::exp (-0.5f * (dBelt * dBelt) / (0.52f * 0.52f))
                        + 2.0f * std::exp (-0.5f * (dAir * dAir) / (0.72f * 0.72f));
         }
+        else if (p.guardMode == 7)
+        {
+            // v8.1.0 オケ馴染みテープ接着＆OBS不割 (-3.5 dBTP)：320 Hz オケ衝突ポケット整理 (-1.9 dB) ＋ 1.4 kHz テープ接着コア (+1.5 dB) ＋ 7.5 kHz シャリつきベルベット吸収 (-1.4 dB)
+            const float dGlueMud  = std::log2 (hz / 320.0f);
+            const float dGlueCore = std::log2 (hz / 1400.0f);
+            const float dFizz     = std::log2 (hz / 7500.0f);
+            syncDelta += -1.9f * std::exp (-0.5f * (dGlueMud * dGlueMud) / (0.50f * 0.50f))
+                       + 1.5f * std::exp (-0.5f * (dGlueCore * dGlueCore) / (0.64f * 0.64f))
+                       - 1.4f * std::exp (-0.5f * (dFizz * dFizz) / (0.68f * 0.68f));
+        }
         if (p.howlActive && p.howlNotchHz >= 650.0f)
         {
             const float dHowl = std::log2 (hz / p.howlNotchHz);
@@ -779,25 +789,29 @@ inline void drawVocalAcousticStage (juce::Graphics& g, juce::Rectangle<float> bo
                                                  juce::Colours::transparentBlack, (pktX0 + pktX1) * 0.5f, plot.getBottom(), false));
         g.fillRoundedRectangle (pktX0, plot.getY() + 2.0f, pktX1 - pktX0, plot.getHeight() - 4.0f, 6.0f);
 
-        const float ceilY = dbToY (8.2f);
-        g.setColour (juce::Colour (0xfff59e0b).withAlpha (0.62f));
+        const bool obsSafe7 = (p.guardMode == 7);
+        const float ceilY = dbToY (obsSafe7 ? 6.4f : 8.2f);
+        g.setColour ((obsSafe7 ? juce::Colour (0xff38bdf8) : juce::Colour (0xfff59e0b)).withAlpha (0.66f));
         for (float dx = plot.getX(); dx < plot.getRight() - 8.0f; dx += 10.0f)
             g.drawHorizontalLine (juce::roundToInt (ceilY), dx, juce::jmin (plot.getRight(), dx + 6.0f));
 
-        const float guardX = p.bnModeOn ? (plot.getX() + 358.0f) : (plot.getRight() - 268.0f);
-        const juce::Rectangle<float> guardTag (guardX, plot.getY() + 4.0f, 264.0f, 19.0f);
+        const float guardX = p.bnModeOn ? (plot.getX() + 358.0f) : (plot.getRight() - 284.0f);
+        const juce::Rectangle<float> guardTag (guardX, plot.getY() + 4.0f, 280.0f, 19.0f);
         g.setColour ((isPastelDay ? juce::Colour (0xfffff8ee) : juce::Colour (0xff090e18)).withAlpha (0.94f));
         g.fillRoundedRectangle (guardTag, 4.0f);
         if (isPastelDay)
         {
-            g.setColour (juce::Colour (0xffe09f3e));
+            g.setColour (obsSafe7 ? juce::Colour (0xff0284c7) : juce::Colour (0xffe09f3e));
             g.drawRoundedRectangle (guardTag.reduced (0.4f), 4.0f, 1.0f);
         }
-        g.setColour (isPastelDay ? juce::Colour (0xff8c4a08) : juce::Colour (0xfffbbf24));
+        g.setColour (isPastelDay ? (obsSafe7 ? juce::Colour (0xff075985) : juce::Colour (0xff8c4a08))
+                                 : (obsSafe7 ? juce::Colour (0xff7dd3fc) : juce::Colour (0xfffbbf24)));
         g.setFont (hudSmallFont);
-        const juce::String guardLbl = p.english
-            ? juce::String::fromUTF8 ("0.0ms SYNCROOM  ·  -1.0 dBTP GUARD")
-            : juce::String::fromUTF8 ("SYNCROOM 0.0ms  ·  -1.0 dBTP サビ不割ガード");
+        const juce::String guardLbl = obsSafe7
+            ? (p.english ? juce::String::fromUTF8 ("0.0ms MIX GLUE  ·  -3.5 dBTP OBS SAFE")
+                         : juce::String::fromUTF8 ("SYNCROOM 0.0ms · -3.5 dBTP OBS合算不割"))
+            : (p.english ? juce::String::fromUTF8 ("0.0ms SYNCROOM  ·  -1.0 dBTP GUARD")
+                         : juce::String::fromUTF8 ("SYNCROOM 0.0ms  ·  -1.0 dBTP サビ不割ガード"));
         g.drawText (guardLbl, guardTag.toNearestInt().reduced (4, 0), juce::Justification::centredRight, false);
     }
     if (p.bnModeOn)
@@ -1054,8 +1068,9 @@ inline void drawVocalAcousticStage (juce::Graphics& g, juce::Rectangle<float> bo
             {
                 // v6.4.0..v6.8.0: ③ [ ハウリング＆音漏れ防御 / 合奏超タイト / 夜・小声フルボイス / 吹かれ防御＆音程明瞭 / デュエット＆スマホ明瞭 / 防音室浄化＆高音鎮静 ] カプセル
                 const juce::Rectangle<float> gdPill (mcPill.getRight() + 5.0f, hudBar.getY() + 6.0f, 156.0f, 22.0f);
-                const bool gdEffective = (p.guardMode >= 2 && p.guardMode <= 6) || (p.guardMode == 1 && p.syncroomOn);
+                const bool gdEffective = (p.guardMode >= 2 && p.guardMode <= 7) || (p.guardMode == 1 && p.syncroomOn);
                 const juce::Colour gdCol = p.howlActive      ? (isCud ? juce::Colour (0xffd55e00) : juce::Colour (0xfff43f5e))
+                                         : (p.guardMode == 7) ? (isCud ? juce::Colour (0xffe69f00) : (isPastelDay ? juce::Colour (0xffb45309) : juce::Colour (0xfffbbf24)))
                                          : (p.guardMode == 6) ? (isCud ? juce::Colour (0xffcc79a7) : (isPastelDay ? juce::Colour (0xffb83280) : juce::Colour (0xffe879f9)))
                                          : (p.guardMode == 5) ? (isCud ? juce::Colour (0xfff0e442) : (isPastelDay ? juce::Colour (0xff158f63) : juce::Colour (0xff34d399)))
                                          : (p.guardMode == 4) ? (isCud ? juce::Colour (0xff56b4e9) : (isPastelDay ? juce::Colour (0xff0d8a7e) : juce::Colour (0xff2dd4bf)))
@@ -1075,6 +1090,8 @@ inline void drawVocalAcousticStage (juce::Graphics& g, juce::Rectangle<float> bo
                 if (p.howlActive)
                     gdTxt = (p.english ? "HOWL CUT " : juce::String::fromUTF8 ("ハウリング遮断 "))
                           + juce::String (juce::roundToInt (p.howlNotchHz)) + "Hz";
+                else if (p.guardMode == 7)
+                    gdTxt = p.english ? "OKE GLUE & OBS SAFE" : juce::String::fromUTF8 ("オケ馴染み＆OBS不割");
                 else if (p.guardMode == 6)
                     gdTxt = p.english ? "BOOTH DE-BOX & SILK" : juce::String::fromUTF8 ("防音室浄化＆高音鎮静");
                 else if (p.guardMode == 5)

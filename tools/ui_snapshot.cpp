@@ -268,6 +268,13 @@ int main (int argc, char** argv)
                 processor.setSyncroomGuardMode (6);
                 processor.setBnSpecialMode (true);
             }
+            else if (srFlag == 10)
+            {
+                processor.setSyncroomLiveMode (true);
+                processor.setAutoMcMode (1);
+                processor.setSyncroomGuardMode (7);
+                processor.setBnSpecialMode (false);
+            }
             else
             {
                 processor.setSyncroomLiveMode (true);

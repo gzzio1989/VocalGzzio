@@ -53,17 +53,19 @@ int main()
     // [1] バージョン 8.0.0・全35世代タイムマシン・初期ワウ廃止（既定＝空間リバーブ slot 2）監査
     // =========================================================================
     {
-        check (juce::String (JucePlugin_VersionString) == "8.0.0",
-               "v8.0.0 JucePlugin_VersionString is strictly 8.0.0");
-        check (VocalGzzioContent::kLegacyVersionCount == 35,
-               "v8.0.0 Exposes all 35 generations (v1.0.0 .. v8.0.0)");
-        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (0).verTag) == "v8.0.0"
-               && VocalGzzioContent::getLegacyVersionSpec (0).era == 800
-               && juce::String (VocalGzzioContent::getLegacyVersionSpec (1).verTag) == "v7.0.0"
-               && VocalGzzioContent::getLegacyVersionSpec (1).era == 700
-               && juce::String (VocalGzzioContent::getLegacyVersionSpec (34).verTag) == "v1.0.0"
-               && VocalGzzioContent::getLegacyVersionSpec (34).era == 100,
-               "v8.0.0 Catalog slots preserve v8.0.0 (0), v7.0.0 (1), and v1.0.0 (34)");
+        check (juce::String (JucePlugin_VersionString) == "8.1.0",
+               "v8.1.0 JucePlugin_VersionString is strictly 8.1.0");
+        check (VocalGzzioContent::kLegacyVersionCount == 36,
+               "v8.1.0 Exposes all 36 generations (v1.0.0 .. v8.1.0)");
+        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (0).verTag) == "v8.1.0"
+               && VocalGzzioContent::getLegacyVersionSpec (0).era == 810
+               && juce::String (VocalGzzioContent::getLegacyVersionSpec (1).verTag) == "v8.0.0"
+               && VocalGzzioContent::getLegacyVersionSpec (1).era == 800
+               && juce::String (VocalGzzioContent::getLegacyVersionSpec (2).verTag) == "v7.0.0"
+               && VocalGzzioContent::getLegacyVersionSpec (2).era == 700
+               && juce::String (VocalGzzioContent::getLegacyVersionSpec (35).verTag) == "v1.0.0"
+               && VocalGzzioContent::getLegacyVersionSpec (35).era == 100,
+               "v8.1.0 Catalog slots preserve v8.1.0 (0), v8.0.0 (1), v7.0.0 (2), and v1.0.0 (35)");
 
         VocalGzzioProcessor proc;
         check (proc.getPadTargetSlot() == 2 && proc.getPadWahAmount() == 0.0f,

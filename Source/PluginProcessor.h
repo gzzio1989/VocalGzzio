@@ -1061,7 +1061,7 @@ public:
 
     //== 🕰️ 歴代バージョン呼び出し（世代タイムマシン）＆ 世代別省負荷エコゲート ==
     // id: 0 = v8.0.0 Grand Studio Overhaul 最新版, 1..34 = 歴代全35世代（v1.0.0〜v7.0.0）
-    // era: 100(v1.0.0) .. 610(v6.1.1), 620(v6.2.0), 630(v6.3.0), 640(v6.4.0), 650(v6.5.0), 660(v6.6.0), 670(v6.7.0), 680(v6.8.0), 690(v6.9.0), 700(v7.0.0), 800(v8.0.0)
+    // era: 100(v1.0.0) .. 610(v6.1.1), 620(v6.2.0), 630(v6.3.0), 640(v6.4.0), 650(v6.5.0), 660(v6.6.0), 670(v6.7.0), 680(v6.8.0), 690(v6.9.0), 700(v7.0.0), 800(v8.0.0), 810(v8.1.0)
     int   getLegacyVersionId() const noexcept  { return legacyVersionId.load (std::memory_order_relaxed); }
     int   getLegacyVersionEra() const noexcept { return legacyVersionEra.load (std::memory_order_relaxed); }
     // UI表示専用: Eco-GateのON/OFFに関わらず、過去バージョン選択中は常にその世代の本物のUIレイアウト・配色・ツマミを維持する
@@ -1069,12 +1069,12 @@ public:
     {
         return (legacyVersionId.load (std::memory_order_relaxed) > 0)
                    ? legacyVersionEra.load (std::memory_order_relaxed)
-                   : 800;
+                   : 810;
     }
     void  setLegacyVersionState (int id, int era)
     {
-        const int clampedId  = juce::jlimit (0, 34, id);
-        const int clampedEra = (clampedId == 0) ? 800 : juce::jlimit (100, 800, era);
+        const int clampedId  = juce::jlimit (0, 35, id);
+        const int clampedEra = (clampedId == 0) ? 810 : juce::jlimit (100, 810, era);
         legacyVersionId.store (clampedId, std::memory_order_relaxed);
         legacyVersionEra.store (clampedEra, std::memory_order_relaxed);
         markStateDirty();
@@ -1220,10 +1220,10 @@ public:
     int   getSyncroomGuardMode() const noexcept   { return syncroomGuardMode.load (std::memory_order_relaxed); }
     void  setSyncroomGuardMode (int mode) noexcept
     {
-        syncroomGuardMode.store (juce::jlimit (0, 6, mode), std::memory_order_relaxed);
+        syncroomGuardMode.store (juce::jlimit (0, 7, mode), std::memory_order_relaxed);
         markStateDirty();
     }
-    void  cycleSyncroomGuardMode() noexcept       { setSyncroomGuardMode ((getSyncroomGuardMode() + 1) % 7); }
+    void  cycleSyncroomGuardMode() noexcept       { setSyncroomGuardMode ((getSyncroomGuardMode() + 1) % 8); }
     float getSyncroomRiderDb() const noexcept     { return meterSyncroomRiderDb.load (std::memory_order_relaxed); }
     float getSyncroomGuardGrDb() const noexcept   { return meterSyncroomGuardGrDb.load (std::memory_order_relaxed); }
     float getSyncroomReverbScale() const noexcept { return meterSyncroomRevScale.load (std::memory_order_relaxed); }
@@ -1235,6 +1235,7 @@ public:
     float getSyncroomGaspTameDb() const noexcept  { return meterSyncroomGaspDb.load (std::memory_order_relaxed); }
     float getSyncroomSnapLiftDb() const noexcept  { return meterSyncroomSnapDb.load (std::memory_order_relaxed); }
     float getSyncroomBoothSilkCutDb() const noexcept { return meterSyncroomBoothSilkDb.load (std::memory_order_relaxed); }
+    float getSyncroomOkeGlueDb() const noexcept   { return meterSyncroomOkeGlueDb.load (std::memory_order_relaxed); }
     bool  isAutoMcTalkActive() const noexcept     { return meterAutoMcTalkActive.load (std::memory_order_relaxed); }
     bool  isSyncroomHowlGuardActive() const noexcept { return meterSyncroomHowlActive.load (std::memory_order_relaxed); }
 
@@ -2091,7 +2092,7 @@ private:
 
     // ---- 🕰️ 歴代バージョン呼び出し（世代タイムマシン）＆ 世代別省負荷エコゲート ----
     std::atomic<int>   legacyVersionId    { 0 };
-    std::atomic<int>   legacyVersionEra   { 800 };
+    std::atomic<int>   legacyVersionEra   { 810 };
     std::atomic<bool>  legacyEcoGate      { true };
 
     // ---- v5.0.0 柱④：サビ1クリック華やか演出（Chorus Boost） ----
@@ -2418,6 +2419,7 @@ private:
     std::atomic<float>                                meterSyncroomGaspDb { 0.0f };
     std::atomic<float>                                meterSyncroomSnapDb { 0.0f };
     std::atomic<float>                                meterSyncroomBoothSilkDb { 0.0f };
+    std::atomic<float>                                meterSyncroomOkeGlueDb { 0.0f };
     std::atomic<bool>                                 meterAutoMcTalkActive { false };
     std::atomic<bool>                                 meterSyncroomHowlActive { false };
 

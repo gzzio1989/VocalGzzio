@@ -202,7 +202,18 @@ inline constexpr ReferenceMixPresetDef kRefMixPresets[] =
       38.0f, 46.0f, 9.0f, 118.0f, 42.0f, 20.0f, 28.0f,
       2, 15.0f, 36.0f, 48.0f,
       46.0f, 38.0f, 24.0f, 16.0f, 22.0f, 24.0f, 36.0f,
-      42.0f, 62.0f, 66.0f, 24.0f, true, false, 0.0f, 2, true, false, 6 }
+      42.0f, 62.0f, 66.0f, 24.0f, true, false, 0.0f, 2, true, false, 6 },
+
+    { "10 オケ馴染み＆OBS", "10 Mix Glue & OBS",
+      "MIX 10｜SYNCROOM オケ馴染みテープ接着＆OBS合算不割 (-3.5dBTP 配信安全ヘッドルーム)",
+      "MIX 10 | SYNCROOM 0.0ms Abbey-Road Oke-Glue Tape Cohesion & OBS -3.5dBTP Broadcast Safe Ceiling",
+      "カラオケ伴奏や合奏オケから声だけペタッと浮く現象を0.00msアナログテープ接着＆歌唱中アビーロード残響ダッキングで解消し、さらにOBSやSYNCROOM多人数合算でも絶対に赤点灯・音割れしない-3.5dBTP安全天井を一括起動します。",
+      "Zero-latency 0.00ms vocal-to-backing cohesion: analog tape crest glue + Abbey-Road active-phrase reverb ducking seats your voice naturally inside stereo karaoke/band mixes while locking a -3.5 dBTP safe ceiling against OBS/SYNCROOM sum clipping.",
+      104.0f, -3.2f, -2.0f, 2.6f, 2.8f, 22.0f,
+      36.0f, 46.0f, 10.0f, 132.0f, 42.0f, 20.0f, 26.0f,
+      2, 16.0f, 38.0f, 44.0f,
+      42.0f, 44.0f, 22.0f, 16.0f, 22.0f, 20.0f, 34.0f,
+      56.0f, 58.0f, 60.0f, 26.0f, true, false, 0.0f, 2, true, false, 7 }
 };
 inline constexpr int kNumRefMixPresets = (int) (sizeof (kRefMixPresets) / sizeof (kRefMixPresets[0]));
 
