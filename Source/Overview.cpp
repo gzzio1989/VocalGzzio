@@ -1399,7 +1399,7 @@ void VocalGzzioContent::initialiseOverview()
             }
         });
         finishPresetIndex = index;
-        processor.apvts.state.setProperty ("finish_preset", index, nullptr);
+        processor.setUiStateProperty ("finish_preset", index);
         if (! gz::isTestDataIsolated())
         {
             const bool isSpeech = (index == 4);
@@ -1411,7 +1411,7 @@ void VocalGzzioContent::initialiseOverview()
         overviewHint = juce::String::fromUTF8 (language->english ? gzzio::kFinishPresets[index].descEn : gzzio::kFinishPresets[index].desc);
         repaint();
     };
-    finishPresetIndex = (int) processor.apvts.state.getProperty ("finish_preset", -1);
+    finishPresetIndex = (int) processor.getUiStateProperty ("finish_preset", -1);
     for (auto* button : { &overviewDetails, &overviewReturn, &overviewPitch, &reverbPower, &overviewOutputTrim })
         styleButton (*button);
     overviewDetails.setComponentID ("openDetails");
@@ -1450,7 +1450,7 @@ void VocalGzzioContent::initialiseOverview()
         pathRail.focusBtn.setToggleState (true, juce::dontSendNotification);
         focusModule = gz::ModuleChain::Henshin;
         pathRail.setSelected (focusModule);
-        processor.apvts.state.setProperty ("ui_focus_mod", focusModule, nullptr);
+        processor.setUiStateProperty ("ui_focus_mod", focusModule);
         focusTipText = {};
         setOverview (false);
     };
@@ -1476,7 +1476,7 @@ void VocalGzzioContent::initialiseOverview()
             pathRail.focusBtn.setToggleState (true, juce::dontSendNotification);
             focusModule = (i == 0 ? gz::ModuleChain::Souji : i == 1 ? gz::ModuleChain::Neiro : gz::ModuleChain::Hirogari);
             pathRail.setSelected (focusModule);
-            processor.apvts.state.setProperty ("ui_focus_mod", focusModule, nullptr);
+            processor.setUiStateProperty ("ui_focus_mod", focusModule);
             focusTipText = {};
             setOverview (false);
         };
@@ -7586,7 +7586,7 @@ void VocalGzzioContent::applyReferenceMixPresetByIndex (int refIdx, bool showToa
     if (rm.syncroomOn)
         processor.setSyncroomGuardMode (rm.syncGuardMode);
     processor.setBnSpecialMode (rm.bnModeOn);
-    processor.apvts.state.setProperty ("ui_ref_mix_preset", refIdx + 1, nullptr);
+    processor.setUiStateProperty ("ui_ref_mix_preset", refIdx + 1);
     vividActiveRefMix = refIdx;
     vividActiveScene  = (refIdx == 1) ? 1 : 0;
     vividCoolWarmPos  = juce::jlimit (0.0f, 1.0f, 0.50f + (rm.warmth - 18.0f) * 0.011f - (rm.silk - 54.0f) * 0.005f);
@@ -9965,7 +9965,8 @@ bool VocalGzzioContent::handleVividHeroWheel (juce::Point<int> pt, float deltaNo
 //   - 気に入ったプリセットをクリック（左クリック＝選択＆決定、右クリックまたは📌連続比較ON＝開いたまま試聴）で適用
 //   - 上部タブで「★全体仕上がり(6種)」「①声質・発声・悩み(20種)」「②マイク・環境(20種)」「③曲調・ジャンル(20種)」「🎭キャラ声(6種)」を自在に横断可能
 //==============================================================================
-class PresetPalettePopup : public juce::Component
+class PresetPalettePopup : public juce::Component,
+                           public EditorPopupLifecycleHook
 {
 public:
     struct RecipeBar
@@ -10051,6 +10052,7 @@ public:
 
     PresetPalettePopup (VocalGzzioContent& ownerContent, int initialTab, bool keepOpenByDefault)
         : owner (ownerContent),
+          safeOwner (&ownerContent),
           language (ownerContent.language),
           activeTab (juce::jlimit (0, 4, initialTab)),
           keepOpen (keepOpenByDefault)
@@ -10062,15 +10064,27 @@ public:
 
     ~PresetPalettePopup() override
     {
-        owner.finishPresetBox.hidePopup();
-        owner.voiceBox.hidePopup();
-        owner.micBox.hidePopup();
-        owner.eqPresetBox.hidePopup();
-        owner.charBox.hidePopup();
+        // v8.2.1: ModalComponentManager の次フレーム非同期破棄では owner (VocalGzzioContent) が既に解放済みのため、
+        // detachBeforeEditorDestroyed() 実行後または safeOwner 消滅後は解放済み owner を絶対参照しない！
+        if (! detached && safeOwner != nullptr)
+        {
+            safeOwner->finishPresetBox.hidePopup();
+            safeOwner->voiceBox.hidePopup();
+            safeOwner->micBox.hidePopup();
+            safeOwner->eqPresetBox.hidePopup();
+            safeOwner->charBox.hidePopup();
+        }
+    }
+
+    void detachBeforeEditorDestroyed() noexcept override
+    {
+        detached = true;
     }
 
     void switchTab (int newTab)
     {
+        if (detached || safeOwner == nullptr)
+            return;
         newTab = juce::jlimit (0, 4, newTab);
         if (activeTab == newTab && ! cardSlots.empty())
             return;
@@ -10658,6 +10672,8 @@ public:
 
     void mouseDown (const juce::MouseEvent& e) override
     {
+        if (detached || safeOwner == nullptr)
+            return;
         const auto pt = e.getPosition();
 
         if (closeRect.expanded (2, 4).contains (pt))
@@ -10677,9 +10693,9 @@ public:
             owner.voiceBox.setSelectedId (0, juce::dontSendNotification);
             owner.micBox.setSelectedId (0, juce::dontSendNotification);
             owner.eqPresetBox.setSelectedId (0, juce::dontSendNotification);
-            owner.processor.apvts.state.setProperty ("ui_voice_preset", 0, nullptr);
-            owner.processor.apvts.state.setProperty ("ui_mic_preset",   0, nullptr);
-            owner.processor.apvts.state.setProperty ("ui_eq_preset",    0, nullptr);
+            owner.processor.setUiStateProperty ("ui_voice_preset", 0);
+            owner.processor.setUiStateProperty ("ui_mic_preset",   0);
+            owner.processor.setUiStateProperty ("ui_eq_preset",    0);
             owner.overviewHint = language->T ("【3軸プリセット選択クリア】①声質・②マイク・③曲調の選択表示をクリアしました。",
                                               "[3-Axis Selection Cleared] Cleared Voice, Mic, and Genre preset selections.");
             owner.repaint();
@@ -11117,6 +11133,8 @@ public:
 
 private:
     VocalGzzioContent& owner;
+    juce::Component::SafePointer<VocalGzzioContent> safeOwner;
+    bool detached { false };
     std::shared_ptr<tip::Language> language;
     int activeTab { 0 };
     int hoveredIndex { -1 };
@@ -11165,7 +11183,7 @@ void VocalGzzioContent::openPresetPalette (int initialTab, juce::Rectangle<int> 
     const juce::Rectangle<int> anchor = isOverview()
         ? juce::Rectangle<int> (getWidth() / 2 - 2, 108, 4, 2)
         : localAnchorBounds;
-    auto& box = juce::CallOutBox::launchAsynchronously (std::move (panel), anchor, this);
+    auto& box = launchManagedCallOut (std::move (panel), anchor);
     box.setArrowSize (0.0f);
     box.updatePosition (anchor, { 0, 106, getWidth(), getHeight() - 106 });
 }

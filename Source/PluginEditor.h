@@ -684,15 +684,7 @@ public:
     //   参照がプラグインの寿命を超えて残り、DAW終了時のモジュール解放中
     //   (Windowsのローダーロック下)にフォントの解放処理が走って止まっていた。
     //   最後のLookAndFeelが消えた時点で必ず手放す。
-    ~GzzioLnF() override
-    {
-        if (--s_instances <= 0)
-        {
-            s_kawaiiFace = nullptr;
-            s_useKawaii  = false;
-            s_knobStyle  = 0;
-        }
-    }
+    ~GzzioLnF() override;
 
 
     // v1.9.0: 以前はコンストラクタで一度だけ色を入れていたため、テーマを
@@ -3531,16 +3523,38 @@ private:
     static float s_juicePhase;                 // juice bubble/wobble animation phase
 };
 
+// v8.2.1: Cubase等のVST3でポップアップ(CallOutBox)を開いたままプラグイン窓閉鎖・削除した際、
+// ModalComponentManager の次フレーム非同期破棄より前に同期デタッチして解放後アクセス(0xC0000005)を根絶するフック。
+struct EditorPopupLifecycleHook
+{
+    virtual ~EditorPopupLifecycleHook() = default;
+    virtual void detachBeforeEditorDestroyed() noexcept = 0;
+};
+
 //==============================================================================
 // Pitch stability view + meters. Analysis only; audio is never delayed.
 // The centrepiece is a scrolling pitch-history graph: instead of a fast-moving
 // needle, it plots the last few seconds of cents-error so the singer can SEE
 // whether they are holding pitch steadily. Green centre band = in tune.
-class VocalTuner : public juce::Component, private juce::Timer
+class VocalTuner : public juce::Component,
+                   public EditorPopupLifecycleHook,
+                   private juce::Timer
 {
     std::shared_ptr<tip::Language> language;
 public:
     explicit VocalTuner (VocalGzzioProcessor& p, std::shared_ptr<tip::Language> language = std::make_shared<tip::Language>());
+
+    void detachBeforeEditorDestroyed() noexcept override
+    {
+        detachedFromProc = true;
+        stopTimer();
+        refPitchBox.onChange = nullptr;
+        tunerModeBox.onChange = nullptr;
+        guitarStringBox.onChange = nullptr;
+        railToggle.onClick = nullptr;
+        rangeButton.onClick = nullptr;
+        onRailChange = nullptr;
+    }
 
     void paint   (juce::Graphics&) override;
     void resized ()                override;
@@ -3557,6 +3571,7 @@ private:
     int controlHeight() const;
 
     VocalGzzioProcessor& proc;
+    bool                 detachedFromProc { false };
     std::vector<float>   buffer;
     std::vector<float>   analysisBuffer;
     juce::ComboBox       refPitchBox, tunerModeBox, guitarStringBox;
@@ -3649,7 +3664,7 @@ public:
     void stopRange()    { rangeChecking = false; repaint(); }
     bool isRangeChecking() const { return rangeChecking; }
     juce::String rangeResultText() const;
-    void setLiteMode (bool lite) { startTimerHz (lite ? 8 : 15); }
+    void setLiteMode (bool lite) { if (! detachedFromProc) startTimerHz (lite ? 8 : 15); }
 
 };
 
@@ -3749,6 +3764,7 @@ private:
     bool specQuiet { false };
 
     VocalGzzioProcessor& proc;
+    bool                 detachedFromProc { false };
     juce::Rectangle<float> plot;         // inner plotting area (set in paint)
     juce::Image gridImage;               // v1.5.0: cached static grid (rebuilt on resize or theme switch)
     int cachedGridTheme { -1 };
@@ -3988,6 +4004,7 @@ public:
 
     // 日本の四季（春霞の桜・紺碧の夏海・錦秋の紅葉・銀嶺の雪化粧）の高精細静止画マスター取得（初回のみデコード・実行時負荷ゼロ）
     static const juce::Image& getSeasonMasterImage (int seasonIndex);
+    static void releaseSharedImages() noexcept;
 
     int getActiveSeasonIndex() const noexcept
     {
@@ -5959,6 +5976,7 @@ private:
     MeterBar bar;                     // 不透明な子。親を描き直させない
 
     VocalGzzioProcessor& proc;
+    bool                 detachedFromProc { false };
     int   id { 0 };
     int   shown { 0 };          // 画面に出す番号-1（実際の順）
     int   moveDir { 0 };        // 0/-1/+1
@@ -6093,6 +6111,7 @@ private:
 private:
 
     VocalGzzioProcessor& proc;
+    bool                 detachedFromProc { false };
     std::array<int, gz::ModuleChain::Count> shownOrder { -1 };  // -1 = まだ決めていない
     juce::OwnedArray<ModuleCard> cards;
     // v3.1 §4 案A の固定カード。箱ではないので cards には入れない
@@ -6120,6 +6139,13 @@ class VocalGzzioContent : public juce::Component, private juce::Timer
     std::shared_ptr<tip::Language> language { std::make_shared<tip::Language>() };
 public:
     explicit VocalGzzioContent (VocalGzzioProcessor&);
+    ~VocalGzzioContent() override;
+
+    juce::Rectangle<int> toLocalCallOutAnchor (juce::Rectangle<int> screenOrLocalBounds,
+                                               juce::Rectangle<int> fallbackLocal = {}) const noexcept;
+    juce::CallOutBox& launchManagedCallOut (std::unique_ptr<juce::Component> panel,
+                                            juce::Rectangle<int> localAnchor);
+    void closeAllManagedCallOuts() noexcept;
 
     void paint (juce::Graphics&) override;
     void paintOverChildren (juce::Graphics&) override;   // cross hover name / lite note (on top)
@@ -6288,6 +6314,11 @@ public:
     void syncQuickAssistButtons() noexcept;
     std::shared_ptr<tip::Language> getLanguage() const noexcept { return language; }
 
+    void openRoutePopup (juce::Rectangle<int> anchorScreenBounds);
+    void openStreamOutPopup (juce::Rectangle<int> anchorScreenBounds);
+    void openStageStudioPopup (juce::Rectangle<int> anchorScreenBounds);
+    void openVoiceChangerPopup (juce::Rectangle<int> anchorScreenBounds);
+
 private:
     friend class PresetPalettePopup;
     friend class LegacyVersionPopup;
@@ -6300,11 +6331,7 @@ private:
     void refreshOverviewText();
     void updateOverviewState();
     void trimOverviewOutputLevel();
-    void openRoutePopup (juce::Rectangle<int> anchorScreenBounds);
-    void openStreamOutPopup (juce::Rectangle<int> anchorScreenBounds);
     void openStandaloneAudioSettings();
-    void openStageStudioPopup (juce::Rectangle<int> anchorScreenBounds);
-    void openVoiceChangerPopup (juce::Rectangle<int> anchorScreenBounds);
     void openIrSelectorMenu (juce::Rectangle<int> anchorScreenBounds);
     void openPresetMatrixMenu (juce::Rectangle<int> anchorScreenBounds);
     void openOverviewKeyPopup (juce::Rectangle<int> anchorScreenBounds);
@@ -6815,6 +6842,7 @@ public:
 private:
     float fontScale { 1.0f };
     bool  forceTimerTickInAudit { false };
+    std::vector<juce::Component::SafePointer<juce::CallOutBox>> activeCallOutBoxes;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VocalGzzioContent)
 };
@@ -6854,6 +6882,7 @@ private:
     void timerCallback() override;
 
     VocalGzzioProcessor& processor;
+    juce::ApplicationProperties appProps;     // v8.2.1: content/lnf より先に構築し最後に破棄して寿命逆転UAFを防止
     GzzioLnF             lnf;
     VocalGzzioContent    content;
     std::unique_ptr<juce::Component> miniBar;
@@ -6862,7 +6891,6 @@ private:
     float                savedNormalScale { 1.00f };
     bool                 prevHkM { false }, prevHkT { false }, prevHkS { false }, prevHkR { false }, prevHkV { false }, prevHkF9 { false };
     float                uiScale { 1.00f };   // 1280x790 fits 1080p at 100%
-    juce::ApplicationProperties appProps;     // remembers font/zoom across sessions
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VocalGzzioEditor)
 };

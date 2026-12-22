@@ -211,6 +211,36 @@ public:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
     juce::AudioProcessorValueTreeState apvts { *this, nullptr, "PARAMS", createParameterLayout() };
 
+    // v8.2.1 Cubase バックグラウンド自動保存 (IComponent::getState) ＆ UIスレッド間の ValueTree 排他アクセスAPI
+    void setUiStateProperty (const juce::Identifier& name, const juce::var& value)
+    {
+        const juce::ScopedLock sl (stateTreeLock);
+        apvts.state.setProperty (name, value, nullptr);
+    }
+    juce::var getUiStateProperty (const juce::Identifier& name, const juce::var& defaultValue = {}) const
+    {
+        const juce::ScopedLock sl (stateTreeLock);
+        return apvts.state.getProperty (name, defaultValue);
+    }
+    bool hasUiStateProperty (const juce::Identifier& name) const
+    {
+        const juce::ScopedLock sl (stateTreeLock);
+        return apvts.state.hasProperty (name);
+    }
+    juce::ValueTree copyApvtsStateThreadSafe()
+    {
+        const juce::ScopedLock sl (stateTreeLock);
+        return apvts.copyState();
+    }
+    void replaceApvtsStateThreadSafe (const juce::ValueTree& newState)
+    {
+        const juce::ScopedLock sl (stateTreeLock);
+        auto old = apvts.state;
+        old.removeListener (this);
+        apvts.replaceState (newState);
+        apvts.state.addListener (this);
+    }
+
     //== Tuner (analysis ring, read by editor timer) ==
     // 192 kHzでも95 msの観測窓を確保し、ギター6弦の低い音を測る。
     static constexpr int tunerSize = 32768;
@@ -372,13 +402,24 @@ public:
     // OBS へ送るための機能。プラグイン版はホストが配線するので使わない。
     bool isStandalone() const noexcept { return wrapperType == wrapperType_Standalone; }
     gz::StreamOut& getStreamOut() noexcept { return streamOut; }
-    juce::String getStreamDeviceWanted() const { return streamDevWanted; }
-    bool isStreamOutputWanted() const noexcept { return streamWanted; }
+    juce::String getStreamDeviceWanted() const
+    {
+        const juce::ScopedLock sl (stateTreeLock);
+        return streamDevWanted;
+    }
+    bool isStreamOutputWanted() const noexcept
+    {
+        const juce::ScopedLock sl (stateTreeLock);
+        return streamWanted;
+    }
     void setStreamOutput (bool on, const juce::String& deviceName)
     {
-        streamUserConfigured = true;
-        streamDevWanted = deviceName;
-        streamWanted    = on;
+        {
+            const juce::ScopedLock sl (stateTreeLock);
+            streamUserConfigured = true;
+            streamDevWanted      = deviceName;
+            streamWanted         = on;
+        }
         if (on && ! (standaloneVirtualLoopBlocked.load (std::memory_order_relaxed) && deviceName.containsIgnoreCase ("VocalGzzio")))
             streamOut.start (deviceName, currentSampleRate);
         else
@@ -389,10 +430,19 @@ public:
     {
         if (! isStandalone() || standaloneVirtualLoopBlocked.load (std::memory_order_relaxed)) return;
         gz::StreamOut::rescueWindowsDefaultSpeakerAndGetSampleRate();
-        if (streamUserConfigured && gz::StreamOut::isVirtualLoopbackName (streamDevWanted))
+        bool userCfg = false;
+        bool wanted  = false;
+        juce::String devWanted;
         {
-            if (streamWanted && ! streamOut.isRunning())
-                streamOut.start (streamDevWanted, currentSampleRate);
+            const juce::ScopedLock sl (stateTreeLock);
+            userCfg   = streamUserConfigured;
+            wanted    = streamWanted;
+            devWanted = streamDevWanted;
+        }
+        if (userCfg && gz::StreamOut::isVirtualLoopbackName (devWanted))
+        {
+            if (wanted && ! streamOut.isRunning())
+                streamOut.start (devWanted, currentSampleRate);
             return;
         }
         if (streamOut.isRunning() && gz::StreamOut::isVirtualLoopbackName (streamOut.getDeviceName()))
@@ -402,9 +452,12 @@ public:
             vgDev = streamOut.findPreferredVirtualDevice();
         if (vgDev.isNotEmpty())
         {
-            streamDevWanted = vgDev;
-            streamWanted    = true;
-            streamOut.start (streamDevWanted, currentSampleRate);
+            {
+                const juce::ScopedLock sl (stateTreeLock);
+                streamDevWanted = vgDev;
+                streamWanted    = true;
+            }
+            streamOut.start (vgDev, currentSampleRate);
         }
     }
     bool isStandaloneVirtualLoopBlocked() const noexcept { return standaloneVirtualLoopBlocked.load (std::memory_order_relaxed); }
@@ -1897,7 +1950,7 @@ private:
     bool revWasRunning = false;
 
     // ---- v1.4.0: auto-duck (wet of delay+reverb keyed by the vocal) ----
-    std::vector<float> duckGainBuf;
+    std::vector<float> duckGainBuf = std::vector<float> (8192, 1.0f);
     float duckEnv = 0.0f, duckGain = 1.0f;
     float duckEnvAtk = 0.0f, duckEnvRel = 0.0f, duckAtk = 0.0f, duckRel = 0.0f;
 
@@ -1985,9 +2038,18 @@ private:
         stateDirty.store (true);
         lastDirtyMs.store (juce::Time::getMillisecondCounter());
     }
+    mutable juce::CriticalSection stateTreeLock;
+    std::shared_ptr<std::atomic<bool>> processorAliveFlag { std::make_shared<std::atomic<bool>> (true) };
+    static constexpr std::uint32_t kPendingResetExtended = 1u << 0;
+    static constexpr std::uint32_t kPendingResetReverb   = 1u << 1;
+    std::atomic<std::uint32_t> pendingAudioResetMask { 0u };
+    juce::SpinLock             dspProcessSpinLock;
+    void drainPendingAudioResetLocked() noexcept;
+    void requestOrRunAudioReset (std::uint32_t mask) noexcept;
+
     std::atomic<bool>         stateDirty  { false };
     std::atomic<juce::uint32> lastDirtyMs { 0 };
-    bool restoringState = false;   // message-thread guard: ignore dirty marks mid-restore
+    std::atomic<bool>         restoringState { false }; // thread-safe guard: ignore dirty marks mid-restore
     bool standaloneAutosaveChecked = false; // 単体起動版のみ前回状態を1度だけ復元するガード
     void* standaloneMutexHandle = nullptr;  // Windows インストーラ実行中検知用の名前付きMutexハンドル
 
@@ -2082,7 +2144,8 @@ private:
 
     // ---- v5.0.0 柱③：4種ライブSEポン出しパッド（0:拍手歓声 / 1:キラキラ / 2:ドラムロール / 3:チャイム）＋ 自作音源カスタムSE 4枠（4..7） ----
     juce::AudioBuffer<float> liveSeBufs[4];
-    std::array<bool, 4> liveSeBuilt       { false, false, false, false };
+    std::array<std::atomic<int>, 4> liveSeBuildState { 0, 0, 0, 0 }; // 0=未構築, 2=構築完了(RT読出可)
+    mutable juce::CriticalSection   liveSeBuildLock;
     std::shared_ptr<const juce::AudioBuffer<float>> customSeAudioBufs[kNumCustomSe];
     std::array<std::atomic<bool>, kNumCustomSe> customSeLoadedFlags { false, false, false, false };
     std::array<juce::String, kNumCustomSe> customSeTitles;

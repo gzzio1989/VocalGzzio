@@ -61,11 +61,11 @@ int main()
     // [1] バージョン 7.0.0 ＆ 歴代全34世代タイムマシン完全UIロック監査
     // =========================================================================
     {
-        check (juce::String (JucePlugin_VersionString) == "8.2.0",
-               "v8.1.1 JucePlugin_VersionString is strictly 8.1.1");
+        check (juce::String (JucePlugin_VersionString) == "8.2.1",
+               "v8.2.1 JucePlugin_VersionString is strictly 8.2.1");
         check (VocalGzzioContent::kLegacyVersionCount == 36,
-               "v8.1.1 Exposes all 36 generations (v1.0.0 .. v8.1.1)");
-        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (0).verTag) == "v8.2.0"
+               "v8.2.1 Exposes all 36 generations (v1.0.0 .. v8.2.1)");
+        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (0).verTag) == "v8.2.1"
                && VocalGzzioContent::getLegacyVersionSpec (0).era == 820
                && juce::String (VocalGzzioContent::getLegacyVersionSpec (1).verTag) == "v8.0.0"
                && VocalGzzioContent::getLegacyVersionSpec (1).era == 800

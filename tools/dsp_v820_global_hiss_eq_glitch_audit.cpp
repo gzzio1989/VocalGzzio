@@ -56,12 +56,12 @@ int main()
     juce::ScopedJuceInitialiser_GUI gui;
     std::printf ("=== VocalGzzio v8.2.0 Global 15-Lang, Zero-Hiss Onset, 20Hz Manual EQ & Input Glitch Guard Audit ===\n");
 
-    check (juce::String (JucePlugin_VersionString) == "8.2.0",
-           "v8.2.0 JucePlugin_VersionString is strictly 8.2.0");
+    check (juce::String (JucePlugin_VersionString) == "8.2.1",
+           "v8.2.1 JucePlugin_VersionString is strictly 8.2.1");
     check (VocalGzzioContent::kLegacyVersionCount == 36
-           && juce::String (VocalGzzioContent::getLegacyVersionSpec (0).verTag) == "v8.2.0"
+           && juce::String (VocalGzzioContent::getLegacyVersionSpec (0).verTag) == "v8.2.1"
            && VocalGzzioContent::getLegacyVersionSpec (0).era == 820,
-           "v8.2.0 Slot 0 is v8.2.0 (era=820) preserving symmetrical 36-era (12x3) Time Machine");
+           "v8.2.1 Slot 0 is v8.2.1 (era=820) preserving symmetrical 36-era (12x3) Time Machine");
 
     // -------------------------------------------------------------------------
     // [1] Speech-Onset Zero-Hiss Engine ("喋り始めサフサフ／ホワイトノイズ" 実測比較: era=800 vs era=820)

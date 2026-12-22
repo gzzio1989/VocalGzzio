@@ -68,11 +68,34 @@ int                 GzzioLnF::s_knobStyle = 0;
 float               GzzioLnF::s_juicePhase = 0.0f;
 std::atomic<int>    GzzioLnF::s_instances { 0 };
 
+namespace
+{
+    juce::Image s_seasonMasters[4];
+}
+
+GzzioLnF::~GzzioLnF()
+{
+    if (--s_instances <= 0)
+    {
+        s_kawaiiFace = nullptr;
+        s_useKawaii  = false;
+        s_knobStyle  = 0;
+        // v8.2.1: 最後のエディタ/LookAndFeel閉鎖時に季節マスター画像も確実に手放し、
+        // Cubase終了時のWindowsローダーロック下(DllMain)でのGDI+/WIC解放ハングを根絶する。
+        ThemePainter::releaseSharedImages();
+    }
+}
+
+void ThemePainter::releaseSharedImages() noexcept
+{
+    for (auto& img : s_seasonMasters)
+        img = juce::Image();
+}
+
 const juce::Image& ThemePainter::getSeasonMasterImage (int seasonIndex)
 {
-    static juce::Image s_masters[4];
     const int idx = juce::jlimit (0, 3, seasonIndex);
-    if (! s_masters[idx].isValid())
+    if (! s_seasonMasters[idx].isValid())
     {
         const void* data = nullptr;
         int size = 0;
@@ -84,9 +107,9 @@ const juce::Image& ThemePainter::getSeasonMasterImage (int seasonIndex)
             default: data = BinaryData::season_winter_jpg; size = BinaryData::season_winter_jpgSize; break;
         }
         if (data != nullptr && size > 0)
-            s_masters[idx] = juce::ImageFileFormat::loadFrom (data, (size_t) size);
+            s_seasonMasters[idx] = juce::ImageFileFormat::loadFrom (data, (size_t) size);
     }
-    return s_masters[idx];
+    return s_seasonMasters[idx];
 }
 
 //==============================================================================
@@ -229,8 +252,8 @@ VocalTuner::VocalTuner (VocalGzzioProcessor& p, std::shared_ptr<tip::Language> v
     gearSmall = makeGear (10.0f,  8, 2.6f, 0.0f);
 
     const int source = (int) proc.apvts.getRawParameterValue ("src_mode")->load();
-    const int savedMode = (int) proc.apvts.state.getProperty ("ui_tuner_mode", source == 1 || source == 3 ? 1 : 0);
-    const int savedString = (int) proc.apvts.state.getProperty ("ui_tuner_string", 0);
+    const int savedMode = (int) proc.getUiStateProperty ("ui_tuner_mode", source == 1 || source == 3 ? 1 : 0);
+    const int savedString = (int) proc.getUiStateProperty ("ui_tuner_string", 0);
     setTuningMode (savedMode);
     setGuitarString (savedString);
     startTimerHz (15);
@@ -260,6 +283,8 @@ int VocalTuner::stringNote (int index) const
 
 void VocalTuner::setTuningMode (int mode)
 {
+    if (detachedFromProc)
+        return;
     mode = juce::jlimit (0, 3, mode);
     if (tuningMode != mode)
     {
@@ -270,8 +295,8 @@ void VocalTuner::setTuningMode (int mode)
     guitarMode = mode == 1;
     if (! isInstrumentMode())
         proc.requestVocalTunerF0();
-    proc.apvts.state.setProperty ("ui_tuner_mode", tuningMode, nullptr);
-    proc.apvts.state.setProperty ("ui_tuner_string", guitarString, nullptr);
+    proc.setUiStateProperty ("ui_tuner_mode", tuningMode);
+    proc.setUiStateProperty ("ui_tuner_string", guitarString);
     refreshLanguage();
     guitarStringBox.setVisible (isInstrumentMode());
     railToggle.setVisible (rangeToolsVisible && ! isInstrumentMode());
@@ -283,8 +308,10 @@ void VocalTuner::setTuningMode (int mode)
 
 void VocalTuner::setGuitarString (int stringChoice)
 {
+    if (detachedFromProc)
+        return;
     guitarString = juce::jlimit (0, stringCount(), stringChoice);
-    proc.apvts.state.setProperty ("ui_tuner_string", guitarString, nullptr);
+    proc.setUiStateProperty ("ui_tuner_string", guitarString);
     guitarStringBox.setSelectedId (guitarString + 1, juce::dontSendNotification);
     clearPitchDisplay();
     repaint();
@@ -585,11 +612,11 @@ void VocalTuner::updatePitchDisplay()
 void VocalTuner::timerCallback()
 {
     // Hidden overview/advanced panels must not keep running YIN and repainting.
-    if (! isShowing()) return;
+    if (detachedFromProc || ! isShowing()) return;
     // The overview and its enlarged tuner share the same choice. Preserve it
     // when the popup or the entire editor is reopened, including saved sessions.
-    const int savedMode = juce::jlimit (0, 3, (int) proc.apvts.state.getProperty ("ui_tuner_mode", tuningMode));
-    const int savedString = (int) proc.apvts.state.getProperty ("ui_tuner_string", guitarString);
+    const int savedMode = juce::jlimit (0, 3, (int) proc.getUiStateProperty ("ui_tuner_mode", tuningMode));
+    const int savedString = (int) proc.getUiStateProperty ("ui_tuner_string", guitarString);
     if (savedMode != tuningMode) setTuningMode (savedMode);
     if (savedString != guitarString) setGuitarString (savedString);
     if (proc.getInputLevel() >= 0.0003f)
@@ -1968,7 +1995,9 @@ static juce::String scaleItemName (const std::shared_ptr<tip::Language>& languag
 // v2.1.0 MIDIスイッチ設定パネル(「MIDI設定」ボタンのCallOutBoxの中身)。
 // 8スロット × [アクション / 割当表示 / 学習 / 解除]。学習はプロセッサ側の
 // midiLearnArmed を立てるだけで、実際の取り込みはオーディオスレッドが行う。
-class MidiMapPanel : public juce::Component, private juce::Timer
+class MidiMapPanel : public juce::Component,
+                     public EditorPopupLifecycleHook,
+                     private juce::Timer
 {
     std::shared_ptr<tip::Language> language;
 public:
@@ -2026,8 +2055,24 @@ public:
 
     ~MidiMapPanel() override
     {
-        processor.midiLearnArmed.store (-1);   // 学習待ちを残さない
+        if (! detached)
+            processor.midiLearnArmed.store (-1);   // 学習待ちを残さない
         setLookAndFeel (nullptr);
+    }
+
+    void detachBeforeEditorDestroyed() noexcept override
+    {
+        if (detached)
+            return;
+        detached = true;
+        stopTimer();
+        processor.midiLearnArmed.store (-1);
+        for (auto& r : rows)
+        {
+            r.action.onChange = nullptr;
+            r.learn.onClick   = nullptr;
+            r.clear.onClick   = nullptr;
+        }
     }
 
     // CallOutBox の枠は JUCE 既定の見た目で描かれる(別ウィンドウなのでプラグイン
@@ -2061,6 +2106,8 @@ public:
 private:
     void timerCallback() override
     {
+        if (detached)
+            return;
         if (lastDirty != processor.midiUiDirty.load()
             || lastArmed != processor.midiLearnArmed.load())
             refresh();
@@ -2099,6 +2146,7 @@ private:
     Row rows[VocalGzzioProcessor::kMidiSlots];
     juce::Label hint;
     int lastDirty = -1, lastArmed = -2;
+    bool detached { false };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MidiMapPanel)
 };
@@ -2110,6 +2158,7 @@ private:
 // どれもファイル入出力を伴うので、必ず画面(メッセージ)スレッドから呼ぶ。
 //==============================================================================
 class CheckupPanel : public juce::Component,
+                     public EditorPopupLifecycleHook,
                      private juce::Timer
 {
     std::shared_ptr<tip::Language> language;
@@ -2187,7 +2236,7 @@ public:
         {
             const auto n = currentName();
             if (n.isEmpty()) { rcState.setText (juce::String ("?"), juce::dontSendNotification); return; }
-            if (auto xml = processor.apvts.copyState().createXml())
+            if (auto xml = processor.copyApvtsStateThreadSafe().createXml())
                 gz::checkup::Recall::store (n, *xml);
             refresh();
         };
@@ -2198,7 +2247,7 @@ public:
         rcLoad.onClick = [this]
         {
             if (auto xml = gz::checkup::Recall::fetch (currentName()))
-                processor.apvts.replaceState (juce::ValueTree::fromXml (*xml));
+                processor.replaceApvtsStateThreadSafe (juce::ValueTree::fromXml (*xml));
             refresh();
         };
         addAndMakeVisible (rcLoad);
@@ -2228,6 +2277,19 @@ public:
     }
 
     ~CheckupPanel() override { setLookAndFeel (nullptr); }
+
+    void detachBeforeEditorDestroyed() noexcept override
+    {
+        detached = true;
+        stopTimer();
+        chooser.reset();
+        dawEcoBtn.onClick   = nullptr;
+        dawResetBtn.onClick = nullptr;
+        stRun.onClick       = nullptr;
+        rcSave.onClick      = nullptr;
+        rcLoad.onClick      = nullptr;
+        rpSave.onClick      = nullptr;
+    }
 
     void paint (juce::Graphics& g) override
     {
@@ -2400,12 +2462,13 @@ private:
 
     void timerCallback() override
     {
-        if (! isShowing())
+        if (detached || ! isShowing())
             return;
         refresh();
     }
 
     VocalGzzioProcessor& processor;
+    bool detached { false };
     GzzioLnF lnf;
     juce::Label dawTitle, dawStats, stTitle, stNote, stResult, rcTitle, rcNote, rcState, rpTitle, rpNote, usTitle, usBody;
     juce::TextButton dawEcoBtn, dawResetBtn, stRun, rcSave, rcLoad, rpSave;
@@ -2657,7 +2720,9 @@ static juce::String syncStandaloneAudioForCluster (VocalGzzioProcessor& processo
 //==============================================================================
 // v2.2.0 / v4.6.0 / v4.7.0 / v4.8.1 外部出力ブリッジパネル(VocalGzzio Driver (WDM) / SYNCROOM / VB-CABLE 同時出力)
 // ＋ cluster・通話 音消え一発修復 ＆ 全アプリ共存共有モード ＆ 自分の耳への返しミュート ＆ IN1〜IN4マルチ入力切替
-class StreamOutPanel : public juce::Component, private juce::Timer
+class StreamOutPanel : public juce::Component,
+                       public EditorPopupLifecycleHook,
+                       private juce::Timer
 {
     std::shared_ptr<tip::Language> language;
 public:
@@ -2806,6 +2871,22 @@ public:
 
     ~StreamOutPanel() override { setLookAndFeel (nullptr); }
 
+    void detachBeforeEditorDestroyed() noexcept override
+    {
+        detached = true;
+        stopTimer();
+        onButton.onClick       = nullptr;
+        monoButton.onClick     = nullptr;
+        monMuteBtn.onClick     = nullptr;
+        installDrvButton.onClick = nullptr;
+        clusterFixBtn.onClick  = nullptr;
+        sharedModeBtn.onClick  = nullptr;
+        inRouteBtn.onClick     = nullptr;
+        mainOutMonoBtn.onClick = nullptr;
+        audioDevBtn.onClick    = nullptr;
+        devBox.onChange        = nullptr;
+    }
+
     void paint (juce::Graphics& g) override
     {
         g.setColour (Palette::panel);
@@ -2881,6 +2962,8 @@ private:
 
     void timerCallback() override
     {
+        if (detached)
+            return;
         if (processor.isStandalone() && processor.isStreamOutputWanted() && ! processor.getStreamOut().isRunning())
         {
             if (++watchdogTicks >= 8) // 2秒ごとにUSB抜き差し・スリープ復帰からの自動再接続を監視
@@ -2970,6 +3053,7 @@ private:
 
     GzzioLnF ownLnf;                        // 子より後に破棄されるよう先頭に置く
     VocalGzzioProcessor& processor;
+    bool detached { false };
     int watchdogTicks { 0 };
     juce::String lastFixMsg;
     juce::TextButton onButton, monoButton, monMuteBtn, installDrvButton, clusterFixBtn, sharedModeBtn, inRouteBtn, mainOutMonoBtn, audioDevBtn;
@@ -2981,7 +3065,9 @@ private:
 
 //==============================================================================
 // v4.6.0 / v4.7.0 / v4.8.1 全インターフェース対応 入力(IN1〜IN4)・出力 モノラル／ステレオ切替 ＆ cluster・通話修復パネル
-class RouteOutPanel : public juce::Component, private juce::Timer
+class RouteOutPanel : public juce::Component,
+                      public EditorPopupLifecycleHook,
+                      private juce::Timer
 {
     std::shared_ptr<tip::Language> language;
 public:
@@ -3133,6 +3219,20 @@ public:
 
     ~RouteOutPanel() override { setLookAndFeel (nullptr); }
 
+    void detachBeforeEditorDestroyed() noexcept override
+    {
+        detached = true;
+        stopTimer();
+        outStereoBtn.onClick  = nullptr;
+        outMonoBtn.onClick    = nullptr;
+        clusterFixBtn.onClick = nullptr;
+        sharedModeBtn.onClick = nullptr;
+        monMuteBtn.onClick    = nullptr;
+        openDevBtn.onClick    = nullptr;
+        for (auto& b : routeBtns)
+            b.onClick = nullptr;
+    }
+
     void paint (juce::Graphics& g) override
     {
         g.setColour (Palette::panel);
@@ -3209,7 +3309,7 @@ public:
 private:
     void timerCallback() override
     {
-        if (! isShowing())
+        if (detached || ! isShowing())
             return;
         refresh();
     }
@@ -3279,6 +3379,7 @@ private:
 
     GzzioLnF ownLnf;
     VocalGzzioProcessor& processor;
+    bool detached { false };
     bool isEmbedded { false };
     juce::String fixStatusText;
     juce::Label titleLabel, outSectionLabel, inSectionLabel, statusLabel;
@@ -3294,18 +3395,20 @@ private:
 //  柱②：🔴 1クリックWAV録音 ＆ ⏪ 直前30秒さかのぼり保存（完成音Wet＋素の声Dryを24bit WAV同時保存）
 //  柱③：🎯 5秒声質ターゲット診断（AIオートオーブ調律：あなたの声×5種の理想ターゲット差分を自動調律）
 //  柱④：🛡 絶叫セーフティガード（-0.5dBFS突発爆音防止） ＆ 😷 咳払い瞬間ミュート（8ms無音遮断）
-class StageStudioPanel : public juce::Component, private juce::Timer
+class StageStudioPanel : public juce::Component,
+                         public EditorPopupLifecycleHook,
+                         private juce::Timer
 {
     std::shared_ptr<tip::Language> language;
 public:
     StageStudioPanel (VocalGzzioContent& ownerContent, VocalGzzioProcessor& p,
                       std::shared_ptr<tip::Language> value, juce::Rectangle<int> anchorBounds = {})
-        : language (std::move (value)), owner (ownerContent), processor (p), popupAnchorBounds (anchorBounds)
+        : language (std::move (value)), owner (ownerContent), safeOwner (&ownerContent), processor (p), popupAnchorBounds (anchorBounds)
     {
         ownLnf.refreshPaletteColours();
         setLookAndFeel (&ownLnf);
 
-        detailExpanded = ((int) processor.apvts.state.getProperty ("ui_stage_detail", 0) != 0);
+        detailExpanded = ((int) processor.getUiStateProperty ("ui_stage_detail", 0) != 0);
 
         detailFoldBtn.setClickingTogglesState (true);
         detailFoldBtn.setColour (juce::TextButton::buttonColourId, Palette::panel2.brighter (0.04f));
@@ -3316,8 +3419,10 @@ public:
             "Fold or expand advanced vocal & mix controls (Unmask, Rider, Vocal Expression Engines, Auto-Chorus, Custom SEs, Room/Lip/Breath guards). Active effects remain active while folded."));
         detailFoldBtn.onClick = [this]
         {
+            if (detached)
+                return;
             detailExpanded = detailFoldBtn.getToggleState();
-            processor.apvts.state.setProperty ("ui_stage_detail", detailExpanded ? 1 : 0, nullptr);
+            processor.setUiStateProperty ("ui_stage_detail", detailExpanded ? 1 : 0);
             applyDetailVisibility();
             updatePanelHeight();
             refresh();
@@ -3331,12 +3436,13 @@ public:
             "Switch to the compact Streaming Mini-Bar (520x115 px, optional Always-on-Top pin) for OBS, lyrics, and chat."));
         miniBarLaunchBtn.onClick = [this]
         {
-            auto& contentRef = owner;
+            auto safeContent = safeOwner;
             if (auto* cb = findParentComponentOfClass<juce::CallOutBox>())
                 cb->dismiss();
-            juce::MessageManager::callAsync ([&contentRef]
+            juce::MessageManager::callAsync ([safeContent]
             {
-                contentRef.requestMiniBarMode (true);
+                if (safeContent != nullptr)
+                    safeContent->requestMiniBarMode (true);
             });
         };
         addAndMakeVisible (miniBarLaunchBtn);
@@ -4722,7 +4828,7 @@ private:
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&setlistMenuBtn),
                          [safe] (int res)
                          {
-                             if (safe == nullptr || res <= 0)
+                             if (safe == nullptr || safe->detached || res <= 0)
                                  return;
                              auto& p = safe->processor;
                              if (res == 1001)
@@ -4734,12 +4840,14 @@ private:
                              else if (res == 1002)
                              {
                                  p.prevSetlistSong();
-                                 safe->owner.syncArgonOrbFromParams();
+                                 if (safe->safeOwner != nullptr)
+                                     safe->safeOwner->syncArgonOrbFromParams();
                              }
                              else if (res == 1003)
                              {
                                  p.nextSetlistSong();
-                                 safe->owner.syncArgonOrbFromParams();
+                                 if (safe->safeOwner != nullptr)
+                                     safe->safeOwner->syncArgonOrbFromParams();
                              }
                              else if (res == 1004)
                              {
@@ -4757,12 +4865,14 @@ private:
                              else if (res >= 2000 && res < 2000 + p.getSetlistCount())
                              {
                                  p.loadSetlistSong (res - 2000, true);
-                                 safe->owner.syncArgonOrbFromParams();
+                                 if (safe->safeOwner != nullptr)
+                                     safe->safeOwner->syncArgonOrbFromParams();
                              }
                              safe->bgmVolSlider.setValue (p.getBgmGainDb(), juce::dontSendNotification);
                              safe->bgmDuckSlider.setValue (p.getBgmDuckAmt() * 100.0f, juce::dontSendNotification);
                              safe->refresh();
-                             safe->owner.repaint();
+                             if (safe->safeOwner != nullptr)
+                                 safe->safeOwner->repaint();
                          });
     }
 
@@ -4776,7 +4886,7 @@ private:
         juce::Component::SafePointer<StageStudioPanel> safe (this);
         chooser->launchAsync (chooserFlags, [safe] (const juce::FileChooser& fc)
         {
-            if (safe == nullptr) return;
+            if (safe == nullptr || safe->detached) return;
             const auto f = fc.getResult();
             if (f.existsAsFile())
             {
@@ -4785,7 +4895,8 @@ private:
                 if (safe->processor.loadBgmFile (f))
                     safe->processor.setBgmPlaying (true);
                 safe->refresh();
-                safe->owner.repaint();
+                if (safe->safeOwner != nullptr)
+                    safe->safeOwner->repaint();
             }
         });
     }
@@ -4832,7 +4943,7 @@ private:
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&appAudioBtn),
                          [safe, apps] (int res)
                          {
-                             if (safe == nullptr || res <= 0)
+                             if (safe == nullptr || safe->detached || res <= 0)
                                  return;
                              auto& p = safe->processor;
                              if (res == 1)
@@ -4858,7 +4969,8 @@ private:
                                  }
                              }
                              safe->refresh();
-                             safe->owner.repaint();
+                             if (safe->safeOwner != nullptr)
+                                 safe->safeOwner->repaint();
                          });
     }
 
@@ -4935,7 +5047,7 @@ private:
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&snsVideoBtn),
                          [safe] (int res)
                          {
-                             if (safe == nullptr || res <= 0)
+                             if (safe == nullptr || safe->detached || res <= 0)
                                  return;
                              auto& p = safe->processor;
                              if (res >= 1 && res <= 4)
@@ -4968,7 +5080,7 @@ private:
                                  const int flags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
                                  safe->chooser->launchAsync (flags, [safe, isOpenMouth] (const juce::FileChooser& fc)
                                  {
-                                     if (safe == nullptr) return;
+                                     if (safe == nullptr || safe->detached) return;
                                      const auto f = fc.getResult();
                                      if (f.existsAsFile())
                                          safe->processor.loadSnsAvatarImage (f, isOpenMouth);
@@ -5003,7 +5115,7 @@ private:
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&vocalKarteBtn),
                          [safe] (int res)
                          {
-                             if (safe == nullptr || res <= 0)
+                             if (safe == nullptr || safe->detached || res <= 0)
                                  return;
                              auto& p = safe->processor;
                              if (res == 1)
@@ -5048,9 +5160,19 @@ private:
         setSize (780, detailExpanded ? 786 : 622);
         if (auto* cb = findParentComponentOfClass<juce::CallOutBox>())
         {
-            const auto anchor = popupAnchorBounds.isEmpty() ? cb->getScreenBounds().withHeight (4) : popupAnchorBounds;
-            if (const auto* disp = juce::Desktop::getInstance().getDisplays().getDisplayForRect (anchor))
-                cb->updatePosition (anchor, disp->userArea);
+            if (auto* par = cb->getParentComponent())
+            {
+                const auto anchor = popupAnchorBounds.isEmpty()
+                    ? juce::Rectangle<int> (par->getWidth() / 2 - 4, 48, 8, 4)
+                    : popupAnchorBounds;
+                cb->updatePosition (anchor, par->getLocalBounds().reduced (8));
+            }
+            else
+            {
+                const auto anchor = popupAnchorBounds.isEmpty() ? cb->getScreenBounds().withHeight (4) : popupAnchorBounds;
+                if (const auto* disp = juce::Desktop::getInstance().getDisplays().getDisplayForRect (anchor))
+                    cb->updatePosition (anchor, disp->userArea);
+            }
         }
     }
 
@@ -5082,7 +5204,7 @@ private:
 
     void timerCallback() override
     {
-        if (! isShowing())
+        if (detached || ! isShowing())
             return;
         refresh();
     }
@@ -5397,9 +5519,19 @@ private:
         repaint();
     }
 
+    void detachBeforeEditorDestroyed() noexcept override
+    {
+        detached = true;
+        stopTimer();
+        chooser.reset();
+    }
+
+private:
     GzzioLnF ownLnf;
     VocalGzzioContent& owner;
+    juce::Component::SafePointer<VocalGzzioContent> safeOwner;
     VocalGzzioProcessor& processor;
+    bool detached { false };
     juce::Rectangle<int> popupAnchorBounds;
     bool detailExpanded { false };
     juce::Rectangle<int> topBarTitleRect, syncOffsetLabelRect, syncStatusRect;
@@ -6470,7 +6602,7 @@ VocalGzzioContent::VocalGzzioContent (VocalGzzioProcessor& p)
         {
             applyVoicePreset (id);
             autoSetupMsg.clear();   // presets replace the auto result
-            processor.apvts.state.setProperty ("ui_voice_preset", id, nullptr);
+            processor.setUiStateProperty ("ui_voice_preset", id);
             infoText = voiceItemDescription (language, id - 1);
             overviewHint = infoText;
             voiceBox.setTooltip (infoText);
@@ -6490,7 +6622,7 @@ VocalGzzioContent::VocalGzzioContent (VocalGzzioProcessor& p)
         {
             applyMicPreset (id);
             autoSetupMsg.clear();
-            processor.apvts.state.setProperty ("ui_mic_preset", id, nullptr);
+            processor.setUiStateProperty ("ui_mic_preset", id);
             infoText = micItemDescription (language, id - 1);
             overviewHint = infoText;
             micBox.setTooltip (infoText);
@@ -6511,7 +6643,7 @@ VocalGzzioContent::VocalGzzioContent (VocalGzzioProcessor& p)
         {
             applyEqPreset (id);
             autoSetupMsg.clear();
-            processor.apvts.state.setProperty ("ui_eq_preset", id, nullptr);
+            processor.setUiStateProperty ("ui_eq_preset", id);
             infoText = eqItemDescription (language, id - 1);
             overviewHint = infoText;
             eqPresetBox.setTooltip (infoText);
@@ -6546,7 +6678,7 @@ VocalGzzioContent::VocalGzzioContent (VocalGzzioProcessor& p)
     {
         currentScene = n;
         sceneChosen  = true;
-        processor.apvts.state.setProperty ("ui_scene", n, nullptr);
+        processor.setUiStateProperty ("ui_scene", n);
         applyScene();
     };
     sceneSolo.onClick = [this, pickScene] { pickScene (0); };
@@ -6685,13 +6817,12 @@ VocalGzzioContent::VocalGzzioContent (VocalGzzioProcessor& p)
     {
         for (auto* param : processor.getParameters())
             param->setValueNotifyingHost (param->getDefaultValue());
-        auto& st = processor.apvts.state;
-        st.setProperty ("ui_voice_preset", 0, nullptr);
-        st.setProperty ("ui_mic_preset",   0, nullptr);
-        st.setProperty ("ui_eq_preset",    0, nullptr);
-        st.setProperty ("ui_char_preset",  0, nullptr);
-        st.setProperty ("finish_preset",   -1, nullptr);
-        st.setProperty ("ui_scene",        -1, nullptr);
+        processor.setUiStateProperty ("ui_voice_preset", 0);
+        processor.setUiStateProperty ("ui_mic_preset",   0);
+        processor.setUiStateProperty ("ui_eq_preset",    0);
+        processor.setUiStateProperty ("ui_char_preset",  0);
+        processor.setUiStateProperty ("finish_preset",   -1);
+        processor.setUiStateProperty ("ui_scene",        -1);
         finishPresetIndex = -1;
         currentScene      = -1;
         sceneChosen       = false;
@@ -7071,7 +7202,7 @@ VocalGzzioContent::VocalGzzioContent (VocalGzzioProcessor& p)
             setP ("robo_on",   c.roboMix > 0.5f ? 1.0f : 0.0f);
             setP ("mega_on",   c.megaAmt > 0.5f ? 1.0f : 0.0f);
         }
-        processor.apvts.state.setProperty ("ui_char_preset", id, nullptr);
+        processor.setUiStateProperty ("ui_char_preset", id);
         fxInfoText   = charItemDescription (language, id - 1);
         overviewHint = fxInfoText;
         charBox.setTooltip (fxInfoText);
@@ -7088,8 +7219,7 @@ VocalGzzioContent::VocalGzzioContent (VocalGzzioProcessor& p)
     midiButton.onClick = [this]
     {
         auto panel = std::make_unique<MidiMapPanel> (processor, language);
-        juce::CallOutBox::launchAsynchronously (std::move (panel),
-                                                midiButton.getScreenBounds(), nullptr);
+        launchManagedCallOut (std::move (panel), midiButton.getBounds());
     };
     addAndMakeVisible (midiButton);
 
@@ -7101,8 +7231,7 @@ VocalGzzioContent::VocalGzzioContent (VocalGzzioProcessor& p)
     checkupButton.onClick = [this]
     {
         auto panel = std::make_unique<CheckupPanel> (processor, language);
-        juce::CallOutBox::launchAsynchronously (std::move (panel),
-                                                checkupButton.getBounds(), this);
+        launchManagedCallOut (std::move (panel), checkupButton.getBounds());
     };
     addAndMakeVisible (checkupButton);
 
@@ -7147,8 +7276,7 @@ VocalGzzioContent::VocalGzzioContent (VocalGzzioProcessor& p)
     streamButton.onClick = [this]
     {
         auto panel = std::make_unique<StreamOutPanel> (processor, language);
-        juce::CallOutBox::launchAsynchronously (std::move (panel),
-                                                streamButton.getScreenBounds(), nullptr);
+        launchManagedCallOut (std::move (panel), streamButton.getBounds());
     };
     addChildComponent (streamButton);   // 表示は applyTabVisibility 側で決める
 
@@ -7422,12 +7550,13 @@ VocalGzzioContent::VocalGzzioContent (VocalGzzioProcessor& p)
     {
         // 大きいスライダー2本の吹き出し。動かすと隠れている元スライダーへ
         // 値を送る→既存の onValueChange がそのまま働く(保存・復元も従来どおり)。
-        class SizePanel : public juce::Component
+        class SizePanel : public juce::Component,
+                          public EditorPopupLifecycleHook
         {
             std::shared_ptr<tip::Language> language;
         public:
             SizePanel (VocalGzzioContent& owner, juce::Slider& fontS, juce::Slider& zoomS)
-                : language (owner.language), ow (owner)
+                : language (owner.language), ow (owner), safeOw (&owner)
             {
                 auto setup = [this] (juce::Slider& big, juce::Slider& src,
                                      juce::Label& lab, const juce::String& text)
@@ -7446,15 +7575,22 @@ VocalGzzioContent::VocalGzzioContent (VocalGzzioProcessor& p)
                     //   文字を作るので、後から入れると「1.00」のままになる(実測)。
                     big.textFromValueFunction = [] (double v)
                         { return juce::String (juce::roundToInt (v * 100.0)) + "%"; };
-                    big.valueFromTextFunction = [&src] (const juce::String& t)
-                        { return juce::jlimit (src.getMinimum(), src.getMaximum(),
-                                 t.retainCharacters ("0123456789.").getDoubleValue() / 100.0); };
+                    juce::Component::SafePointer<juce::Slider> safeSrc (&src);
+                    big.valueFromTextFunction = [safeSrc] (const juce::String& t)
+                    {
+                        if (safeSrc == nullptr) return 1.0;
+                        return juce::jlimit (safeSrc->getMinimum(), safeSrc->getMaximum(),
+                                 t.retainCharacters ("0123456789.").getDoubleValue() / 100.0);
+                    };
                     big.setRange (src.getMinimum(), src.getMaximum(), src.getInterval());
                     big.setValue (src.getValue(), juce::dontSendNotification);
                     big.setDoubleClickReturnValue (true, 1.0);
                     big.updateText();
-                    big.onValueChange = [&big, &src]
-                        { src.setValue (big.getValue(), juce::sendNotificationSync); };
+                    big.onValueChange = [this, &big, safeSrc]
+                    {
+                        if (! detached && safeSrc != nullptr)
+                            safeSrc->setValue (big.getValue(), juce::sendNotificationSync);
+                    };
                     addAndMakeVisible (big);
                 };
                 setup (bigFont, fontS, labFont, language->fontsize_label());
@@ -7469,9 +7605,9 @@ VocalGzzioContent::VocalGzzioContent (VocalGzzioProcessor& p)
                 showAllBtn.setToggleState (ow.showAllKnobs, juce::dontSendNotification);
                 showAllBtn.onClick = [this]
                 {
+                    if (detached || safeOw == nullptr) return;
                     ow.showAllKnobs = showAllBtn.getToggleState();
-                    ow.processor.apvts.state.setProperty ("ui_show_all",
-                                                          ow.showAllKnobs, nullptr);
+                    ow.processor.setUiStateProperty ("ui_show_all", ow.showAllKnobs);
                     ow.applyKnobVisibility();
                     ow.resized();
                     ow.repaint();
@@ -7627,10 +7763,32 @@ VocalGzzioContent::VocalGzzioContent (VocalGzzioProcessor& p)
                 setSize (420, 712);   // テーマ9種＋コスメ5色＋星空・海5色＋見やすさスタイル4種＋ノブ装飾ON/OFF＋更新確認＋歴代バージョン＋取扱説明書ボタンが収まる高さ
             }
 
+            void detachBeforeEditorDestroyed() noexcept override
+            {
+                detached = true;
+                bigFont.onValueChange = nullptr;
+                bigZoom.onValueChange = nullptr;
+                bigFont.valueFromTextFunction = nullptr;
+                bigZoom.valueFromTextFunction = nullptr;
+                showAllBtn.onClick   = nullptr;
+                liteBtn.onClick      = nullptr;
+                knobArtBtn.onClick   = nullptr;
+                updCheckBtn.onClick  = nullptr;
+                updNowBtn.onClick    = nullptr;
+                legacyVerBtn.onClick = nullptr;
+                manualBtn.onClick    = nullptr;
+                for (auto* b : themeBtns)   b->onClick = nullptr;
+                for (auto* b : coutureBtns) b->onClick = nullptr;
+                for (auto* b : oceanBtns)   b->onClick = nullptr;
+                for (auto* b : styleBtns)   b->onClick = nullptr;
+            }
+
             // テーマを変えると Palette が丸ごと入れ替わるので、色も名前も貼り直す。
             // (ゆるふわの席は押すたび ひる<->よる で名前が変わる)
             void refresh()
             {
+                if (detached || safeOw == nullptr)
+                    return;
                 const auto themeOnCol = ow.isKnobInnerArtOn() ? Palette::yellow : Palette::blue;
                 for (int i = 0; i < themeBtns.size(); ++i)
                 {
@@ -7793,16 +7951,16 @@ VocalGzzioContent::VocalGzzioContent (VocalGzzioProcessor& p)
             }
         private:
             VocalGzzioContent& ow;
+            juce::Component::SafePointer<VocalGzzioContent> safeOw;
+            bool detached { false };
             juce::Slider bigFont, bigZoom;
             juce::Label  labFont, labZoom, labTheme, labCouture, labOcean, labStyle;
             juce::OwnedArray<juce::TextButton> themeBtns, coutureBtns, oceanBtns, styleBtns;
             juce::TextButton showAllBtn, liteBtn, knobArtBtn, updCheckBtn, updNowBtn, legacyVerBtn, manualBtn;
         };
         auto panel = std::make_unique<SizePanel> (*this, fontSlider, zoomSlider);
-        // 親に this を渡す → GzzioLnF とテーマ色を継承する(nullptrだと素のJUCEの
-        // 黒い吹き出しになり、明るいテーマで1か所だけ浮いてしまう)
-        juce::CallOutBox::launchAsynchronously (std::move (panel),
-            sizePopBtn.getBounds(), this);
+        // 親に this を渡す → GzzioLnF とテーマ色を継承し、エディタ閉鎖時に同期デタッチされる
+        launchManagedCallOut (std::move (panel), sizePopBtn.getBounds());
     };
     addAndMakeVisible (sizePopBtn);
 
@@ -7821,7 +7979,8 @@ VocalGzzioContent::VocalGzzioContent (VocalGzzioProcessor& p)
         //  カード = 番号 / 名前 / ひとこと / ON-OFF。上から下へ＝音の流れ。
         //  置き場所（左の1列）は次の回。中身と置き場所を同時に動かすと、
         //  どちらが原因で崩れたのか分からなくなるので、順番に出す。
-        class ModPanel : public juce::Component
+        class ModPanel : public juce::Component,
+                         public EditorPopupLifecycleHook
         {
             std::shared_ptr<tip::Language> language;
         public:
@@ -7851,6 +8010,7 @@ VocalGzzioContent::VocalGzzioContent (VocalGzzioProcessor& p)
                 }
                 auto setAll = [this] (bool on)
                 {
+                    if (detached) return;
                     for (int m = 0; m < gz::ModuleChain::Count; ++m)
                         if (auto* prm = proc.apvts.getParameter (gz::ModuleChain::paramId (m)))
                         {
@@ -7870,6 +8030,16 @@ VocalGzzioContent::VocalGzzioContent (VocalGzzioProcessor& p)
                     addAndMakeVisible (b);
                 }
                 setSize (kW, 44 + gz::ModuleChain::Count * kCardH + 54);
+            }
+
+            void detachBeforeEditorDestroyed() noexcept override
+            {
+                detached = true;
+                atts.clear();
+                allOn.onClick  = nullptr;
+                allOff.onClick = nullptr;
+                for (auto* b : btns)
+                    b->onClick = nullptr;
             }
 
             void paint (juce::Graphics& g) override
@@ -7921,13 +8091,14 @@ VocalGzzioContent::VocalGzzioContent (VocalGzzioProcessor& p)
         private:
             enum { kW = 340, kCardH = 58 };   // ローカルクラスは static メンバを持てない
             VocalGzzioProcessor& proc;
+            bool detached { false };
             juce::Label lab;
             juce::OwnedArray<juce::TextButton> btns;
             juce::OwnedArray<juce::AudioProcessorValueTreeState::ButtonAttachment> atts;
             juce::TextButton allOn, allOff;
         };
-        juce::CallOutBox::launchAsynchronously (std::make_unique<ModPanel> (processor, language),
-                                                modPopBtn.getBounds(), this);
+        launchManagedCallOut (std::make_unique<ModPanel> (processor, language),
+                              modPopBtn.getBounds());
     };
     addChildComponent (modPopBtn);        // v3.0-c: かんたんモードのときだけ出す
 
@@ -7938,7 +8109,7 @@ VocalGzzioContent::VocalGzzioContent (VocalGzzioProcessor& p)
         auto largeTuner = std::make_unique<VocalTuner> (processor, language);
         largeTuner->setRangeToolsVisible (true);
         largeTuner->setSize (900, 340);
-        juce::CallOutBox::launchAsynchronously (std::move (largeTuner), tuningPopBtn.getBounds(), this);
+        launchManagedCallOut (std::move (largeTuner), tuningPopBtn.getBounds());
     };
     styleButton (tuningPopBtn);
 
@@ -8016,7 +8187,7 @@ VocalGzzioContent::VocalGzzioContent (VocalGzzioProcessor& p)
                                           "Opens the latest release download page (GitHub Releases)."));
     addChildComponent (updateNotice);
 
-    knobInnerArtOn = (bool) processor.apvts.state.getProperty ("ui_decor_art_v580", false);
+    knobInnerArtOn = (bool) processor.getUiStateProperty ("ui_decor_art_v580", false);
     GzzioLnF::setKnobInnerArt (knobInnerArtOn);
 
     refreshPresetDisplays();
@@ -8034,6 +8205,70 @@ VocalGzzioContent::VocalGzzioContent (VocalGzzioProcessor& p)
     //  ここで別の数字を書くと、エディタ側の content.setSize(baseW,baseH) に
     //  上書きされて**効かない**。実際 1360×858 のまま組まれていた。
     setSize (VocalGzzioEditor::baseW, VocalGzzioEditor::baseH);
+}
+
+VocalGzzioContent::~VocalGzzioContent()
+{
+    stopTimer();
+    processor.compareOne.store (-1, std::memory_order_relaxed);
+    processor.compareBypass.store (false, std::memory_order_relaxed);
+    chooser.reset();
+    tuner.detachBeforeEditorDestroyed();
+    closeAllManagedCallOuts();
+}
+
+juce::Rectangle<int> VocalGzzioContent::toLocalCallOutAnchor (juce::Rectangle<int> screenOrLocalBounds,
+                                                              juce::Rectangle<int> fallbackLocal) const noexcept
+{
+    const juce::Rectangle<int> local = (getPeer() != nullptr)
+        ? getLocalArea (nullptr, screenOrLocalBounds)
+        : screenOrLocalBounds;
+    if (! local.isEmpty() && getLocalBounds().intersects (local))
+        return local;
+    if (! fallbackLocal.isEmpty() && getLocalBounds().intersects (fallbackLocal))
+        return fallbackLocal;
+    return { juce::jmax (8, getWidth() / 2 - 4), 48, 8, 4 };
+}
+
+juce::CallOutBox& VocalGzzioContent::launchManagedCallOut (std::unique_ptr<juce::Component> panel,
+                                                           juce::Rectangle<int> localAnchor)
+{
+    activeCallOutBoxes.erase (
+        std::remove_if (activeCallOutBoxes.begin(), activeCallOutBoxes.end(),
+                        [] (const auto& sp) { return sp == nullptr; }),
+        activeCallOutBoxes.end());
+    const juce::Rectangle<int> safeAnchor = (! localAnchor.isEmpty() && getLocalBounds().intersects (localAnchor))
+        ? localAnchor
+        : juce::Rectangle<int> (juce::jmax (8, getWidth() / 2 - 4), 48, 8, 4);
+    auto& box = juce::CallOutBox::launchAsynchronously (std::move (panel), safeAnchor, this);
+    activeCallOutBoxes.emplace_back (&box);
+    return box;
+}
+
+void VocalGzzioContent::closeAllManagedCallOuts() noexcept
+{
+    std::vector<juce::CallOutBox*> boxes;
+    auto addUnique = [&boxes] (juce::CallOutBox* b)
+    {
+        if (b != nullptr && std::find (boxes.begin(), boxes.end(), b) == boxes.end())
+            boxes.push_back (b);
+    };
+    for (auto& sp : activeCallOutBoxes)
+        addUnique (sp.getComponent());
+    for (int i = getNumChildComponents(); --i >= 0;)
+        addUnique (dynamic_cast<juce::CallOutBox*> (getChildComponent (i)));
+    activeCallOutBoxes.clear();
+
+    for (auto* box : boxes)
+    {
+        for (int ci = 0; ci < box->getNumChildComponents(); ++ci)
+            if (auto* hook = dynamic_cast<EditorPopupLifecycleHook*> (box->getChildComponent (ci)))
+                hook->detachBeforeEditorDestroyed();
+        box->setVisible (false);
+        box->dismiss();
+        if (box->getParentComponent() == this)
+            removeChildComponent (box);
+    }
 }
 
 
@@ -8074,7 +8309,7 @@ void VocalGzzioContent::setKnobInnerArtOn (bool on)
 {
     knobInnerArtOn = on;
     GzzioLnF::setKnobInnerArt (on);
-    processor.apvts.state.setProperty ("ui_decor_art_v580", on, nullptr);
+    processor.setUiStateProperty ("ui_decor_art_v580", on);
     if (onUiStateChange)
         onUiStateChange ("ui_decor_art_v580", on ? 1 : 0);
     applyThemeToKnobs();
@@ -8086,7 +8321,7 @@ void VocalGzzioContent::setKnobInnerArtOn (bool on)
 void VocalGzzioContent::setAutoUpdateCheckOn (bool on)
 {
     autoUpdateCheckOn = on;
-    processor.apvts.state.setProperty ("ui_update_check", on, nullptr);
+    processor.setUiStateProperty ("ui_update_check", on);
     if (onUiStateChange)
         onUiStateChange ("ui_update_check", on ? 1 : 0);
 }
@@ -8268,10 +8503,9 @@ void VocalGzzioContent::showUpdateNotice (const juce::String& versionTag)
 // made after picking a preset are preserved.
 void VocalGzzioContent::refreshPresetDisplays()
 {
-    auto& st = processor.apvts.state;
-    const int v = juce::jlimit (0, gzzio::kNumVoicePresets, (int) st.getProperty ("ui_voice_preset", 0));
-    const int m = juce::jlimit (0, gzzio::kNumMicPresets,   (int) st.getProperty ("ui_mic_preset",   0));
-    const int e = juce::jlimit (0, gzzio::kNumEqPresets,    (int) st.getProperty ("ui_eq_preset",    0));
+    const int v = juce::jlimit (0, gzzio::kNumVoicePresets, (int) processor.getUiStateProperty ("ui_voice_preset", 0));
+    const int m = juce::jlimit (0, gzzio::kNumMicPresets,   (int) processor.getUiStateProperty ("ui_mic_preset",   0));
+    const int e = juce::jlimit (0, gzzio::kNumEqPresets,    (int) processor.getUiStateProperty ("ui_eq_preset",    0));
 
     voiceBox   .setSelectedId (v, juce::dontSendNotification);
     micBox     .setSelectedId (m, juce::dontSendNotification);
@@ -8281,15 +8515,15 @@ void VocalGzzioContent::refreshPresetDisplays()
     //  -1 = まだ一度も選んでいない（＝うた自動のあとに戻す対象にしない）
     {
         // v3.1「ぜんぶ表示」も保存状態から戻す（プロジェクトごとに残る）
-        showAllKnobs = (bool) st.getProperty ("ui_show_all", false);
+        showAllKnobs = (bool) processor.getUiStateProperty ("ui_show_all", false);
         // v3.1 §4 見ていた1枚は戻す。「1つずつ」そのものは戻さない（覚えない）。
         //  ★ここは音質プリセットを選び直したときにも呼ばれる。以前は focusMode まで
         //   戻していたので、1つずつで作業中にプリセットを選ぶと画面が飛んだ。
-        focusModule = juce::jlimit (0, 9, (int) st.getProperty ("ui_focus_mod", 0));
+        focusModule = juce::jlimit (0, 9, (int) processor.getUiStateProperty ("ui_focus_mod", 0));
         pathRail.focusBtn.setToggleState (focusMode, juce::dontSendNotification);
         pathRail.setSelected (focusMode ? focusModule : -1);
 
-        const int sc = (int) st.getProperty ("ui_scene", -1);
+        const int sc = (int) processor.getUiStateProperty ("ui_scene", -1);
         sceneChosen = (sc >= 0 && sc <= 2);
         if (sceneChosen) currentScene = sc;
         sceneSolo.setToggleState (sceneChosen && currentScene == 0, juce::dontSendNotification);
@@ -8298,7 +8532,7 @@ void VocalGzzioContent::refreshPresetDisplays()
         syncQuickAssistButtons();
     }
 
-    const int c = juce::jlimit (0, gzzio::kNumCharPresets, (int) st.getProperty ("ui_char_preset", 0));
+    const int c = juce::jlimit (0, gzzio::kNumCharPresets, (int) processor.getUiStateProperty ("ui_char_preset", 0));
     charBox.setSelectedId (c, juce::dontSendNotification);
     if (c > 0)
         charBox.setTooltip (charItemDescription (language, c - 1));
@@ -8310,7 +8544,7 @@ void VocalGzzioContent::refreshPresetDisplays()
     if (e > 0)
         eqPresetBox.setTooltip (eqItemDescription (language, e - 1));
 
-    const int fp = (int) st.getProperty ("finish_preset", -1);
+    const int fp = (int) processor.getUiStateProperty ("finish_preset", -1);
     finishPresetIndex = (fp >= 0 && fp < gzzio::kNumFinishPresets) ? fp : -1;
     finishPresetBox.setSelectedId (finishPresetIndex >= 0 ? finishPresetIndex + 1 : 0,
                                    juce::dontSendNotification);
@@ -8968,7 +9202,7 @@ void VocalGzzioContent::applyFocusSelection (int module)
 {
     focusModule = juce::jlimit (0, 9, module);      // 0〜7=箱 / 8=入 / 9=出
     pathRail.setSelected (focusModule);
-    processor.apvts.state.setProperty ("ui_focus_mod", focusModule, nullptr);
+    processor.setUiStateProperty ("ui_focus_mod", focusModule);
     focusTipText = {};                     // 別の箱に移ったら説明も空に戻す
     applyKnobVisibility();
 }
@@ -9460,7 +9694,7 @@ void VocalGzzioContent::debugPumpTimerTick()
 
 void VocalGzzioContent::timerCallback()
 {
-    if (! gz::isTestDataIsolated())
+    if (! gz::isTestDataIsolated() && (processor.isStandalone() || isShowing() || curGamepadState.connected))
         pollGamepadAndApply();
     #if JucePlugin_Build_Standalone
     if (processor.isStandalone())
@@ -9941,11 +10175,10 @@ void VocalGzzioContent::timerCallback()
             overviewHint = autoSetupMsg;
             // the auto result replaced whatever the presets had set, so show the
             // combos as unselected again (values live in the knobs now)
-            auto& st2 = processor.apvts.state;
-            st2.setProperty ("ui_voice_preset", 0, nullptr);
-            st2.setProperty ("ui_mic_preset",   0, nullptr);
-            st2.setProperty ("ui_eq_preset",    0, nullptr);
-            st2.setProperty ("finish_preset",   -1, nullptr);
+            processor.setUiStateProperty ("ui_voice_preset", 0);
+            processor.setUiStateProperty ("ui_mic_preset",   0);
+            processor.setUiStateProperty ("ui_eq_preset",    0);
+            processor.setUiStateProperty ("finish_preset",   -1);
             finishPresetIndex = -1;
 
             // ★v3.0-c: 自分で選んだシーンがあるなら、その7つだけ**戻す**。
@@ -10409,13 +10642,15 @@ void VocalGzzioContent::savePreset()
                   juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
                       .getChildFile ("VocalGzzio.xml"),
                   "*.xml");
+    juce::Component::SafePointer<VocalGzzioContent> safe (this);
     chooser->launchAsync (juce::FileBrowserComponent::saveMode
                           | juce::FileBrowserComponent::warnAboutOverwriting,
-        [this] (const juce::FileChooser& fc)
+        [safe] (const juce::FileChooser& fc)
         {
+            if (safe == nullptr) return;
             auto f = fc.getResult();
             if (f != juce::File())
-                if (auto xml = processor.apvts.copyState().createXml())
+                if (auto xml = safe->processor.copyApvtsStateThreadSafe().createXml())
                     xml->writeTo (f);
         });
 }
@@ -10425,17 +10660,19 @@ void VocalGzzioContent::loadPreset()
     chooser = std::make_unique<juce::FileChooser> (language->T ("声の設定を読み込む", "Load voice settings"),
                   juce::File::getSpecialLocation (juce::File::userDocumentsDirectory),
                   "*.xml");
+    juce::Component::SafePointer<VocalGzzioContent> safe (this);
     chooser->launchAsync (juce::FileBrowserComponent::openMode
                           | juce::FileBrowserComponent::canSelectFiles,
-        [this] (const juce::FileChooser& fc)
+        [safe] (const juce::FileChooser& fc)
         {
+            if (safe == nullptr) return;
             auto f = fc.getResult();
             if (f.existsAsFile())
                 if (auto xml = juce::XmlDocument::parse (f))
-                    if (xml->hasTagName (processor.apvts.state.getType()))
+                    if (xml->hasTagName (safe->processor.copyApvtsStateThreadSafe().getType()))
                     {
-                        processor.apvts.replaceState (juce::ValueTree::fromXml (*xml));
-                        refreshPresetDisplays();
+                        safe->processor.replaceApvtsStateThreadSafe (juce::ValueTree::fromXml (*xml));
+                        safe->refreshPresetDisplays();
                     }
         });
 }
@@ -13789,7 +14026,7 @@ void VocalGzzioContent::openRoutePopup (juce::Rectangle<int> anchorScreenBounds)
     if (isShowing())
     {
         auto panel = std::make_unique<RouteOutPanel> (processor, language);
-        juce::CallOutBox::launchAsynchronously (std::move (panel), anchorScreenBounds, nullptr);
+        launchManagedCallOut (std::move (panel), toLocalCallOutAnchor (anchorScreenBounds, routeButton.getBounds()));
     }
     else
     {
@@ -13803,7 +14040,7 @@ void VocalGzzioContent::openStreamOutPopup (juce::Rectangle<int> anchorScreenBou
     if (isShowing())
     {
         auto panel = std::make_unique<StreamOutPanel> (processor, language);
-        juce::CallOutBox::launchAsynchronously (std::move (panel), anchorScreenBounds, nullptr);
+        launchManagedCallOut (std::move (panel), toLocalCallOutAnchor (anchorScreenBounds, streamButton.getBounds()));
     }
     repaint();
 }
@@ -13817,8 +14054,9 @@ void VocalGzzioContent::openStageStudioPopup (juce::Rectangle<int> anchorScreenB
 {
     if (isShowing())
     {
-        auto panel = std::make_unique<StageStudioPanel> (*this, processor, language, anchorScreenBounds);
-        juce::CallOutBox::launchAsynchronously (std::move (panel), anchorScreenBounds, nullptr);
+        const auto localAnchor = toLocalCallOutAnchor (anchorScreenBounds, stageButton.getBounds());
+        auto panel = std::make_unique<StageStudioPanel> (*this, processor, language, localAnchor);
+        launchManagedCallOut (std::move (panel), localAnchor);
     }
     else
     {
@@ -13850,11 +14088,11 @@ void VocalGzzioContent::openIrSelectorMenu (juce::Rectangle<int> anchorScreenBou
 const VocalGzzioContent::LegacyVersionSpec& VocalGzzioContent::getLegacyVersionSpec (int id) noexcept
 {
     static constexpr LegacyVersionSpec kSpecs[kLegacyVersionCount] = {
-        { 0,  820, "v8.2.0",
-          "最新 発声ゼロヒス・20Hz手動EQ・外部音飛び診断・世界15言語＆高視認文字",
-          "Current Flagship — Zero-Hiss Onset, 20Hz-20kHz EQ, Input Glitch Guard & 15-Lang",
-          "最新の『v8.2.0 Global 15-Language, Zero-Hiss Onset, 20Hz Manual EQ & Input Glitch Guard Edition』！喋り始めのホワイトノイズ浮き（サフサフ音）根絶、20Hz〜20kHz・±15dB完全自由の手動EQ＆20Hzフラットローカット、AG03等の前段バッファ不足プツプツ/ピピピ自動判別通知、世界15言語完全対応＆高視認大文字バランス、オケ馴染み接着＆OBS -3.5dBTP安全天井を搭載。",
-          "Latest v8.2.0 Flagship! Speech-onset Zero-Hiss Guard, unrestricted 20Hz-20kHz +/-15dB Manual EQ & 20Hz flat low-cut bypass, Upstream Hardware Buffer/Beep Glitch Detector, Native 15-Language Global UI with high-visibility typography, plus 0.00ms Oke-Glue & OBS -3.5dBTP Safe Ceiling.",
+        { 0,  820, "v8.2.1",
+          "最新 Cubase/DAW鉄壁安定・ゼロヒス・20Hz手動EQ・外部音飛び診断・15言語",
+          "Current Flagship — Cubase Rock-Solid Stability, Zero-Hiss, 20Hz EQ & 15-Lang",
+          "最新の『v8.2.1 Cubase & DAW VST3 Rock-Solid Stability Edition』！Cubase自動保存競合・ポップアップ閉鎖時クラッシュ・ASIO-Guardリセット競合・終了時ハング・コントローラー監視負荷を完全根治。喋り始めホワイトノイズ浮き根絶、20Hz〜20kHz自由手動EQ、前段バッファ不足自動判別通知、世界15言語対応、オケ馴染み＆OBS -3.5dBTP安全天井を搭載。",
+          "Latest v8.2.1 Flagship! Eliminates Cubase/DAW VST3 crashes (auto-save race, async popup close UAF, ASIO-Guard reset race, exit hang & HID polling overhead), plus Speech-Onset Zero-Hiss, 20Hz-20kHz Manual EQ, Input Glitch Guard, 15-Language Global UI & OBS -3.5dBTP Safe Ceiling.",
           "assets/styles-5.0.0.png", 0, true, 0, 4, 0 },
 
         { 1,  800, "v8.0.0",
@@ -14151,8 +14389,8 @@ void VocalGzzioContent::applyLegacyVersion (int versionId, bool keepEcoGate)
     tuner.resized();
 
     const juce::String msg = (spec.id == 0)
-        ? language->T ("最新 v8.2.0（発声ゼロヒス・20Hz全域手動EQ・外部音飛び検知・世界15言語・高視認文字・オケ馴染み＆OBS不割）に戻しました。",
-                       "Restored latest v8.2.0 (Zero-Hiss Onset, 20Hz-20kHz Manual EQ, Input Glitch Guard, 15 Languages & OBS -3.5dBTP Safe Headroom).")
+        ? language->T ("最新 v8.2.1（Cubase/DAW鉄壁安定・発声ゼロヒス・20Hz全域手動EQ・外部音飛び検知・世界15言語・高視認文字）に戻しました。",
+                       "Restored latest v8.2.1 (Cubase/DAW Rock-Solid Stability, Zero-Hiss Onset, 20Hz-20kHz Manual EQ, Input Glitch Guard & 15 Languages).")
         : (language->T ("歴代バージョン再現: ", "Recalled Legacy Version: ")
            + juce::String (spec.verTag) + " — "
            + juce::String::fromUTF8 (language->english ? spec.titleEn : spec.titleJa)
@@ -14173,11 +14411,13 @@ void VocalGzzioContent::applyLegacyVersion (int versionId, bool keepEcoGate)
     repaint();
 }
 
-class LegacyVersionPopup : public juce::Component
+class LegacyVersionPopup : public juce::Component,
+                           public EditorPopupLifecycleHook
 {
 public:
     explicit LegacyVersionPopup (VocalGzzioContent& ownerContent)
         : owner (ownerContent),
+          safeOwner (&ownerContent),
           language (ownerContent.language),
           inspectedId (juce::jlimit (0, VocalGzzioContent::kLegacyVersionCount - 1,
                                      ownerContent.processor.getLegacyVersionId()))
@@ -14194,8 +14434,17 @@ public:
         cachedId      = -1;
     }
 
+    void detachBeforeEditorDestroyed() noexcept override
+    {
+        detached      = true;
+        cachedPreview = juce::Image();
+        cachedId      = -1;
+    }
+
     void selectAndInspect (int id, bool applyImmediately)
     {
+        if (detached || safeOwner == nullptr)
+            return;
         inspectedId = juce::jlimit (0, VocalGzzioContent::kLegacyVersionCount - 1, id);
         if (applyImmediately)
             owner.applyLegacyVersion (inspectedId, true);
@@ -14205,6 +14454,8 @@ public:
 
     void paint (juce::Graphics& g) override
     {
+        if (detached || safeOwner == nullptr)
+            return;
         const auto bounds = getLocalBounds();
         const auto bf     = bounds.toFloat();
 
@@ -14459,6 +14710,8 @@ public:
 
     void mouseMove (const juce::MouseEvent& e) override
     {
+        if (detached || safeOwner == nullptr)
+            return;
         const auto pt = e.getPosition();
         for (int i = 0; i < VocalGzzioContent::kLegacyVersionCount; ++i)
         {
@@ -14477,6 +14730,8 @@ public:
 
     void mouseDown (const juce::MouseEvent& e) override
     {
+        if (detached || safeOwner == nullptr)
+            return;
         const auto pt = e.getPosition();
         if (closeBtnRect.contains (pt))
         {
@@ -14523,6 +14778,8 @@ public:
 
     void mouseDoubleClick (const juce::MouseEvent& e) override
     {
+        if (detached || safeOwner == nullptr)
+            return;
         const auto pt = e.getPosition();
         for (int i = 0; i < VocalGzzioContent::kLegacyVersionCount; ++i)
         {
@@ -14652,6 +14909,8 @@ private:
 
     void loadPreviewOnDemand (int id, bool forceRefreshLive)
     {
+        if (detached || safeOwner == nullptr)
+            return;
         const bool isCurrentActive = (id == owner.processor.getLegacyVersionId());
         if (! forceRefreshLive && cachedId == id && (cachedPreview.isValid() || ! isCurrentActive))
             return;
@@ -14699,6 +14958,8 @@ private:
     }
 
     VocalGzzioContent& owner;
+    juce::Component::SafePointer<VocalGzzioContent> safeOwner;
+    bool detached { false };
     std::shared_ptr<tip::Language> language;
     int inspectedId { 0 };
     int cachedId    { -1 };
@@ -14724,13 +14985,9 @@ void VocalGzzioContent::openLegacyVersionPopup (juce::Rectangle<int> anchorScree
     }
 
     auto panel = std::make_unique<LegacyVersionPopup> (*this);
-    const juce::Rectangle<int> localAnchor = (getPeer() != nullptr)
-        ? getLocalArea (nullptr, anchorScreenBounds)
-        : anchorScreenBounds;
-    const juce::Rectangle<int> safeAnchor  = (localAnchor.isEmpty() || ! getLocalBounds().intersects (localAnchor))
-        ? juce::Rectangle<int> (getWidth() / 2 - 4, 48, 8, 4)
-        : localAnchor;
-    auto& box = juce::CallOutBox::launchAsynchronously (std::move (panel), safeAnchor, this);
+    const juce::Rectangle<int> safeAnchor = toLocalCallOutAnchor (
+        anchorScreenBounds, juce::Rectangle<int> (getWidth() / 2 - 4, 48, 8, 4));
+    auto& box = launchManagedCallOut (std::move (panel), safeAnchor);
     box.setArrowSize (0.0f);
     box.updatePosition (safeAnchor, { 12, 46, getWidth() - 24, getHeight() - 54 });
 }
@@ -14742,11 +14999,13 @@ void VocalGzzioContent::openLegacyVersionPopup (juce::Rectangle<int> anchorScree
 //     および「カワボ / ナチュラル女性 / イケボ / 少年 / マスコット / 魔王 / ロボ声 / 0リセット」を即座に操作可能！
 //==============================================================================
 class VoiceChangerQuickPanel : public juce::Component,
+                               public EditorPopupLifecycleHook,
                                private juce::Timer
 {
 public:
     explicit VoiceChangerQuickPanel (VocalGzzioContent& ownerContent)
         : owner (ownerContent),
+          safeOwner (&ownerContent),
           proc (ownerContent.processor),
           language (ownerContent.language)
     {
@@ -14758,6 +15017,7 @@ public:
         powerAttach = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (proc.apvts, "vc_on", powerBtn);
         powerBtn.onClick = [this]
         {
+            if (detached || safeOwner == nullptr) return;
             if (powerBtn.getToggleState())
                 ensureVoiceChangerReady();
             owner.updateOverviewState();
@@ -14769,12 +15029,13 @@ public:
         paletteBtn.setColour (juce::TextButton::buttonColourId, Palette::blue.withAlpha (0.28f));
         paletteBtn.onClick = [this]
         {
-            auto& contentRef = owner;
+            auto safeContent = safeOwner;
             if (auto* cb = findParentComponentOfClass<juce::CallOutBox>())
                 cb->dismiss();
-            juce::MessageManager::callAsync ([&contentRef]
+            juce::MessageManager::callAsync ([safeContent]
             {
-                contentRef.openPresetPalette (4, contentRef.vcOnButton.getBounds(), false);
+                if (safeContent != nullptr)
+                    safeContent->openPresetPalette (4, safeContent->vcOnButton.getBounds(), false);
             });
         };
         addAndMakeVisible (paletteBtn);
@@ -15004,10 +15265,36 @@ public:
                           { 16, getHeight() - 26, getWidth() - 32, 20 }, juce::Justification::centredLeft, 1);
     }
 
+    void detachBeforeEditorDestroyed() noexcept override
+    {
+        if (detached)
+            return;
+        detached = true;
+        stopTimer();
+        powerBtn.onClick       = nullptr;
+        paletteBtn.onClick     = nullptr;
+        formLinkBtn.onClick    = nullptr;
+        harmOnBtn.onClick      = nullptr;
+        harmSoloBtn.onClick    = nullptr;
+        chordFollowBtn.onClick = nullptr;
+        for (auto& b : latBtns)    b.onClick = nullptr;
+        for (auto& b : presetBtns) b.onClick = nullptr;
+        pitchSlider.onValueChange = nullptr;
+        formSlider.onValueChange  = nullptr;
+        mixSlider.onValueChange   = nullptr;
+        powerAttach.reset();
+        harmOnAttach.reset();
+        harmSoloAttach.reset();
+        harmAttach.reset();
+        pitchAttach.reset();
+        formAttach.reset();
+        mixAttach.reset();
+    }
+
 private:
     void timerCallback() override
     {
-        if (! isShowing())
+        if (detached || safeOwner == nullptr || ! isShowing())
             return;
         refreshButtonLabels();
     }
@@ -15125,7 +15412,9 @@ private:
     }
 
     VocalGzzioContent& owner;
+    juce::Component::SafePointer<VocalGzzioContent> safeOwner;
     VocalGzzioProcessor& proc;
+    bool detached { false };
     std::shared_ptr<tip::Language> language;
     juce::TextButton powerBtn, paletteBtn, formLinkBtn, harmOnBtn, harmSoloBtn, chordFollowBtn;
     std::array<juce::TextButton, VocalGzzioProcessor::kPitchLatModes> latBtns;
@@ -15154,11 +15443,8 @@ void VocalGzzioContent::openVoiceChangerPopup (juce::Rectangle<int> anchorScreen
     }
 
     auto panel = std::make_unique<VoiceChangerQuickPanel> (*this);
-    const juce::Rectangle<int> localAnchor = getLocalArea (nullptr, anchorScreenBounds);
-    const juce::Rectangle<int> safeAnchor  = localAnchor.isEmpty()
-        ? vcOnButton.getBounds()
-        : localAnchor;
-    juce::CallOutBox::launchAsynchronously (std::move (panel), safeAnchor, this);
+    const juce::Rectangle<int> safeAnchor = toLocalCallOutAnchor (anchorScreenBounds, vcOnButton.getBounds());
+    launchManagedCallOut (std::move (panel), safeAnchor);
 }
 
 //==============================================================================
@@ -15269,10 +15555,11 @@ public:
         fullUiBtn.setColour (juce::TextButton::buttonColourId, Palette::panel2.brighter (0.04f));
         fullUiBtn.onClick = [this]
         {
-            auto* edPtr = &editor;
-            juce::MessageManager::callAsync ([edPtr]
+            juce::Component::SafePointer<VocalGzzioEditor> safeEd (&editor);
+            juce::MessageManager::callAsync ([safeEd]
             {
-                edPtr->setMiniBarMode (false);
+                if (safeEd != nullptr)
+                    safeEd->setMiniBarMode (false);
             });
         };
         addAndMakeVisible (fullUiBtn);
@@ -15637,14 +15924,14 @@ VocalGzzioEditor::VocalGzzioEditor (VocalGzzioProcessor& p)
         }
         if (prefs != nullptr && prefs->containsKey ("ui_decor_art_v580"))
             content.setKnobInnerArtOn (prefs->getBoolValue ("ui_decor_art_v580", false));
-        else if (p.apvts.state.hasProperty ("ui_decor_art_v580"))
-            content.setKnobInnerArtOn ((bool) p.apvts.state.getProperty ("ui_decor_art_v580", false));
+        else if (p.hasUiStateProperty ("ui_decor_art_v580"))
+            content.setKnobInnerArtOn ((bool) p.getUiStateProperty ("ui_decor_art_v580", false));
         else
             content.setKnobInnerArtOn (false);
         if (prefs != nullptr && prefs->containsKey ("ui_update_check"))
             content.setAutoUpdateCheckOn (prefs->getBoolValue ("ui_update_check", true));
-        else if (p.apvts.state.hasProperty ("ui_update_check"))
-            content.setAutoUpdateCheckOn ((bool) p.apvts.state.getProperty ("ui_update_check", true));
+        else if (p.hasUiStateProperty ("ui_update_check"))
+            content.setAutoUpdateCheckOn ((bool) p.getUiStateProperty ("ui_update_check", true));
         content.setFocusedEditing (! revised && prefs->getBoolValue ("ui_focus", false));
         content.setOverview (revised || prefs->getBoolValue ("ui_overview", true));
         if (prefs != nullptr && revised && ! hasTestEnvOverride)
@@ -15767,10 +16054,10 @@ VocalGzzioEditor::VocalGzzioEditor (VocalGzzioProcessor& p)
         if (needDeferredAudioInit)
         {
             juce::Component::SafePointer<VocalGzzioEditor> safeEd (this);
-            juce::MessageManager::callAsync ([safeEd, &p]()
+            juce::MessageManager::callAsync ([safeEd]()
             {
                 if (safeEd != nullptr)
-                    syncStandaloneAudioForCluster (p, false);
+                    syncStandaloneAudioForCluster (safeEd->processor, false);
             });
         }
         startTimerHz (25); // v5.5.0: Windows Standalone 裏画面・全角かな無敵グローバルホットキー監視 (25Hz)
@@ -15784,6 +16071,11 @@ VocalGzzioEditor::VocalGzzioEditor (VocalGzzioProcessor& p)
 VocalGzzioEditor::~VocalGzzioEditor()
 {
     stopTimer();
+    content.onScaleChange   = nullptr;
+    content.onFontChange    = nullptr;
+    content.onUiStateChange = nullptr;
+    content.getTuner().onRailChange = nullptr;
+    content.closeAllManagedCallOuts();
     if (auto* mb = dynamic_cast<StreamingMiniBarComponent*> (miniBar.get()))
         mb->resetPinState();
     miniBar.reset();
@@ -15801,9 +16093,7 @@ void VocalGzzioEditor::setMiniBarMode (bool enable)
         savedNormalScale = juce::jlimit (0.70f, 1.40f, uiScale);
         miniBarMode = true;
 
-        for (int i = content.getNumChildComponents(); --i >= 0;)
-            if (auto* box = dynamic_cast<juce::CallOutBox*> (content.getChildComponent (i)))
-                box->dismiss();
+        content.closeAllManagedCallOuts();
 
         content.setVisible (false);
         if (miniBar == nullptr)

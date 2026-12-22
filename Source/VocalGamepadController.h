@@ -146,6 +146,11 @@ public:
         return applyDeadzone (std::clamp (u * 2.0f - 1.0f, -1.0f, 1.0f), deadzone);
     }
 
+    void forceImmediateRescan() noexcept
+    {
+        hasScannedOnce = false;
+    }
+
     bool poll (GamepadState& out) noexcept
     {
         out = GamepadState{};
@@ -155,80 +160,81 @@ public:
        #elif JUCE_WINDOWS
         ensureXInputLoaded();
 
-        // 1. XInput (Xbox Series / One / XInput互換ワイヤレスパッド)
-        if (fnXInputGetState != nullptr)
+        auto readXInputSlot = [this] (std::uint32_t idx, GamepadState& dst) noexcept -> bool
         {
+            if (fnXInputGetState == nullptr || idx >= 4u)
+                return false;
             gz_win_pad::XInputStateRaw xs {};
-            for (std::uint32_t idx = 0; idx < 4u; ++idx)
-            {
-                if (fnXInputGetState (idx, &xs) == 0u)
-                {
-                    out.connected  = true;
-                    out.brand      = 3;
-                    out.deviceName = "Xbox / XInput Controller";
-                    const std::uint16_t b = xs.Gamepad.wButtons;
-                    out.dUp        = (b & 0x0001u) != 0;
-                    out.dDown      = (b & 0x0002u) != 0;
-                    out.dLeft      = (b & 0x0004u) != 0;
-                    out.dRight     = (b & 0x0008u) != 0;
-                    out.start      = (b & 0x0010u) != 0;
-                    out.select     = (b & 0x0020u) != 0;
-                    out.l3         = (b & 0x0040u) != 0;
-                    out.r3         = (b & 0x0080u) != 0;
-                    out.l1         = (b & 0x0100u) != 0;
-                    out.r1         = (b & 0x0200u) != 0;
-                    out.btnSouth   = (b & 0x1000u) != 0; // A
-                    out.btnEast    = (b & 0x2000u) != 0; // B
-                    out.btnWest    = (b & 0x4000u) != 0; // X
-                    out.btnNorth   = (b & 0x8000u) != 0; // Y
+            if (fnXInputGetState (idx, &xs) != 0u)
+                return false;
 
-                    out.l2 = applyDeadzone ((float) xs.Gamepad.bLeftTrigger  / 255.0f, 0.12f);
-                    out.r2 = applyDeadzone ((float) xs.Gamepad.bRightTrigger / 255.0f, 0.12f);
-                    out.lx = applyDeadzone ((float) xs.Gamepad.sThumbLX / 32767.0f, 0.16f);
-                    out.ly = applyDeadzone (-(float) xs.Gamepad.sThumbLY / 32767.0f, 0.16f);
-                    out.rx = applyDeadzone ((float) xs.Gamepad.sThumbRX / 32767.0f, 0.22f);
-                    out.ry = applyDeadzone (-(float) xs.Gamepad.sThumbRY / 32767.0f, 0.22f);
-                    return true;
-                }
-            }
-        }
+            dst.connected  = true;
+            dst.brand      = 3;
+            dst.deviceName = "Xbox / XInput Controller";
+            const std::uint16_t b = xs.Gamepad.wButtons;
+            dst.dUp        = (b & 0x0001u) != 0;
+            dst.dDown      = (b & 0x0002u) != 0;
+            dst.dLeft      = (b & 0x0004u) != 0;
+            dst.dRight     = (b & 0x0008u) != 0;
+            dst.start      = (b & 0x0010u) != 0;
+            dst.select     = (b & 0x0020u) != 0;
+            dst.l3         = (b & 0x0040u) != 0;
+            dst.r3         = (b & 0x0080u) != 0;
+            dst.l1         = (b & 0x0100u) != 0;
+            dst.r1         = (b & 0x0200u) != 0;
+            dst.btnSouth   = (b & 0x1000u) != 0; // A
+            dst.btnEast    = (b & 0x2000u) != 0; // B
+            dst.btnWest    = (b & 0x4000u) != 0; // X
+            dst.btnNorth   = (b & 0x8000u) != 0; // Y
 
-        // 2. WinMM / HID (PlayStation DualSense / DualShock 4 / Nintendo Switch Pro / 汎用パッド)
-        const unsigned int numDevs = gz_win_pad::joyGetNumDevs();
-        for (unsigned int id = 0; id < std::min (numDevs, 8u); ++id)
+            dst.l2 = applyDeadzone ((float) xs.Gamepad.bLeftTrigger  / 255.0f, 0.12f);
+            dst.r2 = applyDeadzone ((float) xs.Gamepad.bRightTrigger / 255.0f, 0.12f);
+            dst.lx = applyDeadzone ((float) xs.Gamepad.sThumbLX / 32767.0f, 0.16f);
+            dst.ly = applyDeadzone (-(float) xs.Gamepad.sThumbLY / 32767.0f, 0.16f);
+            dst.rx = applyDeadzone ((float) xs.Gamepad.sThumbRX / 32767.0f, 0.22f);
+            dst.ry = applyDeadzone (-(float) xs.Gamepad.sThumbRY / 32767.0f, 0.22f);
+            return true;
+        };
+
+        auto readWinMmSlot = [this] (unsigned int id, GamepadState& dst, bool queryCaps) noexcept -> bool
         {
             gz_win_pad::JoyInfoExRaw ji {};
             ji.dwSize  = sizeof (gz_win_pad::JoyInfoExRaw);
             ji.dwFlags = 0x000000FFu; // JOY_RETURNALL
             if (gz_win_pad::joyGetPosEx (id, &ji) != 0u)
-                continue;
+                return false;
 
-            gz_win_pad::JoyCapsWRaw caps {};
-            int brand = 0;
-            juce::String devName = "Wireless Controller";
-            if (gz_win_pad::joyGetDevCapsW ((std::uintptr_t) id, &caps, sizeof (caps)) == 0u)
+            if (queryCaps)
             {
-                devName = juce::String (caps.szPname);
-                if (caps.wMid == 0x054Cu || devName.containsIgnoreCase ("Wireless Controller") || devName.containsIgnoreCase ("DualSense") || devName.containsIgnoreCase ("DUALSHOCK"))
+                cachedCaps = {};
+                cachedBrand = 0;
+                cachedDevName = "Wireless Controller";
+                if (gz_win_pad::joyGetDevCapsW ((std::uintptr_t) id, &cachedCaps, sizeof (cachedCaps)) == 0u)
                 {
-                    brand = 1; // Sony PlayStation
-                    if (! devName.containsIgnoreCase ("Dual"))
-                        devName = "PlayStation Controller";
-                }
-                else if (caps.wMid == 0x057Eu || devName.containsIgnoreCase ("Pro Controller") || devName.containsIgnoreCase ("Joy-Con"))
-                {
-                    brand = 2; // Nintendo Switch
-                    devName = "Switch Controller";
-                }
-                else if (caps.wMid == 0x045Eu)
-                {
-                    brand = 3; // Xbox
+                    cachedDevName = juce::String (cachedCaps.szPname);
+                    if (cachedCaps.wMid == 0x054Cu || cachedDevName.containsIgnoreCase ("Wireless Controller") || cachedDevName.containsIgnoreCase ("DualSense") || cachedDevName.containsIgnoreCase ("DUALSHOCK"))
+                    {
+                        cachedBrand = 1; // Sony PlayStation
+                        if (! cachedDevName.containsIgnoreCase ("Dual"))
+                            cachedDevName = "PlayStation Controller";
+                    }
+                    else if (cachedCaps.wMid == 0x057Eu || cachedDevName.containsIgnoreCase ("Pro Controller") || cachedDevName.containsIgnoreCase ("Joy-Con"))
+                    {
+                        cachedBrand = 2; // Nintendo Switch
+                        cachedDevName = "Switch Controller";
+                    }
+                    else if (cachedCaps.wMid == 0x045Eu)
+                    {
+                        cachedBrand = 3; // Xbox
+                    }
                 }
             }
 
-            out.connected  = true;
-            out.brand      = brand;
-            out.deviceName = devName;
+            const auto& caps = cachedCaps;
+            const int brand = cachedBrand;
+            dst.connected  = true;
+            dst.brand      = brand;
+            dst.deviceName = cachedDevName;
 
             auto normAxis = [] (std::uint32_t raw, std::uint32_t lo, std::uint32_t hi) noexcept -> float
             {
@@ -249,8 +255,8 @@ public:
             const std::uint32_t vLo = (caps.wVmax > caps.wVmin) ? caps.wVmin : 0u;
             const std::uint32_t vHi = (caps.wVmax > caps.wVmin) ? caps.wVmax : 65535u;
 
-            out.lx = applyDeadzone (normAxis (ji.dwXpos, xLo, xHi), 0.16f);
-            out.ly = applyDeadzone (normAxis (ji.dwYpos, yLo, yHi), 0.16f);
+            dst.lx = applyDeadzone (normAxis (ji.dwXpos, xLo, xHi), 0.16f);
+            dst.ly = applyDeadzone (normAxis (ji.dwYpos, yLo, yHi), 0.16f);
 
             const bool hasZ = (caps.wCaps & 0x0001u) != 0; // JOYCAPS_HASZ
             const bool hasR = (caps.wCaps & 0x0002u) != 0; // JOYCAPS_HASR
@@ -260,68 +266,118 @@ public:
             const std::uint32_t b = ji.dwButtons;
             if (brand == 1) // PlayStation DualSense / DualShock 4
             {
-                out.btnWest  = (b & (1u << 0)) != 0; // □
-                out.btnSouth = (b & (1u << 1)) != 0; // ×
-                out.btnEast  = (b & (1u << 2)) != 0; // ○
-                out.btnNorth = (b & (1u << 3)) != 0; // △
-                out.l1       = (b & (1u << 4)) != 0;
-                out.r1       = (b & (1u << 5)) != 0;
-                out.select   = (b & (1u << 8)) != 0;
-                out.start    = (b & (1u << 9)) != 0;
-                out.l3       = (b & (1u << 10)) != 0;
-                out.r3       = (b & (1u << 11)) != 0;
+                dst.btnWest  = (b & (1u << 0)) != 0; // □
+                dst.btnSouth = (b & (1u << 1)) != 0; // ×
+                dst.btnEast  = (b & (1u << 2)) != 0; // ○
+                dst.btnNorth = (b & (1u << 3)) != 0; // △
+                dst.l1       = (b & (1u << 4)) != 0;
+                dst.r1       = (b & (1u << 5)) != 0;
+                dst.select   = (b & (1u << 8)) != 0;
+                dst.start    = (b & (1u << 9)) != 0;
+                dst.l3       = (b & (1u << 10)) != 0;
+                dst.r3       = (b & (1u << 11)) != 0;
 
-                out.rx = evalOptionalCenteredAxis (ji.dwZpos, zLo, zHi, hasZ, 0.22f);
-                out.ry = evalOptionalCenteredAxis (ji.dwRpos, rLo, rHi, hasR, 0.22f);
+                dst.rx = evalOptionalCenteredAxis (ji.dwZpos, zLo, zHi, hasZ, 0.22f);
+                dst.ry = evalOptionalCenteredAxis (ji.dwRpos, rLo, rHi, hasR, 0.22f);
                 const float rawL2 = hasU ? ((float) (ji.dwUpos - uLo) / (float) std::max (1u, uHi - uLo)) : 0.0f;
                 const float rawR2 = hasV ? ((float) (ji.dwVpos - vLo) / (float) std::max (1u, vHi - vLo)) : 0.0f;
-                out.l2 = evalPlayStationTrigger01 (rawL2, (b & (1u << 6)) != 0, psRestL2);
-                out.r2 = evalPlayStationTrigger01 (rawR2, (b & (1u << 7)) != 0, psRestR2);
+                dst.l2 = evalPlayStationTrigger01 (rawL2, (b & (1u << 6)) != 0, psRestL2);
+                dst.r2 = evalPlayStationTrigger01 (rawR2, (b & (1u << 7)) != 0, psRestR2);
             }
             else if (brand == 2) // Nintendo Switch Pro Controller
             {
-                out.btnSouth = (b & (1u << 0)) != 0; // B
-                out.btnEast  = (b & (1u << 1)) != 0; // A
-                out.btnWest  = (b & (1u << 2)) != 0; // Y
-                out.btnNorth = (b & (1u << 3)) != 0; // X
-                out.l1       = (b & (1u << 4)) != 0;
-                out.r1       = (b & (1u << 5)) != 0;
-                out.l2       = (b & (1u << 6)) ? 1.0f : 0.0f;
-                out.r2       = (b & (1u << 7)) ? 1.0f : 0.0f;
-                out.select   = (b & (1u << 8)) != 0;
-                out.start    = (b & (1u << 9)) != 0;
-                out.l3       = (b & (1u << 10)) != 0;
-                out.r3       = (b & (1u << 11)) != 0;
-                out.rx       = evalOptionalCenteredAxis (ji.dwUpos, uLo, uHi, hasU, 0.22f);
-                out.ry       = evalOptionalCenteredAxis (ji.dwRpos, rLo, rHi, hasR, 0.22f);
+                dst.btnSouth = (b & (1u << 0)) != 0; // B
+                dst.btnEast  = (b & (1u << 1)) != 0; // A
+                dst.btnWest  = (b & (1u << 2)) != 0; // Y
+                dst.btnNorth = (b & (1u << 3)) != 0; // X
+                dst.l1       = (b & (1u << 4)) != 0;
+                dst.r1       = (b & (1u << 5)) != 0;
+                dst.l2       = (b & (1u << 6)) ? 1.0f : 0.0f;
+                dst.r2       = (b & (1u << 7)) ? 1.0f : 0.0f;
+                dst.select   = (b & (1u << 8)) != 0;
+                dst.start    = (b & (1u << 9)) != 0;
+                dst.l3       = (b & (1u << 10)) != 0;
+                dst.r3       = (b & (1u << 11)) != 0;
+                dst.rx       = evalOptionalCenteredAxis (ji.dwUpos, uLo, uHi, hasU, 0.22f);
+                dst.ry       = evalOptionalCenteredAxis (ji.dwRpos, rLo, rHi, hasR, 0.22f);
             }
             else
             {
-                out.btnWest  = (b & (1u << 0)) != 0;
-                out.btnSouth = (b & (1u << 1)) != 0;
-                out.btnEast  = (b & (1u << 2)) != 0;
-                out.btnNorth = (b & (1u << 3)) != 0;
-                out.l1       = (b & (1u << 4)) != 0;
-                out.r1       = (b & (1u << 5)) != 0;
-                out.l2       = (b & (1u << 6)) ? 1.0f : 0.0f;
-                out.r2       = (b & (1u << 7)) ? 1.0f : 0.0f;
-                out.select   = (b & (1u << 8)) != 0;
-                out.start    = (b & (1u << 9)) != 0;
-                out.l3       = (b & (1u << 10)) != 0;
-                out.r3       = (b & (1u << 11)) != 0;
-                out.rx       = evalOptionalCenteredAxis (ji.dwZpos, zLo, zHi, hasZ, 0.22f);
-                out.ry       = evalOptionalCenteredAxis (ji.dwRpos, rLo, rHi, hasR, 0.22f);
+                dst.btnWest  = (b & (1u << 0)) != 0;
+                dst.btnSouth = (b & (1u << 1)) != 0;
+                dst.btnEast  = (b & (1u << 2)) != 0;
+                dst.btnNorth = (b & (1u << 3)) != 0;
+                dst.l1       = (b & (1u << 4)) != 0;
+                dst.r1       = (b & (1u << 5)) != 0;
+                dst.l2       = (b & (1u << 6)) ? 1.0f : 0.0f;
+                dst.r2       = (b & (1u << 7)) ? 1.0f : 0.0f;
+                dst.select   = (b & (1u << 8)) != 0;
+                dst.start    = (b & (1u << 9)) != 0;
+                dst.l3       = (b & (1u << 10)) != 0;
+                dst.r3       = (b & (1u << 11)) != 0;
+                dst.rx       = evalOptionalCenteredAxis (ji.dwZpos, zLo, zHi, hasZ, 0.22f);
+                dst.ry       = evalOptionalCenteredAxis (ji.dwRpos, rLo, rHi, hasR, 0.22f);
             }
 
             if (ji.dwPOV != 65535u && ji.dwPOV <= 36000u)
             {
                 const std::uint32_t deg = ji.dwPOV / 100u;
-                out.dUp    = (deg >= 315u || deg <= 45u);
-                out.dRight = (deg >= 45u  && deg <= 135u);
-                out.dDown  = (deg >= 135u && deg <= 225u);
-                out.dLeft  = (deg >= 225u && deg <= 315u);
+                dst.dUp    = (deg >= 315u || deg <= 45u);
+                dst.dRight = (deg >= 45u  && deg <= 135u);
+                dst.dDown  = (deg >= 135u && deg <= 225u);
+                dst.dLeft  = (deg >= 225u && deg <= 315u);
             }
             return true;
+        };
+
+        // v8.2.1 Cubase UIスレッド保護：接続済みのコントローラーがある場合はその1スロットのみを高速直結読み出しし、
+        // 未接続時は全12スロット（XInput 0..3 + WinMM 0..7）の再スキャンを2.0秒間隔へ制限して PnP HID ロック・USB MIDI 競合を根絶する。
+        const juce::uint32 nowMs = juce::Time::getMillisecondCounter();
+        if (activeBackend == 1)
+        {
+            if (readXInputSlot (activeSlot, out))
+                return true;
+            activeBackend = 0;
+            lastDiscoveryMs = nowMs;
+            hasScannedOnce  = true;
+            return false;
+        }
+        if (activeBackend == 2)
+        {
+            if (readWinMmSlot (activeSlot, out, false))
+                return true;
+            activeBackend = 0;
+            lastDiscoveryMs = nowMs;
+            hasScannedOnce  = true;
+            return false;
+        }
+
+        if (hasScannedOnce && (std::uint32_t) (nowMs - lastDiscoveryMs) < 2000u)
+            return false;
+        hasScannedOnce  = true;
+        lastDiscoveryMs = nowMs;
+
+        // 1. XInput (Xbox Series / One / XInput互換ワイヤレスパッド)
+        for (std::uint32_t idx = 0; idx < 4u; ++idx)
+        {
+            if (readXInputSlot (idx, out))
+            {
+                activeBackend = 1;
+                activeSlot    = idx;
+                return true;
+            }
+        }
+
+        // 2. WinMM / HID (PlayStation DualSense / DualShock 4 / Nintendo Switch Pro / 汎用パッド)
+        const unsigned int numDevs = gz_win_pad::joyGetNumDevs();
+        for (unsigned int id = 0; id < std::min (numDevs, 8u); ++id)
+        {
+            if (readWinMmSlot (id, out, true))
+            {
+                activeBackend = 2;
+                activeSlot    = id;
+                return true;
+            }
         }
         return false;
        #else
@@ -332,7 +388,14 @@ public:
 private:
     float psRestL2 { 0.50f };
     float psRestR2 { 0.50f };
+    bool  hasScannedOnce { false };
    #if JUCE_WINDOWS
+    int                           activeBackend    { 0 }; // 0=未接続, 1=XInput, 2=WinMM
+    std::uint32_t                 activeSlot       { 0 };
+    juce::uint32                  lastDiscoveryMs  { 0 };
+    gz_win_pad::JoyCapsWRaw       cachedCaps       {};
+    int                           cachedBrand      { 0 };
+    juce::String                  cachedDevName;
     void*                         xinputDll        { nullptr };
     gz_win_pad::PFN_XInputGetState fnXInputGetState { nullptr };
     bool                          xinputChecked    { false };

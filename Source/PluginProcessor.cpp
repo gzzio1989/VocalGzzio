@@ -179,7 +179,6 @@ void VocalGzzioProcessor::resetExtendedLiveStates() noexcept
     syncroomLiveMode.store        (false, std::memory_order_relaxed);
     autoMcMode.store              (0,     std::memory_order_relaxed);
     syncroomGuardMode.store       (1,     std::memory_order_relaxed);
-    syncroomEngine.reset();
     meterSyncroomRiderDb.store    (0.0f,  std::memory_order_relaxed);
     meterSyncroomGuardGrDb.store  (0.0f,  std::memory_order_relaxed);
     meterSyncroomRevScale.store   (1.0f,  std::memory_order_relaxed);
@@ -195,7 +194,7 @@ void VocalGzzioProcessor::resetExtendedLiveStates() noexcept
     meterSyncroomHowlActive.store (false, std::memory_order_relaxed);
 
     bnSpecialModeOn.store         (false, std::memory_order_relaxed);
-    bnClimaxEngine.reset();
+    requestOrRunAudioReset (kPendingResetExtended);
     meterBnIntimacyDb.store       (0.0f,  std::memory_order_relaxed);
     meterBnTearBridgeDb.store     (0.0f,  std::memory_order_relaxed);
     meterBnGlareCushDb.store      (0.0f,  std::memory_order_relaxed);
@@ -284,11 +283,14 @@ void VocalGzzioProcessor::resetToCleanNeutralState()
     for (int m = 0; m < gz::ModuleChain::Count; ++m)
         setP (gz::ModuleChain::paramId (m), 1.0f);
 
-    for (int um = 0; um < 4; ++um)
     {
-        auto child = apvts.state.getChildWithName ("usemode_" + juce::String (um));
-        if (child.isValid())
-            apvts.state.removeChild (child, nullptr);
+        const juce::ScopedLock sl (stateTreeLock);
+        for (int um = 0; um < 4; ++um)
+        {
+            auto child = apvts.state.getChildWithName ("usemode_" + juce::String (um));
+            if (child.isValid())
+                apvts.state.removeChild (child, nullptr);
+        }
     }
 
     setChorusBoostMode (false);
@@ -308,7 +310,7 @@ void VocalGzzioProcessor::resetToCleanNeutralState()
     resetExtendedLiveStates();
     clearDenoiseLearn();
     clearCustomIrFile();
-    resetReverbState();
+    requestOrRunAudioReset (kPendingResetReverb);
 
    #if ! VOCALGZZIO_TRIAL
     if (! gz::isTestDataIsolated() && isStandalone())
@@ -321,11 +323,11 @@ bool VocalGzzioProcessor::migrateUntouchedLegacyStateIfNeeded()
     if (legacyVersionId.load (std::memory_order_relaxed) != 0)
         return false;
 
-    const int vp = (int) apvts.state.getProperty ("ui_voice_preset", 0);
-    const int mp = (int) apvts.state.getProperty ("ui_mic_preset",   0);
-    const int ep = (int) apvts.state.getProperty ("ui_eq_preset",    0);
-    const int fp = (int) apvts.state.getProperty ("finish_preset",  -1);
-    const int sc = (int) apvts.state.getProperty ("ui_scene",       -1);
+    const int vp = (int) getUiStateProperty ("ui_voice_preset", 0);
+    const int mp = (int) getUiStateProperty ("ui_mic_preset",   0);
+    const int ep = (int) getUiStateProperty ("ui_eq_preset",    0);
+    const int fp = (int) getUiStateProperty ("finish_preset",  -1);
+    const int sc = (int) getUiStateProperty ("ui_scene",       -1);
     if (vp != 0 || mp != 0 || ep != 0 || fp >= 0 || sc >= 0)
         return false;
 
@@ -367,6 +369,8 @@ bool VocalGzzioProcessor::migrateUntouchedLegacyStateIfNeeded()
 
 VocalGzzioProcessor::~VocalGzzioProcessor()
 {
+    if (processorAliveFlag != nullptr)
+        processorAliveFlag->store (false, std::memory_order_release);
     stopTimer();
     cancelPendingUpdate();          // v2.1.0: 実行待ちのMIDI切替を破棄
     appAudioCap.stop();             // v5.5.0: アプリ別音声取込ワーカーを安全停止
@@ -379,7 +383,10 @@ VocalGzzioProcessor::~VocalGzzioProcessor()
    #endif
     closeStandaloneAppMutex();
     usageLog.save();                // v2.10.0 使われ方を手元へ（送信はしない）
-    apvts.state.removeListener (this);
+    {
+        const juce::ScopedLock sl (stateTreeLock);
+        apvts.state.removeListener (this);
+    }
 }
 
 //==============================================================================
@@ -1075,6 +1082,30 @@ void VocalGzzioProcessor::applyDeEsser (juce::AudioBuffer<float>& buffer)
 }
 
 //==============================================================================
+void VocalGzzioProcessor::drainPendingAudioResetLocked() noexcept
+{
+    const std::uint32_t m = pendingAudioResetMask.exchange (0u, std::memory_order_acq_rel);
+    if (m == 0u)
+        return;
+    if ((m & kPendingResetExtended) != 0u)
+    {
+        syncroomEngine.reset();
+        bnClimaxEngine.reset();
+    }
+    if ((m & kPendingResetReverb) != 0u)
+    {
+        resetReverbState();
+    }
+}
+
+void VocalGzzioProcessor::requestOrRunAudioReset (std::uint32_t mask) noexcept
+{
+    pendingAudioResetMask.fetch_or (mask, std::memory_order_acq_rel);
+    const juce::SpinLock::ScopedTryLockType tl (dspProcessSpinLock);
+    if (tl.isLocked())
+        drainPendingAudioResetLocked();
+}
+
 void VocalGzzioProcessor::resetReverbState() noexcept
 {
     reverb.reset();
@@ -1109,6 +1140,7 @@ void VocalGzzioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     const int safeBlock = juce::jmax (samplesPerBlock * 2, 8192);
     preparedBlockSize   = safeBlock;
     dawHealthInSplit    = false;
+    pendingAudioResetMask.store (0u, std::memory_order_relaxed);
     dawHealth.prepare (sampleRate, samplesPerBlock);
     paramCacheSr = 0.0; // prepareToPlay 後に静的フィルタ係数を確実に再計算する
     heyaRev.prepare (sampleRate, samplesPerBlock, false);
@@ -1826,14 +1858,20 @@ void VocalGzzioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
         const int len1 = (int) std::lround (gzzio::studio_se::StudioLiveSoundEffectsEngine::getRecommendedDurationSeconds (1) * seSr); // 1: ✦キラ (Mustel Celesta + Harp + 36-Bar Mark Tree + Glass Harmonica)
         const int len2 = (int) std::lround (gzzio::studio_se::StudioLiveSoundEffectsEngine::getRecommendedDurationSeconds (2) * seSr); // 2: ●ドラム (Multi-Bounce Snare Press Roll + Timpani -> Crash & Gran Cassa Finale)
         const int len3 = (int) std::lround (gzzio::studio_se::StudioLiveSoundEffectsEngine::getRecommendedDurationSeconds (3) * seSr); // 3: ◆ベル (Musser Vibraphone + Tubular Bell + 5-Partial Carillon)
-        if (liveSeBufs[0].getNumSamples() != len0)
         {
-            // 起動時はバッファ枠だけ事前確保（ヒープ再確保ゼロ）し、波形合成はボタン押下時に1個ずつ遅延生成する
-            liveSeBufs[0].setSize (2, len0, false, true, true);
-            liveSeBufs[1].setSize (2, len1, false, true, true);
-            liveSeBufs[2].setSize (2, len2, false, true, true);
-            liveSeBufs[3].setSize (2, len3, false, true, true);
-            liveSeBuilt = { false, false, false, false };
+            const juce::ScopedLock seSl (liveSeBuildLock);
+            if (liveSeBufs[0].getNumSamples() != len0)
+            {
+                if (const int curSe = activeLiveSe.load (std::memory_order_acquire); curSe >= 0 && curSe < 4)
+                    stopLiveSe();
+                // 起動時はバッファ枠だけ事前確保（ヒープ再確保ゼロ）し、波形合成はボタン押下時に1個ずつ遅延生成する
+                for (auto& st : liveSeBuildState)
+                    st.store (0, std::memory_order_release);
+                liveSeBufs[0].setSize (2, len0, false, true, true);
+                liveSeBufs[1].setSize (2, len1, false, true, true);
+                liveSeBufs[2].setSize (2, len2, false, true, true);
+                liveSeBufs[3].setSize (2, len3, false, true, true);
+            }
         }
         if (autoApplauseOn.load (std::memory_order_relaxed))
             ensureLiveSeBuilt (0);
@@ -2034,13 +2072,30 @@ void VocalGzzioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
         ensureStandaloneAppMutex();
         if (juce::MessageManager::existsAndIsCurrentThread())
             ensureStandaloneAutosaveRestored();
-        if (streamWanted && streamDevWanted.isNotEmpty()
-            && ! (standaloneVirtualLoopBlocked.load (std::memory_order_relaxed) && streamDevWanted.containsIgnoreCase ("VocalGzzio")))
-            streamOut.start (streamDevWanted, sampleRate);
-        else if (! streamUserConfigured && ! streamAutoChecked)
+        bool wantStart = false;
+        bool needAutoCheck = false;
+        juce::String devCopy;
         {
-            streamAutoChecked = true;
-            juce::MessageManager::callAsync ([this] { ensureStandaloneVirtualDriverActive(); });
+            const juce::ScopedLock sl (stateTreeLock);
+            wantStart     = streamWanted && streamDevWanted.isNotEmpty()
+                         && ! (standaloneVirtualLoopBlocked.load (std::memory_order_relaxed) && streamDevWanted.containsIgnoreCase ("VocalGzzio"));
+            devCopy       = streamDevWanted;
+            if (! wantStart && ! streamUserConfigured && ! streamAutoChecked)
+            {
+                streamAutoChecked = true;
+                needAutoCheck     = true;
+            }
+        }
+        if (wantStart)
+            streamOut.start (devCopy, sampleRate);
+        else if (needAutoCheck)
+        {
+            auto alive = processorAliveFlag;
+            juce::MessageManager::callAsync ([this, alive]
+            {
+                if (alive != nullptr && alive->load (std::memory_order_acquire))
+                    ensureStandaloneVirtualDriverActive();
+            });
         }
     }
 }
@@ -2048,13 +2103,19 @@ void VocalGzzioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 void VocalGzzioProcessor::ensureLiveSeBuilt (int index)
 {
     if (index < 0 || index >= 4) return;
-    if (liveSeBuilt[(size_t) index]) return;
+    if (liveSeBuildState[(size_t) index].load (std::memory_order_acquire) == 2) return;
+
+    const juce::ScopedLock seSl (liveSeBuildLock);
+    if (liveSeBuildState[(size_t) index].load (std::memory_order_relaxed) == 2) return;
+
     const double seSr = juce::jmax (8000.0, currentSampleRate);
     const int nSamples = liveSeBufs[index].getNumSamples();
     if (nSamples <= 0 || liveSeBufs[index].getNumChannels() < 2) return;
 
-    auto* L = liveSeBufs[index].getWritePointer (0);
-    auto* R = liveSeBufs[index].getWritePointer (1);
+    // v8.2.1: 合成中は一時バッファへ描き、完成後にコピー＆ release-store することで音声スレッドとの競合をゼロにする
+    juce::AudioBuffer<float> tmpSe (2, nSamples);
+    auto* L = tmpSe.getWritePointer (0);
+    auto* R = tmpSe.getWritePointer (1);
     juce::FloatVectorOperations::clear (L, nSamples);
     juce::FloatVectorOperations::clear (R, nSamples);
 
@@ -2063,7 +2124,9 @@ void VocalGzzioProcessor::ensureLiveSeBuilt (int index)
     if (! (getLegacyEcoGate() && getLegacyVersionEra() < 550))
     {
         gzzio::studio_se::StudioLiveSoundEffectsEngine::renderStudioSeBuffer (index, L, R, nSamples, seSr);
-        liveSeBuilt[(size_t) index] = true;
+        liveSeBufs[index].copyFrom (0, 0, tmpSe, 0, 0, nSamples);
+        liveSeBufs[index].copyFrom (1, 0, tmpSe, 1, 0, nSamples);
+        liveSeBuildState[(size_t) index].store (2, std::memory_order_release);
         return;
     }
 
@@ -2288,7 +2351,9 @@ void VocalGzzioProcessor::ensureLiveSeBuilt (int index)
         R[i] *= envOut;
     }
 
-    liveSeBuilt[(size_t) index] = true;
+    liveSeBufs[index].copyFrom (0, 0, tmpSe, 0, 0, nSamples);
+    liveSeBufs[index].copyFrom (1, 0, tmpSe, 1, 0, nSamples);
+    liveSeBuildState[(size_t) index].store (2, std::memory_order_release);
 }
 
 void VocalGzzioProcessor::updateParameters()
@@ -2649,8 +2714,25 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
         updateParameters();
         return;
     }
+    struct OuterProcessSpinGuard
+    {
+        juce::SpinLock& lock;
+        bool engaged;
+        OuterProcessSpinGuard (juce::SpinLock& l, bool shouldEngage) noexcept : lock (l), engaged (shouldEngage)
+        {
+            if (engaged) lock.enter();
+        }
+        ~OuterProcessSpinGuard() noexcept
+        {
+            if (engaged) lock.exit();
+        }
+    };
+    OuterProcessSpinGuard outerDspGuard (dspProcessSpinLock, ! dawHealthInSplit);
     if (! dawHealthInSplit)
+    {
+        drainPendingAudioResetLocked();
         dawHealth.beginCallback (numSamples, currentSampleRate);
+    }
 
     // ホストが prepareToPlay の想定を超える巨大バッファ（オフライン書き出し・可変バッファモード等）を
     // 渡してきた場合でも、事前確保済みの preparedBlockSize 単位へ分割処理することでヒープ確保ゼロ・配列外参照ゼロを保証する。
@@ -6984,8 +7066,7 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
     // Pro sidechain practice: fast engage, ~200 ms release so tails bloom in gaps.
     if (spaceRun)
     {
-        if (duckGainBuf.size() < (size_t) numSamples)
-            duckGainBuf.resize ((size_t) numSamples, 1.0f);
+        const int duckN = juce::jmin (numSamples, (int) duckGainBuf.size());
 
         const float duckAmt = apvts.getRawParameterValue ("duck")->load() * 0.01f;
         if (duckAmt > 0.001f)
@@ -6994,7 +7075,7 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
             const float duckedTo = juce::Decibels::decibelsToGain (-15.0f * duckAmt);
             const float* kL = buffer.getReadPointer (0);
             const float* kR = buffer.getReadPointer (juce::jmin (1, numCh - 1));
-            for (int n = 0; n < numSamples; ++n)
+            for (int n = 0; n < duckN; ++n)
             {
                 const float pk = juce::jmax (std::abs (kL[n]), std::abs (kR[n]));
                 duckEnv += (pk > duckEnv ? duckEnvAtk : duckEnvRel) * (pk - duckEnv);
@@ -7008,7 +7089,7 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
         else
         {
             duckGain = 1.0f;
-            std::fill (duckGainBuf.begin(), duckGainBuf.begin() + numSamples, 1.0f);
+            std::fill (duckGainBuf.begin(), duckGainBuf.begin() + duckN, 1.0f);
             meterDuckDb.store (0.0f, std::memory_order_relaxed);
         }
     }
@@ -7111,7 +7192,8 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
                 }
                 dlyWrite = (dlyWrite + 1) % sz;
 
-                const float duckHere = padRewrite ? 0.88f : duckGainBuf[(size_t) n];
+                const float duckHere = padRewrite ? 0.88f
+                                                  : ((size_t) n < duckGainBuf.size() ? duckGainBuf[(size_t) n] : 1.0f);
                 const float g = dAmt * (padRewrite ? 0.56f : 0.45f) * duckHere;
                 L[n] += eL * g;
                 if (R) R[n] += eR * g;
@@ -7308,15 +7390,16 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
 
                 // block-RMS limiter on the feedback: the loop can bloom but its
                 // energy is hard-capped, so it can never run away over minutes.
+                if (shimN > 0)
                 {
                     float sum = 0.0f;
-                    for (int n = 0; n < numSamples; ++n)
+                    for (int n = 0; n < shimN; ++n)
                         sum += fL[n] * fL[n] + fR[n] * fR[n];
-                    const float rms = std::sqrt (sum / (float) juce::jmax (1, numSamples * 2));
+                    const float rms = std::sqrt (sum / (float) juce::jmax (1, shimN * 2));
                     if (rms > 0.30f)
                     {
                         const float sc = 0.30f / rms;
-                        for (int n = 0; n < numSamples; ++n) { fL[n] *= sc; fR[n] *= sc; }
+                        for (int n = 0; n < shimN; ++n) { fL[n] *= sc; fR[n] *= sc; }
                     }
                 }
             }
@@ -7347,7 +7430,8 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
             {
                 revBypassGain = revEnabled ? juce::jmin (1.0f, revBypassGain + revBypassStep)
                                            : juce::jmax (0.0f, revBypassGain - revBypassStep);
-                const float gain = duckGainBuf[(size_t) n] * revLift * revBypassGain;
+                const float duckVal = ((size_t) n < duckGainBuf.size()) ? duckGainBuf[(size_t) n] : 1.0f;
+                const float gain = duckVal * revLift * revBypassGain;
                 for (int ch = 0; ch < numCh; ++ch)
                     buffer.getWritePointer (ch)[n] += revWet.getReadPointer (ch)[n] * gain;
             }
@@ -8359,7 +8443,7 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
 
         // v5.0.0 柱③：4種ライブSEポン出しパッド＋自作音源カスタムSE 4枠のミキシング（自分の耳＆配信StreamOutの両方へ送出）
         const int seIdx = activeLiveSe.load (std::memory_order_acquire);
-        if (seIdx >= 0 && seIdx < 4)
+        if (seIdx >= 0 && seIdx < 4 && liveSeBuildState[(size_t) seIdx].load (std::memory_order_acquire) == 2)
         {
             const auto& seBuf = liveSeBufs[seIdx];
             const int seLen = seBuf.getNumSamples();
@@ -9408,6 +9492,7 @@ void VocalGzzioProcessor::handleAsyncUpdate()
 // エディタが閉じていてもMIDIで切り替えられる。空のスロットへは「音を変えない」。
 void VocalGzzioProcessor::abSwitch (int target)
 {
+    const juce::ScopedLock stateSl (stateTreeLock);
     target = juce::jlimit (0, 1, target);
     const int cur = abCurrent.load();
     if (target == cur) return;
@@ -9442,6 +9527,7 @@ void VocalGzzioProcessor::abSwitch (int target)
 
 void VocalGzzioProcessor::abCopyToOther()
 {
+    const juce::ScopedLock stateSl (stateTreeLock);
     omitAbInState = true;                  // v2.8.0: 入れ子を防ぐ
     getStateInformation (abSlot[abCurrent.load() == 0 ? 1 : 0]);
     omitAbInState = false;
@@ -9450,6 +9536,7 @@ void VocalGzzioProcessor::abCopyToOther()
 
 std::unique_ptr<juce::XmlElement> VocalGzzioProcessor::makeStateXml()
 {
+    const juce::ScopedLock stateSl (stateTreeLock);
     auto root = std::make_unique<juce::XmlElement> ("VOCALGZZIO");
     root->setAttribute ("ver", 4);   // v3.0-c: 3 以降は「直ったサビリフト」
                                      // v4.0.0: 4 以降は「学びなおし既定ON」
@@ -9600,7 +9687,8 @@ std::unique_ptr<juce::XmlElement> VocalGzzioProcessor::makeStateXml()
 
 void VocalGzzioProcessor::applyStateXml (const juce::XmlElement& xml)
 {
-    restoringState = true;
+    const juce::ScopedLock stateSl (stateTreeLock);
+    restoringState.store (true, std::memory_order_relaxed);
     // v3.1 ★状態を読み込むときは「使いかたごとの記憶」を必ず1回空振りさせる。
     //  読み込みで src_mode が変わると、次の呼び出しが
     //  「読み込む前の値」で「読み込んだばかりの記録」を上書きしてしまう。
@@ -9608,10 +9696,7 @@ void VocalGzzioProcessor::applyStateXml (const juce::XmlElement& xml)
     useModeArmed = false;
     auto swapParams = [this] (const juce::XmlElement& p)
     {
-        auto old = apvts.state;
-        old.removeListener (this);
-        apvts.replaceState (juce::ValueTree::fromXml (p));
-        apvts.state.addListener (this);
+        replaceApvtsStateThreadSafe (juce::ValueTree::fromXml (p));
     };
 
     if (xml.hasTagName ("VOCALGZZIO"))
@@ -9901,7 +9986,7 @@ void VocalGzzioProcessor::applyStateXml (const juce::XmlElement& xml)
         swapParams (xml);
     }
     paramCacheSr = 0.0; // v6.9.0: 状態復元直後の次ブロックで静的IIR係数を確実に同期再計算する
-    restoringState = false;
+    restoringState.store (false, std::memory_order_relaxed);
 }
 
 bool VocalGzzioProcessor::loadCustomSeFile (int slotIndex, const juce::File& file)
@@ -10275,10 +10360,12 @@ juce::String VocalGzzioProcessor::buildReportText() const
         }
     }
     s << "\n[いまの設定]\n";
-    // copyState() は非 const なので、ここでは値ツリーをそのまま複製して書き出す
-    // （中身は同じ。const のまま読める形にしている）。
-    if (auto xml = apvts.state.createXml())
-        s << xml->toString() << "\n";
+    // v8.2.1: バックグラウンド自動保存等と競合しないよう stateTreeLock 保護下で複製書き出し
+    {
+        const juce::ScopedLock sl (stateTreeLock);
+        if (auto xml = apvts.state.createXml())
+            s << xml->toString() << "\n";
+    }
 
     return s;
 }
@@ -10397,6 +10484,7 @@ void VocalGzzioProcessor::timerCallback()
 void VocalGzzioProcessor::snapshotUseMode (int mode)
 {
     if (mode < 0 || mode > 9) return;
+    const juce::ScopedLock sl (stateTreeLock);
     auto child = apvts.state.getOrCreateChildWithName ("usemode_" + juce::String (mode), nullptr);
     for (auto* prm : getParameters())
         if (auto* wp = dynamic_cast<juce::AudioProcessorParameterWithID*> (prm))
@@ -10407,24 +10495,29 @@ void VocalGzzioProcessor::snapshotUseMode (int mode)
 bool VocalGzzioProcessor::restoreUseMode (int mode)
 {
     if (mode < 0 || mode > 9) return false;
-    auto child = apvts.state.getChildWithName ("usemode_" + juce::String (mode));
-    if (! child.isValid()) return false;      // その使いかたは初めて＝いまの音のまま
+    std::vector<std::pair<juce::AudioProcessorParameterWithID*, float>> pendingUpdates;
+    {
+        const juce::ScopedLock sl (stateTreeLock);
+        auto child = apvts.state.getChildWithName ("usemode_" + juce::String (mode));
+        if (! child.isValid()) return false;      // その使いかたは初めて＝いまの音のまま
 
-    for (auto* prm : getParameters())
-        if (auto* wp = dynamic_cast<juce::AudioProcessorParameterWithID*> (prm))
-        {
-            if (useModeMemorySkips (wp->paramID)) continue;
-            if (! child.hasProperty (wp->paramID)) continue;
-            const float v = juce::jlimit (0.0f, 1.0f, (float) (double) child.getProperty (wp->paramID));
-            //  同じ値なら触らない。触るとホストの「変更あり」印が付き、
-            //  オートメーションにも無意味な点が並ぶ。
-            if (std::abs (v - wp->getValue()) > 1.0e-6f)
+        for (auto* prm : getParameters())
+            if (auto* wp = dynamic_cast<juce::AudioProcessorParameterWithID*> (prm))
             {
-                wp->beginChangeGesture();
-                wp->setValueNotifyingHost (v);
-                wp->endChangeGesture();
+                if (useModeMemorySkips (wp->paramID)) continue;
+                if (! child.hasProperty (wp->paramID)) continue;
+                const float v = juce::jlimit (0.0f, 1.0f, (float) (double) child.getProperty (wp->paramID));
+                if (std::abs (v - wp->getValue()) > 1.0e-6f)
+                    pendingUpdates.emplace_back (wp, v);
             }
-        }
+    }
+    // ロックを解放してからホスト通知を行う（Cubase 側のリエントラント getState 呼び出しとのデッドロックを完全防止）
+    for (const auto& kv : pendingUpdates)
+    {
+        kv.first->beginChangeGesture();
+        kv.first->setValueNotifyingHost (kv.second);
+        kv.first->endChangeGesture();
+    }
     return true;
 }
 
