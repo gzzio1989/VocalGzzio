@@ -1596,7 +1596,7 @@ int main()
                     // (E) Full 36-Generation Legacy Version Recall (v1.0.0 .. v8.1.0) & 10 Reference MIX Recipes
                     check (VocalGzzioContent::kLegacyVersionCount == 36,
                            "v8.1.0 Legacy Version Time Machine exposes all 36 generations (v1.0.0 - v8.1.0)");
-                    const char* expectedTags[24] = { "v8.2.1", "v8.0.0", "v7.0.0", "v6.9.0", "v6.8.0", "v6.7.0", "v6.6.0", "v6.5.0", "v6.4.0", "v6.3.0", "v6.2.0", "v6.1.1", "v6.0.0", "v5.9.0", "v5.8.0", "v5.7.0", "v5.6.0", "v5.5.0", "v5.4.1", "v5.4.0", "v5.3.0", "v5.2.0", "v5.1.0", "v5.0.0" };
+                    const char* expectedTags[24] = { "v" JucePlugin_VersionString, "v8.0.0", "v7.0.0", "v6.9.0", "v6.8.0", "v6.7.0", "v6.6.0", "v6.5.0", "v6.4.0", "v6.3.0", "v6.2.0", "v6.1.1", "v6.0.0", "v5.9.0", "v5.8.0", "v5.7.0", "v5.6.0", "v5.5.0", "v5.4.1", "v5.4.0", "v5.3.0", "v5.2.0", "v5.1.0", "v5.0.0" };
                     const int   expectedEras[24] = { 820,      800,      700,      690,      680,      670,      660,      650,      640,      630,      620,      610,      600,      590,      580,      570,      560,      550,      541,      540,      530,      520,      510,      500 };
                     for (int gi = 0; gi < 24; ++gi)
                     {

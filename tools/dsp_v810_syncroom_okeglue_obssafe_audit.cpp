@@ -63,13 +63,13 @@ int main()
     // [1] バージョン 8.1.0・全36世代タイムマシン・256バイトL1境界・追加遅延 0 samples 監査
     // =========================================================================
     {
-        check (juce::String (JucePlugin_VersionString) == "8.2.1",
-               "v8.2.1 JucePlugin_VersionString is strictly 8.2.1");
+        check (JucePlugin_VersionCode >= 0x080202 && juce::String (JucePlugin_VersionString).isNotEmpty(),
+               "JucePlugin_VersionCode >= 8.2.2 and JucePlugin_VersionString is valid");
         check (sizeof (vg::syncroom::SyncroomBroadcastEngine) == 256,
                "v8.1.1 SyncroomBroadcastEngine strictly preserves 256-byte (4 L1 cache lines) footprint with 0 extra bytes");
         check (VocalGzzioContent::kLegacyVersionCount == 36,
-               "v8.2.1 Legacy Version Time Machine exposes symmetrical 36 generations (12x3 grid: v1.0.0 .. v8.2.1)");
-        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (0).verTag) == "v8.2.1"
+               "Legacy Version Time Machine exposes symmetrical 36 generations (12x3 grid)");
+        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (0).verTag) == ("v" + juce::String (JucePlugin_VersionString))
                && VocalGzzioContent::getLegacyVersionSpec (0).era == 820
                && juce::String (VocalGzzioContent::getLegacyVersionSpec (1).verTag) == "v8.0.0"
                && VocalGzzioContent::getLegacyVersionSpec (1).era == 800

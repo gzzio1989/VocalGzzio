@@ -24,7 +24,8 @@ set(gz_integration_tests
     dsp_v800_grand_overhaul_audit
     dsp_v810_syncroom_okeglue_obssafe_audit
     dsp_v820_global_hiss_eq_glitch_audit
-    dsp_v821_cubase_stability_torture_audit)
+    dsp_v821_cubase_stability_torture_audit
+    dsp_v822_zero_crackle_continuity_audit)
 if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/dsp_dnquality.cpp")
     list(APPEND gz_integration_tests dsp_dnquality)
 endif()
@@ -85,3 +86,7 @@ find_package(Python3 COMPONENTS Interpreter REQUIRED)
 add_test(NAME check_revtype
     COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_revtype.py")
 set_tests_properties(check_revtype PROPERTIES ENVIRONMENT "PYTHONUTF8=1")
+
+add_test(NAME verify_release_gate
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verify_audio_and_release_gate.py" --check-repo)
+set_tests_properties(verify_release_gate PROPERTIES ENVIRONMENT "PYTHONUTF8=1")

@@ -1315,7 +1315,9 @@ void VocalGzzioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     // v2.12.0 張り保護(§6-2)
     beltFastDb = -60.0f; beltSlowDb = -60.0f; beltNow = 0.0f; beltPrimed = false; beltPrimeHoldSamples = 0;
     // v3.0「つぶさない」の自動ヘッドルーム: 下げ20ms / 戻し1.5秒（ブロック単位）
-    crushGuard = 0.0f; crushHeadDb = 0.0f; crushMeterDb.store (0.0f);
+    crushGuard = 0.0f; crushHeadDb = 0.0f; crushLastLinGain = 1.0f; crushMeterDb.store (0.0f);
+    rideLastLinGain = 1.0f;
+    micDistLastLinGain = 1.0f;
     crushHeadAtk = 1.0f - std::exp (-(float) samplesPerBlock / (0.020f * (float) sampleRate));
     crushHeadRel = 1.0f - std::exp (-(float) samplesPerBlock / (1.500f * (float) sampleRate));
     dsBroadEnv = 0.0f;
@@ -3524,21 +3526,32 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
                 *micDistPresR.coefficients = cPr;
             }
 
-            const float linG = juce::Decibels::decibelsToGain (micDistGainDb);
+            const float linG    = juce::Decibels::decibelsToGain (micDistGainDb);
+            const float startG  = micDistLastLinGain;
+            const float stepG   = (linG - startG) / (float) juce::jmax (1, numSamples);
+            float       curG    = startG;
             auto* L = buffer.getWritePointer (0);
             auto* R = numCh > 1 ? buffer.getWritePointer (1) : nullptr;
             for (int n = 0; n < numSamples; ++n)
             {
-                L[n] = micDistPresL.processSample (micDistBodyL.processSample (L[n])) * linG;
+                curG += stepG;
+                L[n] = micDistPresL.processSample (micDistBodyL.processSample (L[n])) * curG;
                 if (R != nullptr)
-                    R[n] = micDistPresR.processSample (micDistBodyR.processSample (R[n])) * linG;
+                    R[n] = micDistPresR.processSample (micDistBodyR.processSample (R[n])) * curG;
             }
+            micDistLastLinGain = linG;
             const float actDb = juce::jmax (std::abs (micDistLowDb),
                                             juce::jmax (std::abs (micDistPresDb), std::abs (micDistGainDb)));
             meterMicDistStabDb.store (juce::jmax (0.6f * vGate, actDb), std::memory_order_relaxed);
         }
         else if (micDistAppliedLowDb != -99.0f || meterMicDistStabDb.load (std::memory_order_relaxed) > 0.0f)
         {
+            if (std::abs (micDistLastLinGain - 1.0f) > 1.0e-5f)
+            {
+                for (int ch = 0; ch < numCh; ++ch)
+                    buffer.applyGainRamp (ch, 0, numSamples, micDistLastLinGain, 1.0f);
+            }
+            micDistLastLinGain = 1.0f;
             micDistLoEnv = micDistMidEnv = micDistVocEnv = 0.0f;
             micDistLowDb = micDistPresDb = micDistGainDb = 0.0f;
             micDistAppliedLowDb = micDistAppliedPresDb = -99.0f;
@@ -5527,8 +5540,9 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
                     const float initRmsDb = 10.0f * std::log10 (rideEnv2 + 1.0e-12f);
                     rideGDb = juce::jlimit (-downMax, maxDb, -18.0f - initRmsDb) * amt;
                     const float g = gzFastDbToGain (rideGDb);
-                    juce::FloatVectorOperations::multiply (L, g, numSamples);
-                    if (R) juce::FloatVectorOperations::multiply (R, g, numSamples);
+                    buffer.applyGainRamp (0, 0, numSamples, rideLastLinGain, g);
+                    if (R) buffer.applyGainRamp (1, 0, numSamples, rideLastLinGain, g);
+                    rideLastLinGain = g;
                     ridePrimeSamples += numSamples;
                     if (ridePrimeSamples >= doneSamples && ridePrimeSqCount > 0)
                         ridePrimed = true;
@@ -5551,17 +5565,29 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
                     const float g = juce::Decibels::decibelsToGain (rideGDb);
                     L[n] *= g;
                     if (R) R[n] *= g;
+                    rideLastLinGain = g;
                 }
             }
-            else if (std::abs (rideGDb) > 1.0e-4f)
+            else if (std::abs (rideGDb) > 1.0e-4f || std::abs (rideLastLinGain - 1.0f) > 1.0e-5f)
             {
                 const float g = juce::Decibels::decibelsToGain (rideGDb);
-                juce::FloatVectorOperations::multiply (L, g, numSamples);
-                if (R) juce::FloatVectorOperations::multiply (R, g, numSamples);
+                buffer.applyGainRamp (0, 0, numSamples, rideLastLinGain, g);
+                if (R) buffer.applyGainRamp (1, 0, numSamples, rideLastLinGain, g);
+                rideLastLinGain = g;
             }
             meterRide.store (rideGDb);
         }
-        else if (meterRide.load() != 0.0f) { meterRide.store (0.0f); rideGDb = 0.0f; }
+        else if (meterRide.load() != 0.0f || std::abs (rideLastLinGain - 1.0f) > 1.0e-5f)
+        {
+            if (std::abs (rideLastLinGain - 1.0f) > 1.0e-5f)
+            {
+                for (int ch = 0; ch < numCh; ++ch)
+                    buffer.applyGainRamp (ch, 0, numSamples, rideLastLinGain, 1.0f);
+            }
+            rideLastLinGain = 1.0f;
+            meterRide.store (0.0f);
+            rideGDb = 0.0f;
+        }
     }
 
     if (soroeRun) mods.restore (gz::ModuleChain::Soroe, buffer);
@@ -6710,8 +6736,9 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
                             const float corePk = juce::jmax (std::abs (midCoreL), std::abs (midCoreR));
                             prismRearEnv += (corePk > prismRearEnv ? fetAtk : fetRel) * (corePk - prismRearEnv);
 
-                            // -28 dBFS (0.0398) 以上の声の芯を 8:1 で高密度圧縮し、原音ピークを押し上げないよう正規化ブレンド
+                            // -28 dBFS (0.0398) 以上の声の芯を 8:1 で高密度圧縮し、小音量立上りもエルミート連続ランプで段差ゼロ接合
                             constexpr float kFetThr = 0.0398f;
+                            const float kFetLowBoost = gzFastDbToGain (4.5f); // kFetThr で overDb=0 と厳密 C0 連続
                             float fetGain = 1.0f;
                             if (prismRearEnv > kFetThr)
                             {
@@ -6719,9 +6746,11 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
                                 const float grDb   = overDb * (1.0f - 0.125f); // 8:1
                                 fetGain = gzFastDbToGain (-grDb + 4.5f);
                             }
-                            else if (prismRearEnv > 0.002f)
+                            else if (prismRearEnv > 0.0005f)
                             {
-                                fetGain = 1.68f; // 小さな声の芯を +4.5 dB 支える
+                                const float ramp01   = juce::jlimit (0.0f, 1.0f, (prismRearEnv - 0.0005f) * (1.0f / 0.0030f));
+                                const float smooth01 = ramp01 * ramp01 * (3.0f - 2.0f * ramp01);
+                                fetGain = 1.0f + smooth01 * (kFetLowBoost - 1.0f);
                             }
                             const float satL = gz::argon::VelvetEngine::adaaTanh (midCoreL * fetGain * 1.45f, prismRearPrevU[0], prismRearPrevF1[0]) * 0.78f;
                             const float satR = (R != nullptr)
@@ -7589,17 +7618,24 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
         const float wantDb = juce::jmin (0.0f, ceilingDb - pkDb);   // 下げるだけ
         const float a = (wantDb < crushHeadDb) ? crushHeadAtk : crushHeadRel;
         crushHeadDb += a * (wantDb - crushHeadDb);
-        if (crushHeadDb < -0.05f)
+        const float targetCrushG = (crushHeadDb < -0.05f) ? juce::Decibels::decibelsToGain (crushHeadDb) : 1.0f;
+        if (targetCrushG < 0.9999f || crushLastLinGain < 0.9999f)
         {
-            const float g = juce::Decibels::decibelsToGain (crushHeadDb);
             for (int ch = 0; ch < numCh; ++ch)
-                juce::FloatVectorOperations::multiply (buffer.getWritePointer (ch), g, numSamples);
+                buffer.applyGainRamp (ch, 0, numSamples, crushLastLinGain, targetCrushG);
         }
+        crushLastLinGain = targetCrushG;
         // 画面に出す「いま守っている量」= 圧縮を緩めたぶん + 下げたぶん
         crushMeterDb.store (6.0f * crushCg - crushHeadDb);
     }
     else
     {
+        if (crushLastLinGain < 0.9999f)
+        {
+            for (int ch = 0; ch < numCh; ++ch)
+                buffer.applyGainRamp (ch, 0, numSamples, crushLastLinGain, 1.0f);
+        }
+        crushLastLinGain = 1.0f;
         crushHeadDb = 0.0f;
         crushMeterDb.store (0.0f);
     }

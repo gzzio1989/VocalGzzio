@@ -14088,11 +14088,11 @@ void VocalGzzioContent::openIrSelectorMenu (juce::Rectangle<int> anchorScreenBou
 const VocalGzzioContent::LegacyVersionSpec& VocalGzzioContent::getLegacyVersionSpec (int id) noexcept
 {
     static constexpr LegacyVersionSpec kSpecs[kLegacyVersionCount] = {
-        { 0,  820, "v8.2.1",
-          "最新 Cubase/DAW鉄壁安定・ゼロヒス・20Hz手動EQ・外部音飛び診断・15言語",
-          "Current Flagship — Cubase Rock-Solid Stability, Zero-Hiss, 20Hz EQ & 15-Lang",
-          "最新の『v8.2.1 Cubase & DAW VST3 Rock-Solid Stability Edition』！Cubase自動保存競合・ポップアップ閉鎖時クラッシュ・ASIO-Guardリセット競合・終了時ハング・コントローラー監視負荷を完全根治。喋り始めホワイトノイズ浮き根絶、20Hz〜20kHz自由手動EQ、前段バッファ不足自動判別通知、世界15言語対応、オケ馴染み＆OBS -3.5dBTP安全天井を搭載。",
-          "Latest v8.2.1 Flagship! Eliminates Cubase/DAW VST3 crashes (auto-save race, async popup close UAF, ASIO-Guard reset race, exit hang & HID polling overhead), plus Speech-Onset Zero-Hiss, 20Hz-20kHz Manual EQ, Input Glitch Guard, 15-Language Global UI & OBS -3.5dBTP Safe Ceiling.",
+        { 0,  820, "v" JucePlugin_VersionString,
+          "最新 ゼロ音割れ連続波形・Cubase/DAW鉄壁安定・ゼロヒス・20Hz手動EQ・15言語",
+          "Current Flagship — Zero-Crackle Continuity, Cubase Stability, 20Hz EQ & 15-Lang",
+          "最新の『v" JucePlugin_VersionString " Zero-Crackle Waveform Continuity & Rock-Solid Stability Edition』！母音⇔子音・高音張り上げ境界での波形段差・バリバリ音を物理的にゼロ化した単調増加アナログテープ接着＆全DSP連続ゲインランプ、Cubase/DAW鉄壁安定化、喋り始めホワイトノイズ浮き根絶、20Hz〜20kHz自由手動EQ、前段バッファ不足自動判別通知、世界15言語対応を搭載。",
+          "Latest v" JucePlugin_VersionString " Flagship! Physically eliminates waveform discontinuities and crackle via strictly monotonic tape saturation & full-chain continuous gain ramping, plus Cubase/DAW VST3 rock-solid stability, Speech-Onset Zero-Hiss, 20Hz-20kHz Manual EQ, Input Glitch Guard & 15-Language Global UI.",
           "assets/styles-5.0.0.png", 0, true, 0, 4, 0 },
 
         { 1,  800, "v8.0.0",
@@ -14389,8 +14389,8 @@ void VocalGzzioContent::applyLegacyVersion (int versionId, bool keepEcoGate)
     tuner.resized();
 
     const juce::String msg = (spec.id == 0)
-        ? language->T ("最新 v8.2.1（Cubase/DAW鉄壁安定・発声ゼロヒス・20Hz全域手動EQ・外部音飛び検知・世界15言語・高視認文字）に戻しました。",
-                       "Restored latest v8.2.1 (Cubase/DAW Rock-Solid Stability, Zero-Hiss Onset, 20Hz-20kHz Manual EQ, Input Glitch Guard & 15 Languages).")
+        ? language->T ("最新 v" JucePlugin_VersionString "（ゼロ音割れ連続波形・Cubase/DAW鉄壁安定・発声ゼロヒス・20Hz全域手動EQ・外部音飛び検知・世界15言語）に戻しました。",
+                       "Restored latest v" JucePlugin_VersionString " (Zero-Crackle Waveform Continuity, Cubase/DAW Rock-Solid Stability, Zero-Hiss Onset, 20Hz-20kHz Manual EQ & 15 Languages).")
         : (language->T ("歴代バージョン再現: ", "Recalled Legacy Version: ")
            + juce::String (spec.verTag) + " — "
            + juce::String::fromUTF8 (language->english ? spec.titleEn : spec.titleJa)

@@ -71,12 +71,12 @@ int main()
     // -------------------------------------------------------------------------
     // [1] バージョン 8.2.1 ＆ 36世代タイムマシン確認
     // -------------------------------------------------------------------------
-    check (juce::String (JucePlugin_VersionString) == "8.2.1",
-           "v8.2.1 JucePlugin_VersionString is strictly 8.2.1");
+    check (JucePlugin_VersionCode >= 0x080202 && juce::String (JucePlugin_VersionString).isNotEmpty(),
+           "JucePlugin_VersionCode >= 8.2.2 and JucePlugin_VersionString is valid");
     check (VocalGzzioContent::kLegacyVersionCount == 36
-           && juce::String (VocalGzzioContent::getLegacyVersionSpec (0).verTag) == "v8.2.1"
+           && juce::String (VocalGzzioContent::getLegacyVersionSpec (0).verTag) == ("v" + juce::String (JucePlugin_VersionString))
            && VocalGzzioContent::getLegacyVersionSpec (0).era == 820,
-           "v8.2.1 Slot 0 is v8.2.1 (era=820) preserving symmetrical 36-era (12x3) Time Machine");
+           "Slot 0 matches current JucePlugin_VersionString (era=820) preserving symmetrical 36-era (12x3) Time Machine");
 
     // -------------------------------------------------------------------------
     // [2] Cubase ポップアップ開いたまま即座にエディタ＆プロセッサ破棄（ModalComponentManager 非同期解放UAFストレステスト）

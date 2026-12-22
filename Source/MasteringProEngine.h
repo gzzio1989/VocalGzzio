@@ -118,23 +118,32 @@ struct FastAudioMath
         return std::log(std::cosh(x));
     }
 
-    // ポリログ系 2次逆微分用 補助関数: ∫ log(cosh(u)) du の高精度チェビシェフ・漸近展開
+    // ポリログ系 2次逆微分用 補助関数: ∫_0^x log(cosh(u)) du の連続C^2高精度テイラー・指数級数展開
     static inline double secondAntiderivTanh(double x) noexcept
     {
         const double ax = std::fabs(x);
         const double sgn = (x >= 0.0) ? 1.0 : -1.0;
-        if (ax < 1.2)
+        if (ax < 0.85)
         {
-            // テイラー展開: x^3/6 - x^5/60 + x^7/630 - 17*x^9/181440
+            // 正確な15次テイラー展開 (|x|=0.85 で7項指数展開との接続誤差 < 1.5e-7):
+            // x^3/6 - x^5/60 + x^7/315 - 17*x^9/22680 + 31*x^11/155925 - 691*x^13/12162150 + 10922*x^15/638512875
             const double x2 = x * x;
             const double x3 = x2 * x;
-            return x3 * (1.0 / 6.0 - x2 * (1.0 / 60.0 - x2 * (1.0 / 630.0 - (17.0 / 181440.0) * x2)));
+            return x3 * (1.0 / 6.0 - x2 * (1.0 / 60.0 - x2 * (1.0 / 315.0 - x2 * (17.0 / 22680.0 - x2 * (31.0 / 155925.0 - x2 * (691.0 / 12162150.0 - (10922.0 / 638512875.0) * x2))))));
         }
-        // 大振幅領域の漸近展開: sgn(x) * [ 0.5*x^2 - |x|*ln(2) + pi^2/24 - 0.5*exp(-2|x|) ]
+        // 全領域収束7項指数展開: sgn(x) * [ 0.5*x^2 - |x|*ln(2) + pi^2/24 - sum_{m=1..7} (-1)^(m-1)/(2*m^2) * exp(-2*m*|x|) ]
         constexpr double kLn2    = 0.693147180559945309417;
         constexpr double kPiSq24 = 0.411233516712056609118;
-        const double e2 = std::exp(-2.0 * ax);
-        const double val = 0.5 * ax * ax - ax * kLn2 + kPiSq24 - 0.5 * e2 + 0.125 * e2 * e2;
+        const double e2  = std::exp(-2.0 * ax);
+        const double e4  = e2 * e2;
+        const double e6  = e4 * e2;
+        const double e8  = e4 * e4;
+        const double e10 = e8 * e2;
+        const double e12 = e6 * e6;
+        const double e14 = e12 * e2;
+        const double val = 0.5 * ax * ax - ax * kLn2 + kPiSq24
+                         - 0.5 * e2 + 0.125 * e4 - (1.0 / 18.0) * e6 + 0.03125 * e8
+                         - 0.02 * e10 + (1.0 / 72.0) * e12 - (1.0 / 98.0) * e14;
         return sgn * val;
     }
 };
@@ -422,6 +431,7 @@ public:
         x2 = 0.0;
         f1_prev = 0.0;
         f2_prev = 0.0;
+        f2_x2_prev = 0.0;
         fluxState = 0.0;
         dcBlocker.reset();
         fluxLowpass.reset();
@@ -456,31 +466,17 @@ public:
         const double biasedX = rawX + static_cast<double>(asymmetry) * 0.18 * (rawX * rawX) / (1.0 + std::fabs(rawX));
         const double x0 = std::clamp(biasedX, -12.0, 12.0);
 
-        // 3. 2次 ADAA (Antiderivative Antialiasing Order 2) による tanh(x) の連続時間平均化
+        // 3. 無条件安定・C^1連続 1次 ADAA (Antiderivative Antialiasing) による tanh(x) の連続時間平均化
+        //    （2次差分の微小分母キャンセルによるスパイクを物理的にゼロ化し、常に [-1, +1] 境界内を厳密保証）
         const double f1_x0 = FastAudioMath::logCoshStable(x0);
         const double f2_x0 = FastAudioMath::secondAntiderivTanh(x0);
 
         double adaaOut = 0.0;
         const double dx01 = x0 - x1;
-        const double dx12 = x1 - x2;
-        const double dx02 = x0 - x2;
-
-        if (std::fabs(dx01) < 1.0e-5 || std::fabs(dx12) < 1.0e-5 || std::fabs(dx02) < 1.0e-5)
-        {
-            // 近接点では1次ADAAまたは中点値へ滑らかにフォールバック（ゼロ除算回避）
-            if (std::fabs(dx01) < 1.0e-6)
-                adaaOut = FastAudioMath::smoothTanh(0.5 * (x0 + x1));
-            else
-                adaaOut = (f1_x0 - f1_prev) / dx01;
-        }
+        if (std::fabs(dx01) < 1.0e-5)
+            adaaOut = FastAudioMath::smoothTanh(0.5 * (x0 + x1));
         else
-        {
-            // 2次ADAA公式:
-            // y[n] = (2 / (x0 - x2)) * [ (F2(x0) - F2(x1))/(x0 - x1) - (F2(x1) - F2(x2))/(x1 - x2) ]
-            const double term1 = (f2_x0 - f2_prev) / dx01;
-            const double term2 = (f2_prev - f2_x2_prev) / dx12;
-            adaaOut = (2.0 / dx02) * (term1 - term2);
-        }
+            adaaOut = std::clamp((f1_x0 - f1_prev) / dx01, -1.0, 1.0);
 
         // 状態更新
         x2 = x1;

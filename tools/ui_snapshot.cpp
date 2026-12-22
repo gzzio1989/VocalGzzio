@@ -2,6 +2,8 @@
 #include "PluginEditor.h"
 #include "BinaryData.h"
 #include <juce_audio_formats/juce_audio_formats.h>
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -10,6 +12,12 @@ int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
     if (argc < 2) return 2;
+
+    if (std::strcmp (argv[1], "--version") == 0)
+    {
+        std::printf ("%s\n", JucePlugin_VersionString);
+        return 0;
+    }
 
     if (argc >= 4 && std::strcmp (argv[1], "--process-wav") == 0)
     {
@@ -102,6 +110,67 @@ int main (int argc, char** argv)
             proc.processBlock (block, midi);
             audio.copyFrom (0, pos, block, 0, 0, n);
             audio.copyFrom (1, pos, block, 1, 0, n);
+        }
+
+        // [v8.2.2] 恒久波形品質ゲート：NaN/Inf・デジタルクリップ・物理スロープ上限・中心64サンプル局所インパルス段差クレスト比・ブロック境界ジャンプを厳密検査し、異常波形は絶対に書き出さない
+        {
+            float outPeak = 0.0f, outMaxDy = 0.0f, outMaxD2y = 0.0f, outBlkMaxDy = 0.0f, maxD2Crest = 0.0f;
+            int   worstCrestIdx = 0;
+            bool  allFinite = true;
+            std::vector<float> d2Buf ((size_t) juce::jmax (1, totalSamples), 0.0f);
+
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                const float* rOut = audio.getReadPointer (ch);
+                std::fill (d2Buf.begin(), d2Buf.end(), 0.0f);
+                for (int i = 0; i < totalSamples; ++i)
+                {
+                    const float y = rOut[i];
+                    if (! std::isfinite (y)) { allFinite = false; break; }
+                    outPeak = juce::jmax (outPeak, std::abs (y));
+                    if (i >= 1)
+                    {
+                        const float dyOut = std::abs (rOut[i] - rOut[i - 1]);
+                        outMaxDy = juce::jmax (outMaxDy, dyOut);
+                        if ((i % 256) == 0)
+                            outBlkMaxDy = juce::jmax (outBlkMaxDy, dyOut);
+                    }
+                    if (i >= 2)
+                    {
+                        const float d2Out = std::abs (rOut[i] - 2.0f * rOut[i - 1] + rOut[i - 2]);
+                        d2Buf[(size_t) i] = d2Out;
+                        outMaxD2y = juce::jmax (outMaxD2y, d2Out);
+                    }
+                }
+                for (int idx = 34; idx + 33 < totalSamples; ++idx)
+                {
+                    const float pk2 = d2Buf[(size_t) idx];
+                    if (pk2 > 0.085f)
+                    {
+                        double sq = 0.0;
+                        for (int m = idx - 32; m < idx - 2; ++m)
+                            sq += (double) d2Buf[(size_t) m] * (double) d2Buf[(size_t) m];
+                        for (int m = idx + 3; m < idx + 33; ++m)
+                            sq += (double) d2Buf[(size_t) m] * (double) d2Buf[(size_t) m];
+                        const float bgRms = (float) std::sqrt (sq / 60.0);
+                        const float crest = pk2 / juce::jmax (0.008f, bgRms);
+                        if (crest > maxD2Crest)
+                        {
+                            maxD2Crest = crest;
+                            worstCrestIdx = idx;
+                        }
+                    }
+                }
+            }
+            std::printf ("  [process-wav-gate] ver=%s finite=%d peak=%.4f maxDy=%.4f maxD2y=%.4f maxCrest=%.2f@%.2fs blkMaxDy=%.4f\n",
+                         JucePlugin_VersionString, allFinite ? 1 : 0, outPeak, outMaxDy, outMaxD2y,
+                         maxD2Crest, (double) worstCrestIdx / sr, outBlkMaxDy);
+            if (! allFinite || outPeak > 0.96f || outMaxDy > 0.44f || outMaxD2y > 0.45f || maxD2Crest > 8.5f || outBlkMaxDy > 0.36f)
+            {
+                std::fprintf (stderr, "  [process-wav-gate] REJECTED: Crackle / discontinuity / clipping detected! Refusing to write defective WAV.\n");
+                proc.releaseResources();
+                return 22;
+            }
         }
 
         outFile.getParentDirectory().createDirectory();

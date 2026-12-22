@@ -77,11 +77,11 @@ int main()
     // 1. バージョン 6.6.0・全30世代タイムマシン・6大リファレンスMIX（SYNCROOM合奏含む）・状態保存/復元
     // =========================================================================
     {
-        check (juce::String (JucePlugin_VersionString) == "8.2.1",
-               "v8.2.1 JucePlugin_VersionString is strictly 8.2.1");
+        check (JucePlugin_VersionCode >= 0x080202 && juce::String (JucePlugin_VersionString).isNotEmpty(),
+               "JucePlugin_VersionCode >= 8.2.2 and JucePlugin_VersionString is valid");
         check (VocalGzzioContent::kLegacyVersionCount == 36,
-               "v8.2.1 Legacy Version Time Machine has 36 generations (v1.0.0..v8.2.1)");
-        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (0).verTag) == "v8.2.1"
+               "Legacy Version Time Machine has 36 generations");
+        check (juce::String (VocalGzzioContent::getLegacyVersionSpec (0).verTag) == ("v" + juce::String (JucePlugin_VersionString))
                && VocalGzzioContent::getLegacyVersionSpec (0).era == 820
                && VocalGzzioContent::getLegacyVersionSpec (0).ovLayout == 4,
                "v8.1.1 Slot 0 is v8.1.1 SYNCROOM Mix-Glue & OBS Headroom Edition (era=810, ovLayout=4)");

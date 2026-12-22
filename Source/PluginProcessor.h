@@ -1751,6 +1751,7 @@ private:
     // 出口の自動ヘッドルーム。つぶさないと当然ピークは伸びるので、0dBFSに当たる
     // 手前で**ゆっくり音量を下げる**（速く下げるとそれ自体がつぶし＝リミッタになる）。
     float crushHeadDb = 0.0f, crushHeadAtk = 0.0f, crushHeadRel = 0.0f;
+    float crushLastLinGain = 1.0f; // v8.2.2 ブロック境界ゲイン段差防止ランプ状態
     std::atomic<float> crushMeterDb { 0.0f };   // 画面に「いま何dB守っているか」を出す
 public:
     // 画面用: いま「つぶさない」が守っている量(dB)と、張り具合(0..1)
@@ -1887,6 +1888,7 @@ private:
     // ---- v2.4.0 マイク音量(入力トリム) & 音量キープ(自動ゲインライド) ----
     float inGainNow = 1.0f, inGainA = 0.0f;              // なめした入力ゲイン
     float rideEnv2 = 0.0f, rideGDb = 0.0f;               // ラウドネス^2 / 現在のゲイン(dB)
+    float rideLastLinGain = 1.0f;                        // v8.2.2 初回プライミング＆ホールド区間のブロック境界段差防止状態
     float rideRmsA = 0.0f, rideSlewA = 0.0f;
     bool  ridePrimed = false;                            // v6.9.0: 起動後初回発声でラウドネス包絡を即時プライミング済みか
     int   ridePrimeSamples = 0;                          // v6.9.0: 初回発声の最初の12ms群遅延立ち上がりを除き12〜48ms平均で無偏ロックする窓
@@ -2370,6 +2372,7 @@ private:
     juce::dsp::IIR::Filter<float> micDistBodyL, micDistBodyR, micDistPresL, micDistPresR;
     float                         micDistLoEnv           { 0.0f }, micDistMidEnv { 0.0f }, micDistVocEnv { 0.0f };
     float                         micDistLowDb           { 0.0f }, micDistPresDb { 0.0f }, micDistGainDb { 0.0f };
+    float                         micDistLastLinGain     { 1.0f }; // v8.2.2 ブロック境界ゲイン段差防止ランプ状態
     float                         micDistAppliedLowDb    { -99.0f }, micDistAppliedPresDb { -99.0f };
     std::atomic<float>            meterMicDistStabDb     { 0.0f };
 

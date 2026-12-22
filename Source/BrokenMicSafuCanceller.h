@@ -73,9 +73,11 @@ public:
         aSbRmsAtk   = onePoleTauMs (0.24, sr);
         aSbRmsRel   = onePoleTauMs (0.48, sr);
         aSbPeakRel  = onePoleTauMs (0.24, sr);
-        aConsAtk    = onePoleTauMs (1.60, sr);
-        aConsRel    = onePoleTauMs (3.20, sr);
-        aTailHfSlew = onePoleTauMs (7.50, sr);
+        aConsAtk       = onePoleTauMs (1.60, sr);
+        aConsRel       = onePoleTauMs (3.20, sr);
+        aConsGuardAtk  = onePoleTauMs (0.35, sr);
+        aConsGuardRel  = onePoleTauMs (1.80, sr);
+        aTailHfSlew    = onePoleTauMs (7.50, sr);
 
         aPowAtk     = onePoleTauMs (1.60, sr);
         aPowRel     = onePoleTauMs (6.00, sr);
@@ -143,6 +145,7 @@ public:
         tailEnvHf              = 0.0f;
         tailAbortedByConsonant = true;
         voicedWeight           = 0.0f;
+        consBypassSm           = 1.0f;
         lowPow                 = 0.0f;
         lowTailPow             = 0.0f;
         hfConsPow              = 0.0f;
@@ -374,10 +377,12 @@ public:
             const float envHfCons = std::sqrt (std::max (0.0f, hfConsPow));
             tailEnvHf += aTailHfSlew * (envHfCons - tailEnvHf);
 
-            const bool isUnvoicedFricative = (envHfCons > envLow * 1.15f + 1.0e-3f)
-                                          && (envLow < 0.024f || curPeriodR0 < 0.88f);
-            const float consBypass = isUnvoicedFricative ? 0.0f : 1.0f;
-            const float wvSafe = wv * consBypass;
+            const float hfDom01        = std::clamp ((envHfCons - (envLow * 1.08f + 8.0e-4f)) / (envLow * 0.22f + 6.0e-4f), 0.0f, 1.0f);
+            const float lowWeak01      = std::max (std::clamp ((0.028f - envLow) * (1.0f / 0.010f), 0.0f, 1.0f),
+                                                   std::clamp ((0.90f - curPeriodR0) * (1.0f / 0.06f), 0.0f, 1.0f));
+            const float wantConsBypass = 1.0f - hfDom01 * lowWeak01;
+            consBypassSm += ((wantConsBypass < consBypassSm) ? aConsGuardAtk : aConsGuardRel) * (wantConsBypass - consBypassSm);
+            const float wvSafe = wv * consBypassSm;
 
             // 母音オフセット後の単調減衰尾トラッキング（低域基音が48ms包絡の45%未満へ急落した時点で即座に減衰尾カウント開始）
             if (wvSafe > 0.45f && envLow > 0.022f && envLow >= envLowTail * 0.45f)
@@ -1082,7 +1087,7 @@ private:
     std::array<float, kNumSubBands> aSplit {};
     float aLowAtk = 0.03f, aLowRel = 0.008f, aLowTailAtk = 0.01f, aLowTailRel = 0.00043f;
     float aSbRmsAtk = 0.05f, aSbRmsRel = 0.022f, aSbPeakRel = 0.04f;
-    float aConsAtk = 0.012f, aConsRel = 0.006f, aTailHfSlew = 0.0028f;
+    float aConsAtk = 0.012f, aConsRel = 0.006f, aConsGuardAtk = 0.06f, aConsGuardRel = 0.011f, aTailHfSlew = 0.0028f;
     float aPowAtk = 0.012f, aPowRel = 0.0034f;
     float aVoicedAtk = 0.013f, aVoicedRel = 0.0075f;
     float aSpikeAtk = 1.00f, aSpikeRel = 0.015f, aBodySpikeRel = 0.032f;
@@ -1135,6 +1140,7 @@ private:
     float tailEnvHf              = 0.0f;
     bool  tailAbortedByConsonant = true;
     float voicedWeight           = 0.0f;
+    float consBypassSm           = 1.0f;
     float lowPow                 = 0.0f;
     float lowTailPow             = 0.0f;
     float hfConsPow              = 0.0f;
