@@ -45,6 +45,19 @@ def check_repo_version_sync(repo_root: Path = REPO_ROOT) -> int:
     if '"v" JucePlugin_VersionString' not in editor_cpp:
         failures.append("Source/PluginEditor.cpp: Slot 0 が '\"v\" JucePlugin_VersionString' 単一情報源を使用していません。")
 
+    # v8.3.0: 恒久品質ルール台帳の存在と構造的再発防止チェック（同じミスを二度と繰り返さない）
+    rules_md = repo_root / "docs" / "USER_QUALITY_RULES.md"
+    if not rules_md.exists():
+        failures.append("docs/USER_QUALITY_RULES.md: 恒久品質ルール台帳が存在しません。")
+
+    proc_cpp = (repo_root / "Source" / "PluginProcessor.cpp").read_text(encoding="utf-8", errors="replace")
+    if "xL * (1.0f - blend) + tailVibFormL.processSample" in proc_cpp:
+        failures.append("Source/PluginProcessor.cpp: 語尾ビブラートにジェットフランジャー(原音+遅延混合)が再混入しています！")
+
+    tooltips_h = (repo_root / "Source" / "Tooltips.h").read_text(encoding="utf-8", errors="replace")
+    if 'dn_relearn_label() const { return T ("AI学習"' not in tooltips_h:
+        failures.append("Source/Tooltips.h: dn_relearn_label が 'AI学習' に統一されていません。")
+
     readme_specs = [
         (
             repo_root / "配布物" / "はじめにお読みください_製品版.txt",

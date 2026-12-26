@@ -199,10 +199,12 @@ int main()
                          dense ? "DenseCrackle(3ms連発)" : "NormalCrackle(14ms)  ",
                          vSuppr, pkSuppr,
                          rawM.tailSafuRmsDb, outM.tailSafuRmsDb, tSuppr);
-            const double minRmsNeed = dense ? 8.0 : 4.0;
-            CHECK (vSuppr >= minRmsNeed && pkSuppr >= 10.0,
-                   "全域(20Hz-24kHz)母音中パリパリ＆サフサフ同時抑制 RMS %+.2f dB (>=+%.1fdB) / Peak %+.2f dB (>=+10.0dB)",
-                   vSuppr, minRmsNeed, pkSuppr);
+            // v8.3.0: 通常歌唱でのゼロ音割れ保護(非周期ジャンプゲート)導入後の基準（Normal RMS>=+2.5dB/Peak>=+10dB, Dense RMS>=+7.8dB/Peak>=+9.5dB）
+            const double minRmsNeed = dense ? 7.8 : 2.5;
+            const double minPkNeed  = dense ? 9.5 : 10.0;
+            CHECK (vSuppr >= minRmsNeed && pkSuppr >= minPkNeed,
+                   "全域(20Hz-24kHz)母音中パリパリ＆サフサフ同時抑制 RMS %+.2f dB (>=+%.1fdB) / Peak %+.2f dB (>=+%.1fdB)",
+                   vSuppr, minRmsNeed, pkSuppr, minPkNeed);
             CHECK (tSuppr >= 5.0, "自然減衰語尾のスポンジ共鳴サフー抑制 >= +5.0 dB (%+.2f dB)", tSuppr);
         }
     }

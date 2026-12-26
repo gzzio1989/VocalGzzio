@@ -707,7 +707,8 @@ int main()
         const float defDelay   = proc.apvts.getRawParameterValue ("delay")->load();
         const float defDlyOn   = proc.apvts.getRawParameterValue ("dly_on")->load();
         const float defAtAmt   = proc.apvts.getRawParameterValue ("at_amount")->load();
-        check (defWidth == 0.0f && defDoubler == 0.0f && defDblOn < 0.5f && defDelay == 0.0f && defDlyOn < 0.5f && defAtAmt >= 80.0f,
+        // v8.3.0: 自然プロ仕様の既定補正強さ(48%)としつつ、width/doubler/delay の原音多重ダブリングは完全OFFを厳守
+        check (defWidth == 0.0f && defDoubler == 0.0f && defDblOn < 0.5f && defDelay == 0.0f && defDlyOn < 0.5f && defAtAmt >= 40.0f,
                "v6.0.0 Initial setup defaults width/doubler/delay dry-copy layers to OFF so pitched voice never doubles with raw taps");
 
         // A3 (220.0 Hz) に対して約 +35.8 cents 高い 224.6 Hz の歌声をクロマチック補正し、原音 224.6 Hz 成分が残っていないことを周波数解析で証明

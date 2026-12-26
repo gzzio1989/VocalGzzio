@@ -48,8 +48,9 @@ public:
         tau0Samples = juce::jlimit (24.0f, (float) (kRingSize / 2 - 24),
                                     std::round (0.00195f * (float) sr));
         maxExcursion = juce::jmin (tau0Samples - 4.0f, (float) (kRingSize - 8) - tau0Samples);
-        rateSlewCoeff = 1.0f - std::exp (-1.0f / juce::jmax (1.0f, 0.0024f * (float) sr));
-        leakPerSample = 1.0f / juce::jmax (1.0f, 0.48f * (float) sr);
+        // v8.3.0: プロ仕様・非知覚スムーズ追従（±11cデッドゾーン内は完全透過、範囲外の本物のふらつきだけ滑らかに制振）
+        rateSlewCoeff = 1.0f - std::exp (-1.0f / juce::jmax (1.0f, 0.0055f * (float) sr));
+        leakPerSample = 1.0f / juce::jmax (1.0f, 0.50f * (float) sr);
         reset();
     }
 
@@ -101,11 +102,12 @@ public:
             else
             {
                 voicedHoldSec = juce::jmin (10.0f, voicedHoldSec + blockDt);
-                const float fastAlpha = 1.0f - std::exp (-blockDt / 0.0035f);
+                // v8.3.0: 10ms 平滑で YIN ジッターを除去しつつ 2Hz帯ふらつきへの位相遅れを抑制
+                const float fastAlpha = 1.0f - std::exp (-blockDt / 0.010f);
                 mFast += fastAlpha * (mIn - mFast);
 
                 const float jump = std::abs (mIn - mAnchor);
-                if (jump > 0.52f)
+                if (jump > 0.48f)
                 {
                     // 半音以上のメロディ移動・こぶし・フォールはノート遷移とみなして即追従
                     mAnchor = mIn;
@@ -117,52 +119,56 @@ public:
                 }
                 else
                 {
-                    // 持続母音中は 420ms 時定数でノート重心を安定保持し、1.2〜3.6Hz のフラつきにアンカーが引きずられないようにする
-                    const float anchorAlpha = 1.0f - std::exp (-blockDt / 0.42f);
+                    // v8.3.0: 歌手の自然な歌唱中心へ 520ms 時定数で静かに追従（勝手な強制半音スナップを廃止し、バレないプロ仕様へ）
+                    const float anchorAlpha = 1.0f - std::exp (-blockDt / 0.52f);
                     mAnchor += anchorAlpha * (mFast - mAnchor);
-
-                    const float nearestSemi = std::round (mAnchor);
-                    if (std::abs (nearestSemi - mAnchor) < 0.22f && voicedHoldSec > 0.10f)
-                    {
-                        const float semiPull = juce::jmin (0.25f, blockDt * 1.4f);
-                        mAnchor += semiPull * (nearestSemi - mAnchor);
-                    }
                 }
             }
 
-            const float dev = juce::jlimit (-0.50f, 0.50f, mFast - mAnchor);
-            const float vel = (blockDt > 1.0e-5f) ? ((dev - prevDev) / blockDt) : 0.0f;
-            prevDev = dev;
+            const float rawDev = juce::jlimit (-0.45f, 0.45f, mFast - mAnchor);
+            const float absDev = std::abs (rawDev);
+            // v8.3.0: ±11セント（0.11半音）の人間味デッドゾーン（合っている時は完全透過 0.0）＋ C1フル回復ニー（大きく外れたふらつきだけ滑らかに制振）
+            constexpr float kDeadZoneSemi = 0.11f;
+            constexpr float kKneeSemi     = 0.055f;
+            float dev = 0.0f;
+            if (absDev > kDeadZoneSemi)
+            {
+                const float tKnee = smoothStep (kDeadZoneSemi, kDeadZoneSemi + kKneeSemi, absDev);
+                dev = rawDev * tKnee;
+            }
+
+            const float vel = (blockDt > 1.0e-5f) ? ((rawDev - prevDev) / blockDt) : 0.0f;
+            prevDev = rawDev;
 
             // Rayleigh 瞬間変調周波数推定: f_mod = (1 / 2π) * sqrt(E[vel^2] / E[dev^2])
             const float modAlpha = 1.0f - std::exp (-blockDt / 0.075f);
-            envDevSq += modAlpha * (dev * dev - envDevSq);
+            envDevSq += modAlpha * (rawDev * rawDev - envDevSq);
             envVelSq += modAlpha * (vel * vel - envVelSq);
 
             const float rmsDev = std::sqrt (juce::jmax (0.0f, envDevSq));
             float detectedVib = 0.0f;
-            if (rmsDev > 0.035f && envDevSq > 1.0e-6f)
+            if (rmsDev > 0.032f && envDevSq > 1.0e-6f)
             {
                 const float fMod = (1.0f / juce::MathConstants<float>::twoPi)
                                  * std::sqrt (envVelSq / (envDevSq + 1.0e-6f));
-                // 4.4Hz〜8.8Hz の周期的な揺れは意図的な歌唱ビブラートとして保護する
-                const float rise = smoothStep (4.1f, 4.9f, fMod);
-                const float fall = 1.0f - smoothStep (8.6f, 11.0f, fMod);
+                // 3.8Hz〜9.5Hz の周期的な揺れは意図的な歌唱ビブラートとして100%保護する
+                const float rise = smoothStep (3.6f, 4.4f, fMod);
+                const float fall = 1.0f - smoothStep (9.2f, 11.5f, fMod);
                 detectedVib = rise * fall;
             }
 
             const float wantVib = juce::jmax (extVibConf, detectedVib);
-            const float vibAlpha = 1.0f - std::exp (-blockDt / (wantVib > vibConf ? 0.035f : 0.090f));
+            const float vibAlpha = 1.0f - std::exp (-blockDt / (wantVib > vibConf ? 0.025f : 0.110f));
             vibConf += vibAlpha * (wantVib - vibConf);
 
-            // 発声直後25msはフェードインし、ビブラート検出時は制振ゲインを 6% まで下げて表情を守る
-            const float onsetRamp = smoothStep (0.008f, 0.028f, voicedHoldSec);
-            const float confGate  = smoothStep (0.45f, 0.70f, f0Conf);
-            const float dampGain  = 0.88f * onsetRamp * confGate * (1.0f - 0.94f * vibConf);
+            // v8.3.0: 歌い出し 35〜95ms のしゃくりを保護しつつ、±11cを超えた明らかなふらつきだけをビブラート100%保護のまま制振
+            const float onsetRamp = smoothStep (0.035f, 0.095f, voicedHoldSec);
+            const float confGate  = smoothStep (0.52f, 0.75f, f0Conf);
+            const float dampGain  = 0.80f * onsetRamp * confGate * (1.0f - 0.98f * vibConf);
 
             // f_out = f_in * (1 - dτ/dt) より、ピッチが上ずった時(dev > 0)は dτ/dt > 0 で遅延を伸ばしてピッチを下げる
             const float fracErr = std::exp2 (dev / 12.0f) - 1.0f;
-            targetRate = juce::jlimit (-0.035f, 0.035f, dampGain * fracErr);
+            targetRate = juce::jlimit (-0.030f, 0.030f, dampGain * fracErr);
             activeCorrCents = std::abs (dev * 100.0f * dampGain);
         }
         else

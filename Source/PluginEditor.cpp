@@ -256,7 +256,8 @@ VocalTuner::VocalTuner (VocalGzzioProcessor& p, std::shared_ptr<tip::Language> v
     const int savedString = (int) proc.getUiStateProperty ("ui_tuner_string", 0);
     setTuningMode (savedMode);
     setGuitarString (savedString);
-    startTimerHz (15);
+    // v8.3.0: 45Hz 滑らかチューナー針描画
+    startTimerHz (45);
 }
 
 void VocalTuner::clearPitchDisplay()
@@ -578,7 +579,7 @@ void VocalTuner::updatePitchDisplay()
     const int target = isInstrumentMode() ? stringNote (detectedString - 1) : lastMidi;
     if (target != pendingMidi) { pendingMidi = target; pendingCount = 1; }
     else ++pendingCount;
-    if (hold > 0 && displayMidi != target && pendingCount < 3)
+    if (hold > 0 && displayMidi != target && pendingCount < 2)
     {
         // A single octave/adjacent-note mistake must not send the needle and
         // the large note label jumping to a different string.
@@ -601,12 +602,11 @@ void VocalTuner::updatePitchDisplay()
     std::sort (sorted.begin(), sorted.begin() + recentCount);
     const float median = sorted[(size_t) (recentCount / 2)];
     const float spread = sorted[(size_t) (recentCount - 1)] - sorted[0];
-    pitchStable = recentCount >= 4 && spread <= 8.0f && pitchConf >= 0.8f;
-    // About 200 ms settling constant at 30 Hz. A median removes one-frame
-    // spikes first; no delay or smoothing is ever applied to the sound itself.
-    dispCents += (median - dispCents) * 0.16f;
-    dispFreq += (freq - dispFreq) * 0.16f;
-    hold = 12; // short dimmed reading after release; never counts as in tune
+    pitchStable = recentCount >= 3 && spread <= 8.0f && pitchConf >= 0.78f;
+    // v8.3.0: 30-45Hz で指と声に即座に吸いつく滑らかな応答係数へ刷新（軽量化モード時のモタつき・固まり解消）
+    dispCents += (median - dispCents) * 0.36f;
+    dispFreq += (freq - dispFreq) * 0.36f;
+    hold = 16;
 }
 
 void VocalTuner::timerCallback()
@@ -2149,6 +2149,156 @@ private:
     bool detached { false };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MidiMapPanel)
+};
+
+//==============================================================================
+// v8.3.0 コントローラー（ゲームパッド）ボタン割当カスタマイズ画面 ＆ 推奨3プリセット
+//   PS / Switch / Xbox コントローラーの各ボタンへライブ歌唱・配信・SYNCROOM・MIXチェック機能を自由に割り当て可能。
+class GamepadMapPanel : public juce::Component,
+                        public EditorPopupLifecycleHook
+{
+    std::shared_ptr<tip::Language> language;
+public:
+    explicit GamepadMapPanel (VocalGzzioProcessor& p, std::shared_ptr<tip::Language> value,
+                              const juce::String& connectedName)
+        : language (std::move (value)), processor (p), padName (connectedName)
+    {
+        setComponentID ("gamepadMapPanel");
+        ownLnf.refreshPaletteColours();
+        setLookAndFeel (&ownLnf);
+
+        titleLbl.setText (language->T ("コントローラー ボタン割当設定", "Controller Button Mapping"), juce::dontSendNotification);
+        titleLbl.setFont (GzzioLnF::uiFont (19.0f, true));
+        titleLbl.setColour (juce::Label::textColourId, Palette::ink);
+        addAndMakeVisible (titleLbl);
+
+        subLbl.setText (padName.isNotEmpty()
+                            ? (language->T ("接続中: ", "Connected: ") + padName
+                               + language->T ("  ／  推奨プリセットを選ぶか各ボタンを自由に編集できます（自動保存）",
+                                              "  /  Choose a recommended preset or customize any button (auto-saved)"))
+                            : language->T ("推奨プリセットを選ぶか各ボタンを自由に編集できます（ゲームコントローラー各種対応・自動保存）",
+                                           "Choose a recommended preset or customize any button (game controllers supported, auto-saved)"),
+                        juce::dontSendNotification);
+        subLbl.setFont (GzzioLnF::uiFont (13.6f, false));
+        subLbl.setColour (juce::Label::textColourId, Palette::inkSoft);
+        addAndMakeVisible (subLbl);
+
+        static const char* const kPreJa[3] = { "推奨① 歌枠・配信ライブ", "推奨② SYNCROOM合奏", "推奨③ 宅録・MIX作業" };
+        static const char* const kPreEn[3] = { "Preset 1: Live Stream", "Preset 2: SYNCROOM", "Preset 3: Studio Mix" };
+        for (int i = 0; i < 3; ++i)
+        {
+            presetBtns[i].setButtonText (language->T (kPreJa[i], kPreEn[i]));
+            presetBtns[i].setColour (juce::TextButton::buttonColourId,
+                                     i == 0 ? Palette::blue.withAlpha (0.28f)
+                                            : (i == 1 ? Palette::green.withAlpha (0.26f) : Palette::yellow.withAlpha (0.26f)));
+            presetBtns[i].onClick = [this, i]
+            {
+                processor.applyGamepadPreset (i);
+                refreshBoxes();
+            };
+            addAndMakeVisible (presetBtns[i]);
+        }
+
+        for (int s = 0; s < VocalGzzioProcessor::gpSlotCount; ++s)
+        {
+            auto& row = rows[(size_t) s];
+            row.name.setText (VocalGzzioProcessor::getGamepadSlotLabel (s, language->english), juce::dontSendNotification);
+            row.name.setFont (GzzioLnF::uiFont (14.5f, true));
+            row.name.setColour (juce::Label::textColourId, Palette::ink);
+            row.name.setJustificationType (juce::Justification::centredLeft);
+            addAndMakeVisible (row.name);
+
+            for (int a = 0; a < VocalGzzioProcessor::gpaActionCount; ++a)
+                row.box.addItem (VocalGzzioProcessor::getGamepadActionLabel (a, language->english), a + 1);
+            row.box.setSelectedId (processor.getGamepadSlotAction (s) + 1, juce::dontSendNotification);
+            row.box.onChange = [this, s]
+            {
+                if (detached) return;
+                processor.setGamepadSlotAction (s, rows[(size_t) s].box.getSelectedId() - 1);
+            };
+            addAndMakeVisible (row.box);
+        }
+
+        footLbl.setText (language->T ("※ L2 / R2 トリガー＝選択中スロットの連続操作（ワウ／音量／リバーブ／ハモリ） ／ 左スティック＝質感パッド ／ 右スティック＝4方向プリセット",
+                                      "* L2/R2 triggers control active target continuously (Wah / Vol / Reverb / Harmony) / L-Stick = Texture Pad / R-Stick = 4-way Presets"),
+                         juce::dontSendNotification);
+        footLbl.setFont (GzzioLnF::uiFont (13.0f, false));
+        footLbl.setColour (juce::Label::textColourId, Palette::inkSoft);
+        addAndMakeVisible (footLbl);
+
+        setSize (780, 444);
+    }
+
+    ~GamepadMapPanel() override
+    {
+        setLookAndFeel (nullptr);
+    }
+
+    void detachBeforeEditorDestroyed() noexcept override
+    {
+        detached = true;
+        for (auto& b : presetBtns) b.onClick = nullptr;
+        for (auto& r : rows) r.box.onChange = nullptr;
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        g.setColour (Palette::panel);
+        g.fillRoundedRectangle (getLocalBounds().toFloat(), 10.0f);
+        g.setColour (Palette::panelLn);
+        g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.6f), 10.0f, 1.4f);
+    }
+
+    void resized() override
+    {
+        auto b = getLocalBounds().reduced (14, 12);
+        titleLbl.setBounds (b.removeFromTop (28));
+        subLbl  .setBounds (b.removeFromTop (22));
+        b.removeFromTop (6);
+        auto prRow = b.removeFromTop (32);
+        const int pw = (prRow.getWidth() - 16) / 3;
+        for (int i = 0; i < 3; ++i)
+        {
+            presetBtns[i].setBounds (prRow.removeFromLeft (pw));
+            if (i < 2) prRow.removeFromLeft (8);
+        }
+        b.removeFromTop (10);
+        footLbl.setBounds (b.removeFromBottom (24));
+        b.removeFromBottom (6);
+
+        const int halfW = (b.getWidth() - 16) / 2;
+        auto leftCol  = b.removeFromLeft (halfW);
+        b.removeFromLeft (16);
+        auto rightCol = b;
+
+        const int rowH = 38;
+        for (int s = 0; s < VocalGzzioProcessor::gpSlotCount; ++s)
+        {
+            auto& col = (s < 7) ? leftCol : rightCol;
+            auto r = col.removeFromTop (rowH).reduced (0, 3);
+            rows[(size_t) s].name.setBounds (r.removeFromLeft (158));
+            r.removeFromLeft (6);
+            rows[(size_t) s].box.setBounds (r);
+        }
+    }
+
+private:
+    void refreshBoxes()
+    {
+        for (int s = 0; s < VocalGzzioProcessor::gpSlotCount; ++s)
+            rows[(size_t) s].box.setSelectedId (processor.getGamepadSlotAction (s) + 1, juce::dontSendNotification);
+    }
+
+    struct SlotRow { juce::Label name; juce::ComboBox box; };
+    GzzioLnF ownLnf;
+    VocalGzzioProcessor& processor;
+    juce::String padName;
+    juce::Label titleLbl, subLbl, footLbl;
+    juce::TextButton presetBtns[3];
+    SlotRow rows[VocalGzzioProcessor::gpSlotCount];
+    bool detached { false };
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GamepadMapPanel)
 };
 
 
@@ -6556,34 +6706,10 @@ VocalGzzioContent::VocalGzzioContent (VocalGzzioProcessor& p)
     srcModeBox.setJustificationType (juce::Justification::centred);
     srcModeAttach = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>
                         (processor.apvts, "src_mode", srcModeBox);
-    // v3.0 使いかたを選び直したら「つぶさない」も、その使いかたのおすすめに合わせる。
-    //  うた／アコギだけ／弾き語り = ON（大きく出したところが曲の山なので潰さない）
-    //  しゃべり                   = OFF（話し声は音量がそろっている方が聞き取りやすい）
-    //  ★あくまで**選び直したときの初期値**。そのあとスイッチを触れば、そちらが残る。
-    //   ホストのオートメーションで src_mode が動いたときは触らない（勝手に音を
-    //   変えないため）。人が選んだときだけ効く。
+    // v8.3.0: 用途切替時にユーザーの「つぶさない(crush_on)」設定を勝手に変更しない！
     srcModeBox.onChange = [this]
     {
-        const int m = juce::jmax (0, srcModeBox.getSelectedItemIndex());
-        if (auto* prm = processor.apvts.getParameter ("crush_on"))
-        {
-            const bool want = crushRecommendedFor (m);
-            if ((prm->getValue() > 0.5f) != want)
-            {
-                prm->beginChangeGesture();
-                prm->setValueNotifyingHost (want ? 1.0f : 0.0f);
-                prm->endChangeGesture();
-            }
-        }
-        // v3.1 使いかたごとに覚えてある値を出し入れする（設計書§3）。
-        //  タイマー(500ms)でも同じものを呼んでいるが、画面から選んだときに
-        //  0.5秒待たされると「効いていない」と見えるので、ここでも即座に呼ぶ。
-        //  二重に呼ばれても、使いかたが変わっていなければ何もしない。
         processor.applyUseModeMemoryIfChanged();
-
-        // v3.1 使いかたが変わったら、その使いかたで**通らない**ツマミを出し入れする。
-        //  applyModeVisibility() を丸ごと呼ばないのは、あちらが easyComboPhase を
-        //  0 に戻すから（10秒おまかせの途中経過が黙って消える）。
         applyKnobVisibility();
         resized();
         repaint();
@@ -6729,31 +6855,45 @@ VocalGzzioContent::VocalGzzioContent (VocalGzzioProcessor& p)
                       (processor.apvts, "crush_on", crushBtn);
     addAndMakeVisible (crushBtn);
 
-    startTimerHz (20);   // refresh learn/auto-setup state + stream-loudness meter
+    startTimerHz (35);   // v8.3.0: 35Hz 高滑らかメーター・チューナー・リアルタイムAI学習更新
 
-    // ---- v1.5.0 hero row: two one-press auto setups (talk 5 s / sing 8 s) ----
+    // ---- v1.5.0 / v8.3.0 hero row: 歌いながらじっくり調整できるリアルタイムAI学習（押して開始→歌いながら自動追従→再クリックで確定） ----
     autoSetupButton.setButtonText (language->autoset_label());
-    autoSetupButton.setTooltip (language->autoset_tip());
+    autoSetupButton.setTooltip (language->T ("押すと話し声を聴きながらリアルタイムAI学習を開始します（時間制限なし・約2秒ごとに穏やかに追従）。満足したらもう一度押して確定します。",
+                                             "Click to start continuous real-time AI voice learning (adapts smoothly while speaking). Click again whenever ready to lock settings."));
     autoSetupButton.setColour (juce::TextButton::buttonColourId, Palette::ice.withAlpha (0.18f));
     autoSetupButton.onClick = [this]
     {
-        processor.requestAutoSetup (0);
-        autoSetupMsg.clear();
+        if (processor.isLiveAutoSetup() && processor.getAutoSetupMode() == 0)
+        {
+            processor.stopLiveAutoSetup();
+        }
+        else
+        {
+            processor.requestLiveAutoSetup (0);
+            autoSetupMsg = language->T ("🎙 AI学習中… いつもの声で話しながら音の変化を確認し、良くなったらもう一度押して確定してください。",
+                                        "🎙 AI Learning… Speak naturally while settings adapt; click again to lock.");
+            infoText = autoSetupMsg;
+            overviewHint = autoSetupMsg;
+        }
         repaint();
     };
     styleButton (autoSetupButton);
     addAndMakeVisible (autoSetupButton);
 
     songSetupButton.setButtonText (language->autoset_sing_label());
-    songSetupButton.setTooltip (language->autoset_sing_tip());
+    songSetupButton.setTooltip (language->T ("押すと歌声を聴きながらリアルタイムAI学習を開始します（8秒で打ち切らず、1フレーズでもサビまででも好きなだけ歌いながらリアルタイムに追従調整）。良くなったらもう一度押して確定します。",
+                                             "Click to start continuous real-time AI singing calibration (no 8s cutoff — adapts smoothly as you sing). Click again to lock."));
     songSetupButton.setColour (juce::TextButton::buttonColourId, Palette::yellow);
     songSetupButton.setColour (juce::TextButton::textColourOffId, Palette::readableOn (Palette::yellow));
     songSetupButton.onClick = [this]
     {
-        // v2.4.0 かんたんモード: 1回押すだけの10秒おまかせ。
-        //   0.0-0.5s 間(話し終わりの声を拾わないための猶予)
-        //   0.5-2.0s ノイズ学習(LEARNと同じ1.5秒。しずかにしてもらう)
-        //   2.0-10.0s うた自動(8秒)
+        if (processor.isLiveAutoSetup() && processor.getAutoSetupMode() == 1)
+        {
+            processor.stopLiveAutoSetup();
+            repaint();
+            return;
+        }
         if (! advancedMode)
         {
             if (easyComboPhase != 0 || processor.isAutoSetupRunning()) return;
@@ -6762,8 +6902,11 @@ VocalGzzioContent::VocalGzzioContent (VocalGzzioProcessor& p)
             repaint();
             return;
         }
-        processor.requestAutoSetup (1);
-        autoSetupMsg.clear();
+        processor.requestLiveAutoSetup (1);
+        autoSetupMsg = language->T ("🎤 AI学習中… 好きなだけ歌いながらリアルタイムに声質を自動調整します。しっくり来たらもう一度押して確定してください。",
+                                    "🎤 AI Learning… Sing freely as AI adapts tone in real time; click again to lock.");
+        infoText = autoSetupMsg;
+        overviewHint = autoSetupMsg;
         repaint();
     };
     styleButton (songSetupButton);
@@ -6856,8 +6999,9 @@ VocalGzzioContent::VocalGzzioContent (VocalGzzioProcessor& p)
         processor.setSymphonicDoublerOn (false);
         processor.setAutoApplauseOn (false);
         processor.clearCustomIrFile();
+        // v8.3.0: 通常のリセットでも部屋の「ノイズを測る」測定データは共有保持する（明示リセット時のみ消去）
         if (! gz::isTestDataIsolated())
-            processor.resetToCleanNeutralState();
+            processor.resetToCleanNeutralState (true);
         syncArgonOrbFromParams();
         syncQuickAssistButtons();
         infoText.clear();
@@ -7223,6 +7367,16 @@ VocalGzzioContent::VocalGzzioContent (VocalGzzioProcessor& p)
     };
     addAndMakeVisible (midiButton);
 
+    // v8.3.0 コントローラー（ゲームパッド）ボタン割当カスタマイズ設定
+    padMapButton.setButtonText (language->T ("パッド割当", "Pad Map"));
+    padMapButton.setTooltip (language->T ("ゲームコントローラーの各ボタン割当と推奨ライブプリセットを編集します。",
+                                          "Customize game controller button assignments and recommended live presets."));
+    padMapButton.setColour (juce::TextButton::buttonColourId, Palette::ice.withAlpha (0.20f));
+    styleButton (padMapButton);
+    padMapButton.setComponentID ("gamepadMapBtn");
+    padMapButton.onClick = [this] { openGamepadMapPopup (padMapButton.getScreenBounds()); };
+    addChildComponent (padMapButton);
+
     // v2.10.0 点検（ゼロ遅延の自己証明／名前ごとの設定／不具合の手がかり）
     checkupButton.setButtonText (language->checkup_label());
     checkupButton.setTooltip (language->checkup_tip());
@@ -7334,11 +7488,12 @@ VocalGzzioContent::VocalGzzioContent (VocalGzzioProcessor& p)
     singSkillBtn.onClick = [this]
     {
         const bool nextOn = ! processor.isSingingSkillSuiteActive();
-        processor.applySingingSkillSuite (nextOn, 1, true);
+        // v8.3.0: プロ仕様・バレない歌うま補正（わざとらしい語尾ビブラートはOFF固定）
+        processor.applySingingSkillSuite (nextOn, 1, false);
         syncQuickAssistButtons();
         infoText = nextOn
-            ? language->T ("歌うま補正 ON：微細ピッチ揺らぎ制振・高音厚み＆喉緩和・母音統一・倍音ブリッジ・語尾ビブラートが有効です（遅延0.0ms）。",
-                           "Skill Assist ON: micro-pitch stabilizer, high-note body, vowel align, mix-voice bridge & tail vibrato active (0.0 ms).")
+            ? language->T ("歌うま補正 ON：±11セントの人間味を残した自然なピッチ安定・高音支え・母音統一が有効です（遅延0.0ms）。",
+                           "Stealth Skill Assist ON: +/-11c human-deadzone pitch stability, high-note support & vowel balance (0.0 ms).")
             : language->T ("歌うま補正 OFF：歌唱アシスト群をオフにしました。",
                            "Skill Assist OFF.");
         repaint();
@@ -8791,7 +8946,8 @@ void VocalGzzioContent::updateTabVisibility()
     charBox.setVisible (fx);
     tapButton.setVisible (fx);
     midiButton.setVisible (fx);     // v2.1.0 MIDIスイッチ設定
-    routeButton.setVisible (fx);    // v4.7.0 入出力モノラル設定
+    padMapButton.setVisible (fx);   // v8.3.0 コントローラーボタン割当設定
+    routeButton.setVisible (! isOverview() && (processor.getActiveUiEra() >= 210 || showAllKnobs)); // v8.3.0 詳細画面のEQ/FX/1つずつ全タブに常設！
     stageButton.setVisible (fx);    // v4.8.0 BGM・録音・声質診断設定
     streamButton.setVisible (fx && processor.isStandalone());   // v2.2.0 配信出力
     lampMega.btn.setVisible (fx);
@@ -8853,7 +9009,7 @@ void VocalGzzioContent::updateTabVisibility()
                          (juce::Component*) &singSkillBtn, (juce::Component*) &quickPitchBtn,
                          (juce::Component*) &detailMicSafuBtn, (juce::Component*) &detailMonMuteBtn,
                          (juce::Component*) &fxWarnButton, (juce::Component*) &midiButton,
-                         (juce::Component*) &routeButton,  (juce::Component*) &stageButton,
+                         (juce::Component*) &padMapButton, (juce::Component*) &stageButton,
                          (juce::Component*) &streamButton })
             c->setVisible (false);
         //  その箱のスイッチ・コンボ類は出し、ほかの箱のものはしまう。
@@ -8895,6 +9051,7 @@ void VocalGzzioContent::updateTabVisibility()
     detailMuteBtn .setVisible (modernTopTools);
     detailLiteBtn .setVisible (modernTopTools);
     globalLangBtn .setVisible (modernTopTools);
+    routeButton   .setVisible (! isOverview() && (eraNow >= 210 || showAllKnobs));
     detailMonMuteBtn.setVisible (processor.isStandalone() && ! isOverview() && ! focusMode && (eraNow >= 590 || showAllKnobs));
     if (eraNow < 590 && ! showAllKnobs && ! isOverview())
     {
@@ -9451,6 +9608,166 @@ void VocalGzzioContent::addKnob (Knob& k, const juce::String& paramID, const juc
                        (processor.apvts, paramID, k.slider);
 }
 
+void VocalGzzioContent::openGamepadMapPopup (juce::Rectangle<int> anchorScreenBounds)
+{
+    auto panel = std::make_unique<GamepadMapPanel> (processor, language, curGamepadState.deviceName);
+    launchManagedCallOut (std::move (panel), toLocalCallOutAnchor (anchorScreenBounds));
+}
+
+void VocalGzzioContent::executeGamepadAction (int actionId, bool pressed, bool wasPressed)
+{
+    auto setParamNorm = [this] (const char* id, float unnormVal)
+    {
+        if (auto* p = processor.apvts.getParameter (id))
+            p->setValueNotifyingHost (processor.apvts.getParameterRange (id).convertTo0to1 (unnormVal));
+    };
+
+    const bool rising = (pressed && ! wasPressed);
+    switch (actionId)
+    {
+        case VocalGzzioProcessor::gpaNone:
+            break;
+        case VocalGzzioProcessor::gpaCoughMute:
+            if (rising) { processor.toggleCoughMute(); syncQuickAssistButtons(); repaint(); }
+            break;
+        case VocalGzzioProcessor::gpaHarmonyToggle:
+            if (rising)
+            {
+                const bool curJn = processor.apvts.getRawParameterValue ("jn_on")->load() > 0.5f;
+                setParamNorm ("jn_on", curJn ? 0.0f : 1.0f);
+                if (! curJn && (int) processor.apvts.getRawParameterValue ("jn_harm")->load() == 0)
+                    setParamNorm ("jn_harm", 1.0f);
+                repaint();
+            }
+            break;
+        case VocalGzzioProcessor::gpaChorusBoost:
+            if (rising) { processor.setChorusBoostMode (! processor.getChorusBoostMode()); repaint (overviewHelp); }
+            break;
+        case VocalGzzioProcessor::gpaCompareDry:
+            if (pressed != wasPressed) { processor.compareBypass.store (pressed); repaint(); }
+            break;
+        case VocalGzzioProcessor::gpaMonitorMute:
+            if (rising) { processor.setMonitorMute (! processor.getMonitorMute()); syncQuickAssistButtons(); repaint(); }
+            break;
+        case VocalGzzioProcessor::gpaReverbToggle:
+            if (rising)
+            {
+                const bool curRev = processor.apvts.getRawParameterValue ("revon")->load() > 0.5f;
+                setParamNorm ("revon", curRev ? 0.0f : 1.0f);
+                if (! curRev && processor.apvts.getRawParameterValue ("revmix")->load() < 1.0f)
+                    setParamNorm ("revmix", 16.0f);
+                repaint();
+            }
+            break;
+        case VocalGzzioProcessor::gpaPitchToggle:
+            if (rising)
+            {
+                const bool curAt = processor.apvts.getRawParameterValue ("at_on")->load() > 0.5f;
+                setParamNorm ("at_on", curAt ? 0.0f : 1.0f);
+                syncQuickAssistButtons();
+                repaint();
+            }
+            break;
+        case VocalGzzioProcessor::gpaSingSkillToggle:
+            if (rising)
+            {
+                processor.applySingingSkillSuite (! processor.isSingingSkillSuiteActive(), 1, false);
+                syncQuickAssistButtons();
+                repaint();
+            }
+            break;
+        case VocalGzzioProcessor::gpaSyncroomToggle:
+            if (rising) { processor.setSyncroomLiveMode (! processor.getSyncroomLiveMode()); repaint(); }
+            break;
+        case VocalGzzioProcessor::gpaAutoMcCycle:
+            if (rising) { processor.cycleAutoMcMode(); repaint(); }
+            break;
+        case VocalGzzioProcessor::gpaAmbientToggle:
+            if (processor.getPadAmbientMomentary())
+            {
+                if (pressed != processor.getPadAmbientActive())
+                {
+                    processor.setPadAmbientActive (pressed);
+                    overviewHint.clear();
+                    repaint (overviewHelp);
+                }
+            }
+            else if (rising)
+            {
+                processor.setPadAmbientActive (! processor.getPadAmbientActive());
+                overviewHint.clear();
+                repaint (overviewHelp);
+            }
+            break;
+        case VocalGzzioProcessor::gpaRewriteDelay:
+            if (rising) { processor.setPadRewriteDelayActive (! processor.getPadRewriteDelayActive()); overviewHint.clear(); repaint (overviewHelp); }
+            break;
+        case VocalGzzioProcessor::gpaPingPongDelay:
+            if (rising) { processor.setPadPingPongActive (! processor.getPadPingPongActive()); overviewHint.clear(); repaint (overviewHelp); }
+            break;
+        case VocalGzzioProcessor::gpaNextPreset:
+            if (rising)
+            {
+                if (overviewLayoutMode == 4)
+                    applyReferenceMixPresetByIndex ((vividActiveRefMix + 1) % gzzio::kNumRefMixPresets, true);
+                else
+                {
+                    const int nextId = (finishPresetBox.getSelectedId() % gzzio::kNumFinishPresets) + 1;
+                    finishPresetBox.setSelectedId (nextId, juce::sendNotificationSync);
+                    overviewHint.clear(); repaint (overviewHelp);
+                }
+            }
+            break;
+        case VocalGzzioProcessor::gpaPrevPreset:
+            if (rising)
+            {
+                if (overviewLayoutMode == 4)
+                    applyReferenceMixPresetByIndex ((vividActiveRefMix + gzzio::kNumRefMixPresets - 1) % gzzio::kNumRefMixPresets, true);
+                else
+                {
+                    const int curId = juce::jmax (1, finishPresetBox.getSelectedId());
+                    const int prevId = ((curId - 2 + gzzio::kNumFinishPresets) % gzzio::kNumFinishPresets) + 1;
+                    finishPresetBox.setSelectedId (prevId, juce::sendNotificationSync);
+                    overviewHint.clear(); repaint (overviewHelp);
+                }
+            }
+            break;
+        case VocalGzzioProcessor::gpaTargetPrev:
+            if (rising) { processor.setPadTargetSlot ((processor.getPadTargetSlot() + 3) % 4); overviewHint.clear(); repaint (overviewHelp); }
+            break;
+        case VocalGzzioProcessor::gpaTargetNext:
+            if (rising) { processor.setPadTargetSlot ((processor.getPadTargetSlot() + 1) % 4); overviewHint.clear(); repaint (overviewHelp); }
+            break;
+        case VocalGzzioProcessor::gpaL3OrbLock:
+            if (rising)
+            {
+                processor.setPadL3Locked (! processor.getPadL3Locked());
+                overviewHint.clear();
+                repaint (overviewHelp);
+                if (! argonPadRect.isEmpty()) repaint (argonPadRect);
+            }
+            break;
+        case VocalGzzioProcessor::gpaLiveAiSing:
+            if (rising)
+            {
+                if (auto* b = dynamic_cast<juce::Button*> (findChildWithID ("songSetup")))
+                    if (b->onClick) b->onClick();
+            }
+            break;
+        case VocalGzzioProcessor::gpaNoiseLearn:
+            if (rising) { processor.requestDenoiseLearn(); repaint(); }
+            break;
+        case VocalGzzioProcessor::gpaVolUp:
+            if (rising) { processor.setOutputVolumePct (juce::jlimit (0.0f, 200.0f, processor.getOutputVolumePct() + 5.0f)); repaint(); }
+            break;
+        case VocalGzzioProcessor::gpaVolDown:
+            if (rising) { processor.setOutputVolumePct (juce::jlimit (0.0f, 200.0f, processor.getOutputVolumePct() - 5.0f)); repaint(); }
+            break;
+        default:
+            break;
+    }
+}
+
 void VocalGzzioContent::pollGamepadAndApply()
 {
     gz::GamepadState gs;
@@ -9470,8 +9787,8 @@ void VocalGzzioContent::pollGamepadAndApply()
     }
     if (! wasConnected)
     {
-        showVividToast (language->T ("コントローラー接続完了 — L1/R1・R2ワウ・十字キーで生演奏できます",
-                                     "Controller Connected — Live Vocal Control Ready"),
+        showVividToast (language->T ("コントローラー接続完了 — 割当編集で好きな機能を自由に割り当てできます",
+                                     "Controller Connected — Customize buttons anytime via Pad Map"),
                         juce::Colour (0xff10b981));
     }
 
@@ -9481,23 +9798,22 @@ void VocalGzzioContent::pollGamepadAndApply()
             p->setValueNotifyingHost (processor.apvts.getParameterRange (id).convertTo0to1 (unnormVal));
     };
 
-    // 1. L1 / R1 バンパー：中央操作ターゲットスロットを左右スライド切替 (0=音量, 1=ワウ, 2=リバーブ, 3=ハモリ量)
-    if (gs.l1 && ! prevGamepadState.l1)
-    {
-        processor.setPadTargetSlot ((processor.getPadTargetSlot() + 3) % 4);
-        overviewHint.clear();
-        repaint (overviewHelp);
-    }
-    if (gs.r1 && ! prevGamepadState.r1)
-    {
-        processor.setPadTargetSlot ((processor.getPadTargetSlot() + 1) % 4);
-        overviewHint.clear();
-        repaint (overviewHelp);
-    }
+    // 1. カスタマイズ可能な全11ボタンをユーザー割当マップ経由で実行！
+    executeGamepadAction (processor.getGamepadSlotAction (VocalGzzioProcessor::gpL1),     gs.l1,       prevGamepadState.l1);
+    executeGamepadAction (processor.getGamepadSlotAction (VocalGzzioProcessor::gpR1),     gs.r1,       prevGamepadState.r1);
+    executeGamepadAction (processor.getGamepadSlotAction (VocalGzzioProcessor::gpL3),     gs.l3,       prevGamepadState.l3);
+    executeGamepadAction (processor.getGamepadSlotAction (VocalGzzioProcessor::gpDUp),    gs.dUp,      prevGamepadState.dUp);
+    executeGamepadAction (processor.getGamepadSlotAction (VocalGzzioProcessor::gpDRight), gs.dRight,   prevGamepadState.dRight);
+    executeGamepadAction (processor.getGamepadSlotAction (VocalGzzioProcessor::gpDLeft),  gs.dLeft,    prevGamepadState.dLeft);
+    executeGamepadAction (processor.getGamepadSlotAction (VocalGzzioProcessor::gpDDown),  gs.dDown,    prevGamepadState.dDown);
+    executeGamepadAction (processor.getGamepadSlotAction (VocalGzzioProcessor::gpWest),   gs.btnWest,  prevGamepadState.btnWest);
+    executeGamepadAction (processor.getGamepadSlotAction (VocalGzzioProcessor::gpNorth),  gs.btnNorth, prevGamepadState.btnNorth);
+    executeGamepadAction (processor.getGamepadSlotAction (VocalGzzioProcessor::gpEast),   gs.btnEast,  prevGamepadState.btnEast);
+    executeGamepadAction (processor.getGamepadSlotAction (VocalGzzioProcessor::gpSouth),  gs.btnSouth, prevGamepadState.btnSouth);
 
-    // 2. L2 / R2 アナログトリガー（遊びデッドゾーン考慮済み）：選択中ターゲットを連続コントロール
+    // 2. L2 / R2 アナログトリガー（選択中ターゲットを連続コントロール）
     const int slot = processor.getPadTargetSlot();
-    if (slot == 1) // ボーカルワウ（R2で開き、離すかL2でスッと戻る表現ペダル動作）
+    if (slot == 1)
     {
         const float wahTarget = juce::jlimit (0.0f, 1.0f, gs.r2 - gs.l2 * 0.65f);
         if (std::abs (wahTarget - processor.getPadWahAmount()) > 0.008f)
@@ -9509,19 +9825,16 @@ void VocalGzzioContent::pollGamepadAndApply()
     else if (gs.l2 > 0.02f || gs.r2 > 0.02f)
     {
         const float delta = (gs.r2 - gs.l2);
-        if (slot == 0) // 最終出力音量 (outputVolumePct: 0..200%)
-        {
-            const float curV = processor.getOutputVolumePct();
-            processor.setOutputVolumePct (juce::jlimit (0.0f, 200.0f, curV + delta * 3.2f));
-        }
-        else if (slot == 2) // リバーブ強さ (revmix: 0..100%)
+        if (slot == 0)
+            processor.setOutputVolumePct (juce::jlimit (0.0f, 200.0f, processor.getOutputVolumePct() + delta * 3.2f));
+        else if (slot == 2)
         {
             const float curR = processor.apvts.getRawParameterValue ("revmix")->load();
             if (delta > 0.05f && processor.apvts.getRawParameterValue ("revon")->load() < 0.5f)
                 setParamNorm ("revon", 1.0f);
             setParamNorm ("revmix", juce::jlimit (0.0f, 100.0f, curR + delta * 2.4f));
         }
-        else if (slot == 3) // ハモリ量 (jn_mix: 0..100%)
+        else if (slot == 3)
         {
             const float curH = processor.apvts.getRawParameterValue ("jn_mix")->load();
             if (delta > 0.05f && processor.apvts.getRawParameterValue ("jn_on")->load() < 0.5f)
@@ -9531,26 +9844,14 @@ void VocalGzzioContent::pollGamepadAndApply()
         repaint (overviewHelp);
     }
 
-    // 3. 左スティック (3D質感パッド移動) ＋ L3押し込みで位置確定ロック！
-    if (gs.l3 && ! prevGamepadState.l3)
-    {
-        processor.setPadL3Locked (! processor.getPadL3Locked());
-        overviewHint.clear();
-        repaint (overviewHelp);
-        if (! argonPadRect.isEmpty()) repaint (argonPadRect);
-    }
+    // 3. 左スティック (3D質感パッド移動)
     if (! processor.getPadL3Locked() && (std::abs (gs.lx) > 0.02f || std::abs (gs.ly) > 0.02f))
     {
         argonOrbX = juce::jlimit (0.08f, 0.92f, argonOrbX + gs.lx * 0.032f);
         argonOrbY = juce::jlimit (0.08f, 0.92f, argonOrbY + gs.ly * 0.032f);
-        const float velvet = juce::jlimit (0.0f, 100.0f, (1.0f - argonOrbX) * 85.0f);
-        const float silk   = juce::jlimit (0.0f, 100.0f, argonOrbX * 88.0f);
-        const float focus  = juce::jlimit (0.0f, 100.0f, (1.0f - argonOrbY) * 86.0f);
-        const float halo   = juce::jlimit (0.0f, 100.0f, argonOrbY * 78.0f);
-        setParamNorm ("argon_velvet", velvet);
-        setParamNorm ("argon_silk",   silk);
-        setParamNorm ("argon_focus",  focus);
-        setParamNorm ("argon_halo",   halo);
+        setParamNorm ("argon_velvet", juce::jlimit (0.0f, 100.0f, (1.0f - argonOrbX) * 85.0f));
+        setParamNorm ("argon_silk",   juce::jlimit (0.0f, 100.0f, argonOrbX * 88.0f));
+        setParamNorm ("argon_focus",  juce::jlimit (0.0f, 100.0f, (1.0f - argonOrbY) * 86.0f));
         repaintArgonControls (false, false);
     }
 
@@ -9559,14 +9860,13 @@ void VocalGzzioContent::pollGamepadAndApply()
     if (rMag > 0.62f)
     {
         const int zone = (std::abs (gs.rx) > std::abs (gs.ry))
-                       ? (gs.rx > 0.0f ? 3 : 2)   // 右=太く力強く(3), 左=丸く親密に・弾き語り(2)
-                       : (gs.ry < 0.0f ? 1 : 5);  // 上=歌詞を前へ・抜け(1), 下=広く響かせる(5)
+                       ? (gs.rx > 0.0f ? 3 : 2)
+                       : (gs.ry < 0.0f ? 1 : 5);
         if (zone != padRadialZone)
         {
             padRadialZone = zone;
             if (overviewLayoutMode == 4)
             {
-                // 上=01疾走ロック, 左=02近接弾き語り, 下=03透明バラード, 右=05夏空＋ハモリ
                 const int mixMap = (zone == 1) ? 0 : (zone == 2 ? 1 : (zone == 5 ? 2 : 4));
                 applyReferenceMixPresetByIndex (mixMap, true);
             }
@@ -9583,102 +9883,23 @@ void VocalGzzioContent::pollGamepadAndApply()
         padRadialZone = -1;
     }
 
-    // 5. 十字キー：↑アンビエント(押下中モーメンタリー/トグル) / →リライト刻みディレイ / ←ピンポンディレイ / ↓音色順送り
-    if (processor.getPadAmbientMomentary())
-    {
-        if (gs.dUp != processor.getPadAmbientActive())
-        {
-            processor.setPadAmbientActive (gs.dUp);
-            overviewHint.clear();
-            repaint (overviewHelp);
-        }
-    }
-    else if (gs.dUp && ! prevGamepadState.dUp)
-    {
-        processor.setPadAmbientActive (! processor.getPadAmbientActive());
-        overviewHint.clear();
-        repaint (overviewHelp);
-    }
-
-    if (gs.dRight && ! prevGamepadState.dRight)
-    {
-        processor.setPadRewriteDelayActive (! processor.getPadRewriteDelayActive());
-        overviewHint.clear();
-        repaint (overviewHelp);
-    }
-    if (gs.dLeft && ! prevGamepadState.dLeft)
-    {
-        processor.setPadPingPongActive (! processor.getPadPingPongActive());
-        overviewHint.clear();
-        repaint (overviewHelp);
-    }
-    if (gs.dDown && ! prevGamepadState.dDown)
-    {
-        if (overviewLayoutMode == 4)
-        {
-            applyReferenceMixPresetByIndex ((vividActiveRefMix + 1) % gzzio::kNumRefMixPresets, true);
-        }
-        else
-        {
-            const int nextId = (finishPresetBox.getSelectedId() % gzzio::kNumFinishPresets) + 1;
-            finishPresetBox.setSelectedId (nextId, juce::sendNotificationSync);
-            overviewHint.clear();
-            repaint (overviewHelp);
-        }
-    }
-
-    // 6. 4ボタン：□(左)=即ミュート / △(上)=ハモリ切替 / ○(右)=サビ演出 / ×(下)=返しミュート・原音比較
-    if (gs.btnWest && ! prevGamepadState.btnWest)
-    {
-        processor.toggleCoughMute();
-        repaint();
-    }
-    if (gs.btnNorth && ! prevGamepadState.btnNorth)
-    {
-        const bool curJn = processor.apvts.getRawParameterValue ("jn_on")->load() > 0.5f;
-        setParamNorm ("jn_on", curJn ? 0.0f : 1.0f);
-        if (! curJn && (int) processor.apvts.getRawParameterValue ("jn_harm")->load() == 0)
-            setParamNorm ("jn_harm", 1.0f); // 3度上ハモリ
-        repaint();
-    }
-    if (gs.btnEast && ! prevGamepadState.btnEast)
-    {
-        processor.setChorusBoostMode (! processor.getChorusBoostMode());
-        repaint (overviewHelp);
-    }
-    if (processor.isStandalone())
-    {
-        if (gs.btnSouth && ! prevGamepadState.btnSouth)
-        {
-            processor.setMonitorMute (! processor.getMonitorMute());
-            syncQuickAssistButtons();
-            repaint();
-        }
-    }
-    else if (gs.btnSouth != prevGamepadState.btnSouth)
-    {
-        processor.compareBypass.store (gs.btnSouth);
-    }
-
-    // 7. START長押し(約0.65秒)＝うた自動モード ／ SELECT長押し(約0.65秒)＝ノイズ抑制の自動学習開始
+    // 5. START長押し / SELECT長押し（誤爆防止の0.5s長押しで割当アクション発動）
     if (gs.start)
     {
-        if (++padStartHoldTicks >= 10 && ! padStartTriggered)
+        if (++padStartHoldTicks >= 12 && ! padStartTriggered)
         {
             padStartTriggered = true;
-            if (auto* b = dynamic_cast<juce::Button*> (findChildWithID ("songSetup")))
-                if (b->onClick) b->onClick();
+            executeGamepadAction (processor.getGamepadSlotAction (VocalGzzioProcessor::gpStart), true, false);
         }
     }
     else { padStartHoldTicks = 0; padStartTriggered = false; }
 
     if (gs.select)
     {
-        if (++padSelectHoldTicks >= 10 && ! padSelectTriggered)
+        if (++padSelectHoldTicks >= 12 && ! padSelectTriggered)
         {
             padSelectTriggered = true;
-            processor.requestDenoiseLearn();
-            repaint();
+            executeGamepadAction (processor.getGamepadSlotAction (VocalGzzioProcessor::gpSelect), true, false);
         }
     }
     else { padSelectHoldTicks = 0; padSelectTriggered = false; }
@@ -10128,14 +10349,31 @@ void VocalGzzioContent::timerCallback()
         }
     }
 
-    // AUTO SETUP: reflect progress, apply on the message thread when capture ends
+    // AUTO SETUP: リアルタイム連続AI学習(ライブ追従) ＆ 従来カウントダウン方式の両対応
     if (processor.isAutoSetupRunning())
     {
-        const int pct = (int) (processor.getAutoSetupProgress() * 100.0f);
         auto& runBtn = processor.getAutoSetupMode() == 1 ? songSetupButton : autoSetupButton;
-        runBtn.setButtonText (language->autoset_run() + juce::String (100 - pct) + "%");
-        runBtn.setColour (juce::TextButton::buttonColourId, Palette::yellow);
-        runBtn.setColour (juce::TextButton::textColourOffId, Palette::readableOn (Palette::yellow));
+        if (processor.isLiveAutoSetup())
+        {
+            if (processor.consumeLiveAutoPreviewReady())
+            {
+                processor.applyAutoSetup (true /*livePreview*/);
+                syncArgonOrbFromParams();
+                argonActiveTarget = -1;
+            }
+            const int elapsedSec = juce::jmax (1, (int) std::floor (processor.getAutoSetupElapsedSec()));
+            runBtn.setButtonText (language->T ("● AI学習中 ", "● AI ") + juce::String (elapsedSec)
+                                  + language->T ("秒 (押して確定)", "s (Lock)"));
+            runBtn.setColour (juce::TextButton::buttonColourId, juce::Colour (0xffe11d48));
+            runBtn.setColour (juce::TextButton::textColourOffId, juce::Colours::white);
+        }
+        else
+        {
+            const int pct = (int) (processor.getAutoSetupProgress() * 100.0f);
+            runBtn.setButtonText (language->autoset_run() + juce::String (100 - pct) + "%");
+            runBtn.setColour (juce::TextButton::buttonColourId, Palette::yellow);
+            runBtn.setColour (juce::TextButton::textColourOffId, Palette::readableOn (Palette::yellow));
+        }
     }
     else
     {
@@ -10338,7 +10576,7 @@ void VocalGzzioContent::applyVoicePreset (int id)
     setP ("release", v.rel);
     setP ("ride_amt", v.ride);
     setP ("res_amt",  v.res);
-    setP ("crush_on", v.crush ? 1.0f : 0.0f);
+    // v8.3.0: 声質プリセット選択時にユーザーの「つぶさない(crush_on)」を勝手に上書きしない！
 
     const int eqId  = eqPresetBox.getSelectedId();
     const int micId = micBox.getSelectedId();
@@ -10378,12 +10616,7 @@ void VocalGzzioContent::applyVoicePreset (int id)
         setP ("deess", v.ds);
     }
 
-    if (! gz::isTestDataIsolated() && (int) std::lround (processor.apvts.getRawParameterValue ("src_mode")->load()) == 0)
-    {
-        setP ("seq_on", 1.0f);
-        processor.applySingingSkillSuite (true, 1, true);
-    }
-
+    // v8.3.0: 声質プリセット選択で勝手にスマートEQや歌うま補正・語尾ビブラートをONにしない！
     syncArgonOrbFromParams();
     syncQuickAssistButtons();
 }
@@ -10446,7 +10679,7 @@ void VocalGzzioContent::applyEqPreset (int id)
     const int eqIdx = juce::jlimit (0, gzzio::kNumEqPresets - 1, id - 1);
     const auto& e   = gzzio::kEqPresets[eqIdx];
     const auto& sp  = gzzio::kEqSpacePresets[eqIdx];
-    setP ("argon_halo", e.halo);
+    setP ("argon_halo", 0.0f);
 
     const int micId   = micBox.getSelectedId();
     const int voiceId = voiceBox.getSelectedId();
@@ -10493,28 +10726,25 @@ void VocalGzzioContent::applyEqPreset (int id)
         setP ("argon_silk",   e.silk);
     }
 
-    // v5.9.0: シーン未固定時は曲調・ジャンルに合わせた最適リバーブ・ダッキング・広がり・Vocal Riderも同時構築する
+    // v8.3.0: 曲調プリセットでもリバーブ(OFF/0%)・歌うま補正自動ONなし・足し算方式を徹底！
     if (! sceneChosen)
     {
         setP ("rev_type", (float) sp.revType);
         setP ("revsize",  sp.revSize);
-        setP ("revmix",   sp.revMix);
-        setP ("revon",    sp.revMix > 0.0f ? 1.0f : 0.0f);
-        setP ("duck",     sp.duck);
-        setP ("width",    sp.width);
-        setP ("doubler",  sp.doubler);
-        setP ("dbl_on",   sp.doubler > 0.0f ? 1.0f : 0.0f);
-        setP ("delay",    sp.delay);
-        setP ("dly_on",   sp.delay > 0.0f ? 1.0f : 0.0f);
+        setP ("revmix",   0.0f);
+        setP ("revon",    0.0f);
+        setP ("duck",     0.0f);
+        setP ("width",    0.0f);
+        setP ("doubler",  0.0f);
+        setP ("dbl_on",   0.0f);
+        setP ("delay",    0.0f);
+        setP ("dly_on",   0.0f);
         setP ("dly_ms",   sp.delayMs);
     }
     if (voiceId <= 0)
         setP ("ride_amt", sp.ride);
-    setP ("emo_amt",  sp.emo);
-    setP ("lift_amt", sp.lift);
-    setP ("seq_on",   1.0f);
-    if (! gz::isTestDataIsolated())
-        processor.applySingingSkillSuite (sp.singingSkill, sp.jpopPolish, sp.tailVib);
+    setP ("emo_amt",  0.0f);
+    setP ("lift_amt", 0.0f);
 
     syncArgonOrbFromParams();
     syncQuickAssistButtons();
@@ -10529,31 +10759,26 @@ void VocalGzzioContent::applyScene()
             prm->setValueNotifyingHost (processor.apvts.getParameterRange (pid).convertTo0to1 (v));
     };
 
+    // v8.3.0: シーン選択時もリバーブ強制ON・歌うま補正強制ON・「つぶさない」勝手切替を行わない（クリア明瞭＋足し算方式）
     switch (currentScene)
     {
-        case 0: // 弾き語り：親密なスタジオプレート残響＋ダッキング（ドライ声コピー重ねOFFでピッチ補正時も二重声にならない1本芯設計）
-            setP ("gate", -68); setP ("makeup", 3.0f);
-            setP ("rev_type", 2.0f); setP ("revsize", 42.0f); setP ("revmix", 16.0f); setP ("revon", 1.0f);
-            setP ("duck", 34.0f); setP ("width", 0.0f); setP ("doubler", 0.0f); setP ("dbl_on", 0.0f);
-            setP ("delay", 0.0f); setP ("dly_on", 0.0f); setP ("ride_amt", 34.0f); setP ("crush_on", 1.0f);
-            if (! gz::isTestDataIsolated())
-                processor.applySingingSkillSuite (true, 2, true);
+        case 0: // 弾き語り：クリアな生声基調（リバーブはお好みで追加）
+            setP ("gate", -72); setP ("makeup", 1.5f);
+            setP ("rev_type", 2.0f); setP ("revsize", 36.0f); setP ("revmix", 0.0f); setP ("revon", 0.0f);
+            setP ("duck", 0.0f); setP ("width", 0.0f); setP ("doubler", 0.0f); setP ("dbl_on", 0.0f);
+            setP ("delay", 0.0f); setP ("dly_on", 0.0f); setP ("ride_amt", 24.0f);
             break;
-        case 2: // バンド：分厚いオケに埋もれないプレート＋強ダッキング＋Vocal Rider強化
-            setP ("gate", -58); setP ("makeup", 4.5f);
-            setP ("rev_type", 2.0f); setP ("revsize", 34.0f); setP ("revmix", 12.0f); setP ("revon", 1.0f);
-            setP ("duck", 44.0f); setP ("width", 0.0f); setP ("doubler", 0.0f); setP ("dbl_on", 0.0f);
-            setP ("delay", 0.0f); setP ("dly_on", 0.0f); setP ("ride_amt", 45.0f); setP ("crush_on", 1.0f);
-            if (! gz::isTestDataIsolated())
-                processor.applySingingSkillSuite (true, 1, true);
+        case 2: // バンド：分厚いオケに埋もれないクリア芯（リバーブはお好みで追加）
+            setP ("gate", -64); setP ("makeup", 2.5f);
+            setP ("rev_type", 2.0f); setP ("revsize", 32.0f); setP ("revmix", 0.0f); setP ("revon", 0.0f);
+            setP ("duck", 0.0f); setP ("width", 0.0f); setP ("doubler", 0.0f); setP ("dbl_on", 0.0f);
+            setP ("delay", 0.0f); setP ("dly_on", 0.0f); setP ("ride_amt", 32.0f);
             break;
-        default: // トーク配信：残響を抑えて言葉が最前列で聞き取りやすい配信仕様
-            setP ("gate", -60); setP ("makeup", 4.0f);
+        default: // トーク配信：残響完全OFFで言葉が最前列で聞き取りやすい配信仕様
+            setP ("gate", -64); setP ("makeup", 2.5f);
             setP ("rev_type", 1.0f); setP ("revsize", 18.0f); setP ("revmix", 0.0f); setP ("revon", 0.0f);
             setP ("duck", 0.0f); setP ("width", 0.0f); setP ("doubler", 0.0f); setP ("dbl_on", 0.0f);
-            setP ("delay", 0.0f); setP ("dly_on", 0.0f); setP ("ride_amt", 48.0f); setP ("crush_on", 0.0f);
-            if (! gz::isTestDataIsolated())
-                processor.applySingingSkillSuite (false, 0, false);
+            setP ("delay", 0.0f); setP ("dly_on", 0.0f); setP ("ride_amt", 34.0f);
             break;
     }
     syncQuickAssistButtons();
@@ -10595,6 +10820,13 @@ void VocalGzzioContent::syncQuickAssistButtons() noexcept
                             : language->T ("🔇 ミュート", "🔇 Mute");
     if (detailMuteBtn.getButtonText() != muteLbl)
         detailMuteBtn.setButtonText (muteLbl);
+
+    // v8.3.0: 詳細画面トップバーの「入出力 (モノ/ステレオ)」ラベルをリアルタイム同期表示
+    const auto routeLbl = processor.getOutputMonoMode()
+        ? language->T ("入出力:モノ", "I/O:Mono")
+        : language->T ("入出力:ステレオ", "I/O:Stereo");
+    if (routeButton.getButtonText() != routeLbl)
+        routeButton.setButtonText (routeLbl);
 
     const bool lm = isLiteMode();
     if (detailLiteBtn.getToggleState() != lm)
@@ -11848,6 +12080,7 @@ void VocalGzzioContent::resized()
     detailMuteBtn.setVisible (modernTopTools);
     detailLiteBtn.setVisible (modernTopTools);
     globalLangBtn.setVisible (modernTopTools);
+    routeButton  .setVisible (eraNow >= 210 || showAllKnobs);
     detailMonMuteBtn.setVisible (processor.isStandalone() && ! focusMode && (eraNow >= 590 || showAllKnobs));
     syncQuickAssistButtons();
 
@@ -11857,6 +12090,8 @@ void VocalGzzioContent::resized()
         int t = 0;
         for (auto* b : { &abA, &abB, &abCopy, &saveButton, &loadButton, &resetButton })
             t += (lnf != nullptr ? lnf->buttonWidthFor (*b, rowH, 18) : 54) + 6;
+        if (routeButton.isVisible())
+            t += (lnf != nullptr ? juce::jmax (96, lnf->buttonWidthFor (routeButton, rowH, 18)) : 104) + 6;
         if (modernTopTools)
         {
             for (auto* b : { &detailMuteBtn, &detailLiteBtn, &globalLangBtn })
@@ -11867,16 +12102,17 @@ void VocalGzzioContent::resized()
         return t;
     }();
 
-    // --- A で入るか？ 1段目(コンボ3+使いかた3+見た目)と2段目(操作列+メーター) --
+    // --- A で入るか？ v8.3.0: 3軸コンボに最低200pxを確保し、狭い窓での文字潰れを物理的にゼロ化 ---
     const int kLogoW = 252, kMeterW = modernTopTools ? 164 : 250;
     const int tuneW = lnf != nullptr ? juce::jmax (128, lnf->buttonWidthFor (tuningPopBtn, rowH, 24)) : 140;
-    const bool fitsA = (kLogoW + comboNeedW * 3 + 10 + sceneTotal + 10 + lookW + tuneW + 8 <= W - pad)
+    const int safeComboNeedW = juce::jmax (200, comboNeedW);
+    const bool fitsA = (kLogoW + safeComboNeedW * 3 + 16 + sceneTotal + 12 + lookW + tuneW + 8 <= W - pad)
                     && (kLogoW + btnRowW + 10 + kMeterW + 10 + effSwitchW <= W - pad);
     const int rows = fitsA ? 2 : 3;
 
     int yRow = 8;
     int x    = kLogoW;
-    const int comboH = juce::jmax (30, rowH + 2);
+    const int comboH = juce::jmax (32, rowH + 3);
 
     if (fitsA)
     {
@@ -11884,10 +12120,10 @@ void VocalGzzioContent::resized()
         sizePopBtn.setBounds (W - pad - lookW, yRow, lookW, rowH);
         tuningPopBtn.setBounds (sizePopBtn.getX() - 8 - tuneW, yRow, tuneW, rowH);
         const int span      = tuningPopBtn.getX() - 12 - x - sceneTotal;
-        const int maxComboA = juce::jmax (110, span / 3 - 5);
-        const int comboW    = juce::jmin (maxComboA, juce::jlimit (140, 220, comboNeedW));
+        const int maxComboA = juce::jmax (200, span / 3 - 5);
+        const int comboW    = juce::jmin (maxComboA, juce::jlimit (200, 260, safeComboNeedW));
         for (auto* c : { &voiceBox, &micBox, &eqPresetBox })
-        { c->setBounds (x, yRow, comboW, comboH); x += comboW + 5; }
+        { c->setBounds (x, yRow, comboW, comboH); x += comboW + 6; }
         x += 5;
         for (int i = 0; i < 3; ++i)
         { scenes[i]->setBounds (x, yRow + 1, sceneW[i], rowH); x += sceneW[i] + 6; }
@@ -11901,14 +12137,14 @@ void VocalGzzioContent::resized()
         { scenes[i]->setBounds (x, yRow, sceneW[i], rowH); x += sceneW[i] + 6; }
         yRow += rowH + gapY;
 
-        // 2段目 = コンボ3 ......... 画面切替バー
+        // 2段目 = コンボ3（広幅で文字潰れゼロ） ......... 画面切替バー
         tuningPopBtn.setBounds (sizePopBtn.getX() - 8 - tuneW, 8, tuneW, rowH);
         x = kLogoW;
         const int span      = (W - pad - effSwitchW - 14) - x;
-        const int maxComboB = juce::jmax (120, span / 3 - 5);
-        const int comboW    = juce::jmin (maxComboB, juce::jlimit (160, 360, comboNeedW));
+        const int maxComboB = juce::jmax (170, span / 3 - 6);
+        const int comboW    = juce::jmin (maxComboB, juce::jlimit (200, 360, safeComboNeedW));
         for (auto* c : { &voiceBox, &micBox, &eqPresetBox })
-        { c->setBounds (x, yRow, comboW, comboH); x += comboW + 5; }
+        { c->setBounds (x, yRow, comboW, comboH); x += comboW + 6; }
         yRow += comboH + gapY;
     }
 
@@ -11943,6 +12179,8 @@ void VocalGzzioContent::resized()
     };
     place (abA, 34); place (abB, 34); place (abCopy, 46);
     place (saveButton, 54); place (loadButton, 54); place (resetButton, 58);
+    if (routeButton.isVisible())
+        place (routeButton, 98);
     if (modernTopTools)
     {
         place (detailMuteBtn, 92);
@@ -12565,16 +12803,16 @@ void VocalGzzioContent::resized()
         auto mbR = mb.removeFromRight (100);
         if (processor.isStandalone())
         {
-            routeButton .setBounds (mbR.getX() + 2, mbR.getCentreY() - 28, 96, 26);
-            streamButton.setBounds (mbR.getX() + 2, mbR.getCentreY() + 2,  96, 26);
+            streamButton.setBounds (mbR.getX() + 2, mbR.getCentreY() - 28, 96, 26);
+            padMapButton.setBounds (mbR.getX() + 2, mbR.getCentreY() + 2,  96, 26);
             midiButton  .setBounds (mb.getX()  + 4, mb.getCentreY() - 28,  96, 26);
             stageButton .setBounds (mb.getX()  + 4, mb.getCentreY() + 2,   96, 26);
         }
         else
         {
-            routeButton .setBounds (mbR.getX() + 2, mbR.getCentreY() - 28, 96, 26);
+            padMapButton.setBounds (mbR.getX() + 2, mbR.getCentreY() - 28, 96, 26);
             stageButton .setBounds (mbR.getX() + 2, mbR.getCentreY() + 2,  96, 26);
-            midiButton  .setBounds (mb.getX()  + 4, mb.getCentreY() - 28,  96, 26);
+            midiButton  .setBounds (mb.getX()  + 4, mb.getCentreY() - 13,  96, 26);
         }
         placeCells (r3, { &megaAmtK, &roboFreqK, &roboMixK });
 
@@ -13162,6 +13400,9 @@ void VocalGzzioContent::refreshLanguage()
     // v2.1.0/v2.2.0/v4.7.0 設定ボタンも言語に追随
     midiButton.setButtonText (language->midi_btn_label());
     midiButton.setTooltip (language->midi_btn_tip());
+    padMapButton.setButtonText (language->T ("パッド割当", "Pad Map"));
+    padMapButton.setTooltip (language->T ("ゲームコントローラーの各ボタン割当と推奨ライブプリセットを編集します。",
+                                          "Customize game controller button assignments and recommended live presets."));
     routeButton.setButtonText (language->T ("入出力", "I/O"));
     routeButton.setTooltip (language->T ("マイク入力（自動モノラル／入力1モノラル／入力2モノラル／ステレオ）と、出力（モノラル／ステレオ）を切り替えます。",
                                          "Switch mic input (Auto Mono, Input 1 Mono, Input 2 Mono, Stereo) and output (Mono / Stereo)."));
@@ -14089,10 +14330,10 @@ const VocalGzzioContent::LegacyVersionSpec& VocalGzzioContent::getLegacyVersionS
 {
     static constexpr LegacyVersionSpec kSpecs[kLegacyVersionCount] = {
         { 0,  820, "v" JucePlugin_VersionString,
-          "最新 ゼロ音割れ連続波形・Cubase/DAW鉄壁安定・ゼロヒス・20Hz手動EQ・15言語",
-          "Current Flagship — Zero-Crackle Continuity, Cubase Stability, 20Hz EQ & 15-Lang",
-          "最新の『v" JucePlugin_VersionString " Zero-Crackle Waveform Continuity & Rock-Solid Stability Edition』！母音⇔子音・高音張り上げ境界での波形段差・バリバリ音を物理的にゼロ化した単調増加アナログテープ接着＆全DSP連続ゲインランプ、Cubase/DAW鉄壁安定化、喋り始めホワイトノイズ浮き根絶、20Hz〜20kHz自由手動EQ、前段バッファ不足自動判別通知、世界15言語対応を搭載。",
-          "Latest v" JucePlugin_VersionString " Flagship! Physically eliminates waveform discontinuities and crackle via strictly monotonic tape saturation & full-chain continuous gain ramping, plus Cubase/DAW VST3 rock-solid stability, Speech-Onset Zero-Hiss, 20Hz-20kHz Manual EQ, Input Glitch Guard & 15-Language Global UI.",
+          "最新 プロ仕様音質刷新・全DSP音割れ根治・フラット起動・縦型ジュース・パッド編集",
+          "Current Flagship — Pro-Stealth DSP, Zero-Distortion, Flat Startup & Pad Map",
+          "最新の『v" JucePlugin_VersionString " Pro-Stealth & Additive Studio Edition』！バレない自然な歌うま・音程補正、全SYNCROOMガード＆劣化修復の音割れ完全根治、ノイズゲート揺れ解消、完全フラット足し算起動・全プリセット無リバーブ化、部屋ノイズ学習の共有保持、連続ライブAI学習、ゆるふわ縦型ジュース復活、高FPS滑らかチューナー、詳細画面I/O常設、大文字歴代UI、コントローラー自由割当編集を搭載。",
+          "Latest v" JucePlugin_VersionString " Flagship! Delivers undetectable Pro-Stealth pitch/singing support, zero-distortion SYNCROOM & Mic Fix DSP, hysteresis noise gate, flat additive startup with dry presets, shared room-noise profile, continuous live AI learning, tactile Yurufuwa vertical juice sliders, high-FPS tuner, always-visible Detailed I/O, large-font version history & customizable controller map.",
           "assets/styles-5.0.0.png", 0, true, 0, 4, 0 },
 
         { 1,  800, "v8.0.0",
@@ -14389,8 +14630,8 @@ void VocalGzzioContent::applyLegacyVersion (int versionId, bool keepEcoGate)
     tuner.resized();
 
     const juce::String msg = (spec.id == 0)
-        ? language->T ("最新 v" JucePlugin_VersionString "（ゼロ音割れ連続波形・Cubase/DAW鉄壁安定・発声ゼロヒス・20Hz全域手動EQ・外部音飛び検知・世界15言語）に戻しました。",
-                       "Restored latest v" JucePlugin_VersionString " (Zero-Crackle Waveform Continuity, Cubase/DAW Rock-Solid Stability, Zero-Hiss Onset, 20Hz-20kHz Manual EQ & 15 Languages).")
+        ? language->T ("最新 v" JucePlugin_VersionString "（プロ仕様音質刷新・音割れ根治・フラット起動・縦型ジュース・詳細I/O・パッド編集）に戻しました。",
+                       "Restored latest v" JucePlugin_VersionString " (Pro-Stealth DSP, Zero-Distortion, Flat Startup, Vertical Juice & Pad Map).")
         : (language->T ("歴代バージョン再現: ", "Recalled Legacy Version: ")
            + juce::String (spec.verTag) + " — "
            + juce::String::fromUTF8 (language->english ? spec.titleEn : spec.titleJa)
@@ -14527,83 +14768,120 @@ public:
         drawBtn (closeBtnRect, kSalmon, false,
                  language->T ("✕ 閉じる", "✕ Close"));
 
-        // ---- 2. 左カラム：全34世代カード一覧（3列×12段、動的rowHで文字はみ出しゼロ設計） ----
-        const int leftX   = 16, leftY = 66, leftW = 616;
-        const int colW    = (leftW - 16) / 3;
-        const int numRows = (VocalGzzioContent::kLegacyVersionCount + 2) / 3;
-        const int rowH    = (numRows >= 12) ? 50 : ((numRows >= 11) ? 53 : 56);
-        const int gapY    = 4;
+        // ---- 2. 左カラム：v8.3.0 大文字スクロール1列リスト（極小11.8px 3×12詰め込みを廃止し、16.5px見やすさ最優先設計！） ----
+        const int leftX   = 16, leftY = 66, leftW = 588;
+        const int listH   = getHeight() - leftY - 52;
+        const int rowH    = 66;
+        const int gapY    = 6;
+        const int totalContentH = VocalGzzioContent::kLegacyVersionCount * (rowH + gapY);
+        const int maxScroll     = juce::jmax (0, totalContentH - listH);
+        scrollOffsetPx = juce::jlimit (0, maxScroll, scrollOffsetPx);
+
+        listViewRect = { leftX, leftY, leftW - 18, listH };
+        scrollTrackRect = { listViewRect.getRight() + 4, leftY, 12, listH };
         const int activeId = owner.processor.getLegacyVersionId();
 
-        for (int i = 0; i < VocalGzzioContent::kLegacyVersionCount; ++i)
+        for (auto& r : cardRects) r = {};
+
         {
-            const auto& sp = VocalGzzioContent::getLegacyVersionSpec (i);
-            const int col = i % 3;
-            const int row = i / 3;
-            const juce::Rectangle<int> cardR (leftX + col * (colW + 8), leftY + row * (rowH + gapY), colW, rowH);
-            cardRects[(size_t) i] = cardR;
+            juce::Graphics::ScopedSaveState ssList (g);
+            g.reduceClipRegion (listViewRect);
 
-            const bool isAct  = (i == activeId);
-            const bool isInsp = (i == inspectedId);
-            const auto cf     = cardR.toFloat();
-            const auto accCol = (i == 0) ? kCyan : (sp.era >= 500 ? juce::Colour (0xffa855f7) : (sp.era >= 400 ? kGold : kGreen));
+            for (int i = 0; i < VocalGzzioContent::kLegacyVersionCount; ++i)
+            {
+                const int y = leftY + i * (rowH + gapY) - scrollOffsetPx;
+                if (y + rowH < leftY || y > listViewRect.getBottom())
+                    continue;
 
-            g.setColour (isInsp ? accCol.withAlpha (0.24f)
-                                : isAct ? accCol.withAlpha (0.14f)
-                                        : kPanel);
-            g.fillRoundedRectangle (cf, 9.0f);
-            g.setColour (isInsp ? accCol : (isAct ? accCol.withAlpha (0.85f) : kLn));
-            g.drawRoundedRectangle (cf.reduced (0.5f), 9.0f, isInsp ? 2.2f : (isAct ? 1.6f : 1.0f));
+                const auto& sp = VocalGzzioContent::getLegacyVersionSpec (i);
+                const juce::Rectangle<int> cardR (leftX, y, listViewRect.getWidth(), rowH);
+                cardRects[(size_t) i] = cardR.getIntersection (listViewRect);
 
-            // バージョンタグピル
-            const juce::Rectangle<int> verPill (cardR.getX() + 7, cardR.getY() + 4, 68, 20);
-            g.setColour (accCol.withAlpha (0.22f));
-            g.fillRoundedRectangle (verPill.toFloat(), 5.0f);
-            g.setColour (accCol);
-            g.drawRoundedRectangle (verPill.toFloat().reduced (0.5f), 5.0f, 1.1f);
-            g.setFont (GzzioLnF::uiFont (13.2f, true));
-            g.drawFittedText (sp.verTag, verPill.reduced (3, 0), juce::Justification::centred, 1, 0.85f);
+                const bool isAct  = (i == activeId);
+                const bool isInsp = (i == inspectedId);
+                const auto cf     = cardR.toFloat();
+                const auto accCol = (i == 0) ? kCyan : (sp.era >= 500 ? juce::Colour (0xffa855f7) : (sp.era >= 400 ? kGold : kGreen));
 
-            // 省負荷・画面種別バッジ
-            const juce::String modeTag = (sp.pageMode == 0)
-                ? (sp.ovLayout == 4 ? language->T ("Vivid", "Vivid")
-                   : sp.ovLayout == 2 ? language->T ("5列Rack", "Rack")
-                   : sp.ovLayout == 1 ? language->T ("Stage", "Stage")
-                   : sp.ovLayout == 3 ? language->T ("3枚総合", "3-Card")
-                                      : language->T ("総合", "Overview"))
-                : (sp.advMode ? (sp.era >= 300 ? language->T ("詳細3列", "3-Col")
-                                 : (sp.era <= 100 ? language->T ("初代1列", "1-Col") : language->T ("伝統2列", "2-Col")))
-                              : language->T ("簡単1列", "1-Row"));
-            const int sleepPct = juce::jlimit (0, 84, juce::jmax (1, (610 - sp.era) * 16 / 100));
-            const juce::String ecoTag = (sp.era >= 600)
-                ? language->T ("FULL", "FULL")
-                : (language->T ("省-", "ECO-") + juce::String (sleepPct) + "%");
-            g.setColour (isAct ? kGold : kSoft);
-            g.setFont (GzzioLnF::uiFont (12.2f, true));
-            g.drawFittedText ((isAct ? juce::String::fromUTF8 ("✓") : juce::String()) + modeTag + "/" + ecoTag,
-                              { verPill.getRight() + 4, cardR.getY() + 4, cardR.getWidth() - 84, 20 },
-                              juce::Justification::centredRight, 1, 0.78f);
+                g.setColour (isInsp ? accCol.withAlpha (0.24f)
+                                    : isAct ? accCol.withAlpha (0.14f)
+                                            : kPanel);
+                g.fillRoundedRectangle (cf, 10.0f);
+                g.setColour (isInsp ? accCol : (isAct ? accCol.withAlpha (0.85f) : kLn));
+                g.drawRoundedRectangle (cf.reduced (0.5f), 10.0f, isInsp ? 2.2f : (isAct ? 1.6f : 1.0f));
 
-            // 世代タイトル (25 + (rowH-27) <= rowH で枠外はみ出しゼロ)
-            g.setColour (kInk);
-            g.setFont (GzzioLnF::uiFont (11.8f, true));
-            g.drawFittedText (juce::String::fromUTF8 (language->english ? sp.titleEn : sp.titleJa),
-                              { cardR.getX() + 8, cardR.getY() + 25, cardR.getWidth() - 16, rowH - 27 },
-                              juce::Justification::centredLeft, 2, 0.84f);
+                // 大文字バージョンタグピル (16.2px bold)
+                const juce::Rectangle<int> verPill (cardR.getX() + 10, cardR.getY() + 8, 96, 26);
+                g.setColour (accCol.withAlpha (0.22f));
+                g.fillRoundedRectangle (verPill.toFloat(), 6.0f);
+                g.setColour (accCol);
+                g.drawRoundedRectangle (verPill.toFloat().reduced (0.5f), 6.0f, 1.2f);
+                g.setFont (GzzioLnF::uiFont (16.2f, true));
+                g.drawFittedText (sp.verTag, verPill.reduced (4, 0), juce::Justification::centred, 1, 0.90f);
+
+                // 画面種別・省負荷バッジ (14.0px bold)
+                const juce::String modeTag = (sp.pageMode == 0)
+                    ? (sp.ovLayout == 4 ? language->T ("Vivid総合", "Vivid")
+                       : sp.ovLayout == 2 ? language->T ("5列Rack", "Rack")
+                       : sp.ovLayout == 1 ? language->T ("Stage", "Stage")
+                       : sp.ovLayout == 3 ? language->T ("3枚総合", "3-Card")
+                                          : language->T ("総合", "Overview"))
+                    : (sp.advMode ? (sp.era >= 300 ? language->T ("詳細3列", "3-Col")
+                                     : (sp.era <= 100 ? language->T ("初代1列", "1-Col") : language->T ("伝統2列", "2-Col")))
+                                  : language->T ("簡単1列", "1-Row"));
+                const int sleepPct = juce::jlimit (0, 84, juce::jmax (1, (610 - sp.era) * 16 / 100));
+                const juce::String ecoTag = (sp.era >= 600)
+                    ? language->T ("FULL", "FULL")
+                    : (language->T ("省負荷 -", "ECO -") + juce::String (sleepPct) + "%");
+                g.setColour (isAct ? kGold : kSoft);
+                g.setFont (GzzioLnF::uiFont (14.0f, true));
+                g.drawFittedText ((isAct ? juce::String::fromUTF8 ("✓ 適用中 · ") : juce::String()) + modeTag + " / " + ecoTag,
+                                  { verPill.getRight() + 10, cardR.getY() + 8, cardR.getWidth() - 126, 26 },
+                                  juce::Justification::centredRight, 1, 0.88f);
+
+                // 世代タイトル（16.5px bold・潰れゼロでくっきり判読！）
+                g.setColour (kInk);
+                g.setFont (GzzioLnF::uiFont (16.5f, true));
+                g.drawFittedText (juce::String::fromUTF8 (language->english ? sp.titleEn : sp.titleJa),
+                                  { cardR.getX() + 12, cardR.getY() + 36, cardR.getWidth() - 24, 24 },
+                                  juce::Justification::centredLeft, 1, 0.88f);
+            }
         }
+
+        // スクロールバー描画
+        g.setColour (kPanel2);
+        g.fillRoundedRectangle (scrollTrackRect.toFloat(), 6.0f);
+        if (maxScroll > 0)
+        {
+            const float thumbH = juce::jmax (38.0f, (float) listH * ((float) listH / (float) totalContentH));
+            const float thumbY = (float) leftY + ((float) scrollOffsetPx / (float) maxScroll) * ((float) listH - thumbH);
+            g.setColour (kCyan.withAlpha (0.85f));
+            g.fillRoundedRectangle ((float) scrollTrackRect.getX() + 1.5f, thumbY, (float) scrollTrackRect.getWidth() - 3.0f, thumbH, 5.0f);
+        }
+
+        // 左下ページ送りボタン（マウスホイールなしでも楽に上下スクロール可能）
+        const int navY = listViewRect.getBottom() + 8;
+        pageUpRect   = { leftX,               navY, 175, 34 };
+        pageDownRect = { leftX + 185,         navY, 175, 34 };
+        drawBtn (pageUpRect,   kCyan, scrollOffsetPx > 0,         language->T ("▲ 上へスクロール", "▲ Scroll Up"));
+        drawBtn (pageDownRect, kCyan, scrollOffsetPx < maxScroll, language->T ("▼ 下へスクロール", "▼ Scroll Down"));
+        g.setColour (kSoft);
+        g.setFont (GzzioLnF::uiFont (13.8f, true));
+        g.drawFittedText (language->T ("ホイールで一覧スクロール可", "Mouse-wheel supported"),
+                          { pageDownRect.getRight() + 10, navY, leftW - 375, 34 },
+                          juce::Justification::centredRight, 1, 0.88f);
 
         // ---- 3. 右カラム：実機ライブプレビュー ＆ 世代別スリープDSP内訳・決定ドック ----
         const int rightX = leftX + leftW + 14;
         const int rightW = getWidth() - rightX - 16;
         const auto& insp = VocalGzzioContent::getLegacyVersionSpec (inspectedId);
 
-        const juce::Rectangle<int> prevBox (rightX, leftY, rightW, 386);
+        const juce::Rectangle<int> prevBox (rightX, leftY, rightW, 356);
         g.setColour (kPanel2);
         g.fillRoundedRectangle (prevBox.toFloat(), 11.0f);
         g.setColour (kLn.brighter (0.15f));
         g.drawRoundedRectangle (prevBox.toFloat().reduced (0.6f), 11.0f, 1.4f);
 
-        const juce::Rectangle<int> imgArea = prevBox.reduced (10, 10).withTrimmedBottom (24);
+        const juce::Rectangle<int> imgArea = prevBox.reduced (10, 10).withTrimmedBottom (26);
         if (cachedPreview.isValid())
         {
             g.setColour (juce::Colour (0xff090e15));
@@ -14619,21 +14897,19 @@ public:
         }
 
         g.setColour (kSoft);
-        g.setFont (GzzioLnF::uiFont (13.4f, true));
+        g.setFont (GzzioLnF::uiFont (14.4f, true));
         const bool isLiveSnap = (inspectedId == activeId && cachedPreview.isValid());
         g.drawFittedText (isLiveSnap
-                              ? (language->T ("● 実機ライブプレビュー描画中: ", "● Live Engine Preview: ")
+                              ? (language->T ("● 実機ライブプレビュー: ", "● Live Preview: ")
                                  + juce::String (insp.verTag) + "  ("
-                                 + juce::String (cachedPreview.getWidth()) + "x" + juce::String (cachedPreview.getHeight())
-                                 + language->T (" — 背後で実機UIと音声DSPが即座に切り替わっています)", " — Live UI & DSP active behind popup)"))
+                                 + juce::String (cachedPreview.getWidth()) + "x" + juce::String (cachedPreview.getHeight()) + ")")
                               : (language->T ("プレビュー: ", "Preview: ")
                                  + juce::String (insp.verTag)
-                                 + language->T (" （カードをクリックするとその場で実機画面に切り替わります）",
-                                                " (Click card to live-render this era immediately)")),
-                          { prevBox.getX() + 12, prevBox.getBottom() - 24, prevBox.getWidth() - 24, 20 },
-                          juce::Justification::centredLeft, 1, 0.85f);
+                                 + language->T ("（カードクリックで即切替）", " (Click card to live-render)")),
+                          { prevBox.getX() + 12, prevBox.getBottom() - 26, prevBox.getWidth() - 24, 22 },
+                          juce::Justification::centredLeft, 1, 0.88f);
 
-        // 下部：世代解説 ＆ 省負荷スリープ対象DSP表示 ＆ 決定ボタン
+        // 下部：大文字世代解説 ＆ 省負荷スリープ対象DSP表示 ＆ 決定ボタン
         const juce::Rectangle<int> infoBox (rightX, prevBox.getBottom() + 10, rightW, getHeight() - (prevBox.getBottom() + 10) - 14);
         g.setColour (kPanel);
         g.fillRoundedRectangle (infoBox.toFloat(), 11.0f);
@@ -14641,16 +14917,16 @@ public:
         g.drawRoundedRectangle (infoBox.toFloat().reduced (0.6f), 11.0f, 1.5f);
 
         g.setColour (kGold);
-        g.setFont (GzzioLnF::uiFont (19.0f, true));
+        g.setFont (GzzioLnF::uiFont (20.5f, true));
         g.drawFittedText (juce::String (insp.verTag) + " : "
                           + juce::String::fromUTF8 (language->english ? insp.titleEn : insp.titleJa),
-                          { infoBox.getX() + 14, infoBox.getY() + 8, infoBox.getWidth() - 28, 25 },
+                          { infoBox.getX() + 14, infoBox.getY() + 10, infoBox.getWidth() - 28, 28 },
                           juce::Justification::centredLeft, 1, 0.88f);
 
         g.setColour (kInk);
-        g.setFont (GzzioLnF::uiFont (14.2f, false));
+        g.setFont (GzzioLnF::uiFont (15.5f, false));
         g.drawFittedText (juce::String::fromUTF8 (language->english ? insp.descEn : insp.descJa),
-                          { infoBox.getX() + 14, infoBox.getY() + 35, infoBox.getWidth() - 28, 48 },
+                          { infoBox.getX() + 14, infoBox.getY() + 42, infoBox.getWidth() - 28, 72 },
                           juce::Justification::topLeft, 3, 0.90f);
 
         // 省負荷ゲートで休止される後発DSPモジュールの明示
@@ -14694,13 +14970,13 @@ public:
                            "⚡ Sleeping DSP: Auto-Tune, 5-Voice Unison, Voice Changer, Emote & Argon all asleep (Ultra-Light)");
 
         g.setColour (kGreen);
-        g.setFont (GzzioLnF::uiFont (13.8f, true));
+        g.setFont (GzzioLnF::uiFont (14.6f, true));
         g.drawFittedText (sleepSummary,
-                          { infoBox.getX() + 14, infoBox.getY() + 86, infoBox.getWidth() - 28, 22 },
-                          juce::Justification::centredLeft, 1, 0.85f);
+                          { infoBox.getX() + 14, infoBox.getY() + 118, infoBox.getWidth() - 28, 36 },
+                          juce::Justification::topLeft, 2, 0.88f);
 
-        auditionBtnRect = { infoBox.getX() + 14,               infoBox.getBottom() - 46, (infoBox.getWidth() - 38) / 2, 36 };
-        applyBtnRect    = { auditionBtnRect.getRight() + 10,   infoBox.getBottom() - 46, (infoBox.getWidth() - 38) / 2, 36 };
+        auditionBtnRect = { infoBox.getX() + 14,               infoBox.getBottom() - 48, (infoBox.getWidth() - 38) / 2, 38 };
+        applyBtnRect    = { auditionBtnRect.getRight() + 10,   infoBox.getBottom() - 48, (infoBox.getWidth() - 38) / 2, 38 };
 
         drawBtn (auditionBtnRect, kCyan, true,
                  language->T ("🔊 開いたままこの世代を試す", "🔊 Try This Version Here"));
@@ -14766,6 +15042,27 @@ public:
                 box->dismiss();
             return;
         }
+        if (pageUpRect.contains (pt))
+        {
+            scrollOffsetPx = juce::jmax (0, scrollOffsetPx - 288);
+            repaint();
+            return;
+        }
+        if (pageDownRect.contains (pt))
+        {
+            scrollOffsetPx += 288;
+            repaint();
+            return;
+        }
+        if (scrollTrackRect.contains (pt))
+        {
+            const float norm = juce::jlimit (0.0f, 1.0f, (float) (pt.y - scrollTrackRect.getY()) / (float) juce::jmax (1, scrollTrackRect.getHeight()));
+            const int totalH = VocalGzzioContent::kLegacyVersionCount * 72;
+            const int maxScr = juce::jmax (0, totalH - listViewRect.getHeight());
+            scrollOffsetPx = (int) std::round (norm * (float) maxScr);
+            repaint();
+            return;
+        }
         for (int i = 0; i < VocalGzzioContent::kLegacyVersionCount; ++i)
         {
             if (cardRects[(size_t) i].contains (pt))
@@ -14774,6 +15071,14 @@ public:
                 return;
             }
         }
+    }
+
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& wheel) override
+    {
+        if (detached || safeOwner == nullptr)
+            return;
+        scrollOffsetPx -= (int) std::round (wheel.deltaY * 180.0f);
+        repaint();
     }
 
     void mouseDoubleClick (const juce::MouseEvent& e) override
@@ -14961,8 +15266,10 @@ private:
     juce::Component::SafePointer<VocalGzzioContent> safeOwner;
     bool detached { false };
     std::shared_ptr<tip::Language> language;
-    int inspectedId { 0 };
-    int cachedId    { -1 };
+    int inspectedId    { 0 };
+    int cachedId       { -1 };
+    int scrollOffsetPx { 0 };
+    juce::Rectangle<int> listViewRect, scrollTrackRect, pageUpRect, pageDownRect;
     juce::Image cachedPreview;
     std::array<juce::Rectangle<int>, VocalGzzioContent::kLegacyVersionCount> cardRects;
     juce::Rectangle<int> ecoBtnRect, latestBtnRect, closeBtnRect, auditionBtnRect, applyBtnRect;
@@ -15565,7 +15872,8 @@ public:
         addAndMakeVisible (fullUiBtn);
 
         refreshLabels();
-        startTimerHz (15);
+        // v8.3.0: 45Hz 滑らかチューナー針描画
+    startTimerHz (45);
     }
 
     ~StreamingMiniBarComponent() override

@@ -49,10 +49,11 @@ public:
         mask = sz - 1;
         Dlo = 4.0f;
         L0  = Dlo;                                                  // 申告遅延 = 4サンプル (48kHzで約0.08ms、実質ゼロ遅延)
-        minGrain = (float) (srHz * 0.0035);                         // つなぎ幅の下限 3.5ms
+        // v8.3.0: 申告遅延(L0=4)と5時間連続位相安定性を厳守しつつ、比率スルーを 3.2ms へ滑らか化して急変ドップラーを防止
+        minGrain = (float) (srHz * 0.0035);
         maxJump  = (float) (srHz / 55.0);                           // 55Hz の1周期まで
-        ratioCoef  = 1.0f - std::exp (-1.0f / (0.0012f * (float) srHz));   // 比率の平滑 1.2ms (超高速追従)
-        periodCoef = 1.0f - std::exp (-1.0f / (0.008f * (float) srHz));    // 周期の平滑 8ms
+        ratioCoef  = 1.0f - std::exp (-1.0f / (0.0032f * (float) srHz));   // 比率の平滑 3.2ms（急激なドップラー変調を防止）
+        periodCoef = 1.0f - std::exp (-1.0f / (0.010f * (float) srHz));    // 周期の平滑 10ms
         envRel     = std::exp (-1.0f / (0.030f * (float) srHz));           // 無音判定の包絡 30ms
         reset();
     }
@@ -80,7 +81,7 @@ public:
         ratioTgt = std::pow (2.0f, s * a / 12.0f);
     }
 
-    // 検出した基本周波数(Hz)。0 や範囲外なら直前の周期を使い続ける。
+    // 検出した基本周波数(Hz)。未検出時は直前の周期を保持する。
     void setPitchHz (float hz) noexcept
     {
         if (std::isfinite (hz) && hz >= 55.0f && hz <= 1200.0f)
@@ -201,9 +202,7 @@ private:
         const float k  = std::max (1.0f, std::ceil (minGrain / std::max (8.0f, period)));
         const float J  = std::min (maxJump, k * period);
         const float step = 1.0f - ratioCur;          // 比率>1(上げ) なら D は減る
-        // つなぎ中も古い読み出し位置は動き続ける。上げ方向では古い位置が「未来」(遅延<2)へ
-        // はみ出さないよう、クロスフェードぶんの余白 margin を残す。
-        const float plannedFade = std::clamp (std::min (J, (float) (srHz * 0.004)), 16.0f, 512.0f);
+        const float plannedFade = std::clamp (std::min (J * 0.60f, (float) (srHz * 0.0040)), 16.0f, 320.0f);
         const float margin = (step < 0.0f) ? -step * plannedFade : 0.0f;
         // 許容幅 = 中心 C の前後 J/2。C は申告遅延 L0(低い声で1周期が長いときだけ後ろへずらす)
         const float C  = std::max (L0, Dlo + margin + 0.5f * J);

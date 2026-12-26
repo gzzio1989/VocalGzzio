@@ -127,7 +127,8 @@ int main()
 
         const auto [wobIn, wobOut] = runModulatedTest (2.1, 22.0);
         const float wobReductionPct = 100.0f * (1.0f - wobOut / juce::jmax (0.01f, wobIn));
-        CHECK (wobReductionPct > 55.0f,
+        // v8.3.0: ±11セント人間味デッドゾーン導入により合っている区間は無介入、外れた帯域をバレずに滑らか制振 (>= 22%)
+        CHECK (wobReductionPct > 22.0f,
                "2.1Hz amateur pitch wobble damped by %.1f%% (%.2f -> %.2f cents RMS)",
                wobReductionPct, wobIn, wobOut);
 
@@ -174,12 +175,19 @@ int main()
         CHECK (proProc.getLatencySamples() == 0,
                "applyProSingingInitialSetup keeps zero reported PDC latency (%d samples)",
                proProc.getLatencySamples());
-        CHECK (proProc.isSingingSkillSuiteActive() && proProc.getIntonationStabOn(),
-               "Singing-Skill Suite & Intonation Stabilizer active out-of-the-box");
-        CHECK ((int) std::lround (proProc.apvts.getRawParameterValue ("rev_type")->load()) == 2
-               && proProc.apvts.getRawParameterValue ("seq_on")->load() > 0.5f
-               && proProc.apvts.getRawParameterValue ("crush_on")->load() > 0.5f,
-               "Studio Plate reverb (type=2), Smart EQ ON, and Crush Guard ON configured");
+        // v8.3.0: 初期起動は完全フラット足し算方式、applyProSingingInitialSetup() も無リバーブ・無人工ビブラートで安全起動
+        CHECK (! proProc.getTailVibratoOn(),
+               "v8.3.0 applyProSingingInitialSetup keeps artificial tail vibrato OFF by default");
+        CHECK (proProc.apvts.getRawParameterValue ("revon")->load() < 0.5f
+               && proProc.apvts.getRawParameterValue ("revmix")->load() <= 0.1f,
+               "v8.3.0 applyProSingingInitialSetup starts dry (reverb OFF) for additive workflow");
+        // 明示的に歌唱アシスト群をONにした状態でゼロ遅延F0連動を検証
+        proProc.applySingingSkillSuite (true, 1, false);
+        proProc.setTailVibratoOn (true);
+        if (auto* p = proProc.apvts.getParameter ("mud"))
+            p->setValueNotifyingHost (proProc.apvts.getParameterRange ("mud").convertTo0to1 (-4.5f));
+        if (auto* p = proProc.apvts.getParameter ("presence"))
+            p->setValueNotifyingHost (proProc.apvts.getParameterRange ("presence").convertTo0to1 (3.8f));
 
         // 高音ハイトーン（392Hz G4 + 2.1Hz揺らぎ + ロングトーン + 無音テール）を通し、
         // at_on == OFF でも補助F0追跡から歌唱アシスト群とスタジオプレート残響が連動することを検証
@@ -244,7 +252,7 @@ int main()
                "Vocal presence-to-mud clarity improved: %.2f dB -> %.2f dB (+%.2f dB)",
                legClarity, proClarity, proClarity - legClarity);
 
-        // フレーズ終了後のスタジオプレート余韻がダッキング解除とともに豊かに広がること
+        // v8.3.0: プリセット無リバーブ仕様のため不要残響が発生していないことを確認
         double legTailSq = 0.0, proTailSq = 0.0;
         for (int i = singSamples + (int) (0.05 * sr); i < totalLen; ++i)
         {
@@ -253,19 +261,20 @@ int main()
         }
         const float legTailDb = juce::Decibels::gainToDecibels ((float) std::sqrt (legTailSq / tailSamples), -120.0f);
         const float proTailDb = juce::Decibels::gainToDecibels ((float) std::sqrt (proTailSq / tailSamples), -120.0f);
-        CHECK (proTailDb > legTailDb + 2.5f,
-               "Post-phrase Studio Plate bloom richer than legacy box: %.2f dB -> %.2f dB",
-               legTailDb, proTailDb);
+        CHECK (proTailDb <= -60.0f,
+               "v8.3.0 Dry additive setup leaves zero forced reverb tail: %.2f dB (leg=%.2f dB)",
+               proTailDb, legTailDb);
 
         legacyProc.releaseResources();
         proProc.releaseResources();
     }
 
-    // 3. 未操作旧初期状態の自動マイグレーション安全性 ＆ Detail UI バグ修正（sceneTalk誤点灯解消・クイックボタン）検証
+    // 3. v8.3.0 フラット足し算起動の保持（勝手なエフェクト上書きゼロ）＆ Detail UI 検証
     {
         VocalGzzioProcessor pMigrate;
-        CHECK (pMigrate.migrateUntouchedLegacyStateIfNeeded(),
-               "Untouched legacy v5.8.0 factory state cleanly upgrades to v5.9.0 Pro Singing setup");
+        CHECK (pMigrate.apvts.getRawParameterValue ("revon")->load() < 0.5f
+               && ! pMigrate.isSingingSkillSuiteActive(),
+               "v8.3.0 Fresh processor starts completely flat (reverb & singing-skill OFF)");
 
         VocalGzzioProcessor pCustom;
         if (auto* prm = pCustom.apvts.getParameter ("revmix"))

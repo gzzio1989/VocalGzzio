@@ -1,5 +1,5 @@
 ================================================================
- VocalGzzio v8.2.2 — Zero-Crackle Continuity & Cubase/DAW Stability + Global 15-Lang Edition （無料体験版）
+ VocalGzzio v8.3.0 — Pro-Stealth Zero-Distortion DSP, Flat Additive Startup & Custom Pad Edition （無料体験版）
 ================================================================
 
 ■ さいしょに ── 無料体験版（0円）と製品版（2,500円・買い切り）の違い
@@ -8,7 +8,12 @@
   ・音の処理エンジン、⚡Smart Sleep超軽量化（CPU/UI負荷40〜70%削減）、
     全8種類のエフェクト、全21種類のデザインテーマ、4つの表示スタイル、
     2クリック100%英語UIモードはすべて製品版とまったく同じです。
-  ・v6.0.0〜v5.0.0 の全機能（🎛️Carbon Monolith 削り出しハードウェアUI＆1クリック曲キー直結／
+  ・v8.3.0〜v5.0.0 の全機能（🎯プロ仕様バレない自然な歌うま補正＆ピッチ支援／
+    🛡️ゼロ歪みSYNCROOMガード＆無歪み劣化マイク修復／🎚️フラット加算式スタート＆全プリセットドライ基準／
+    🧠ノイズ学習データ全プリセット共有＆時間無制限リアルタイムAI学習／
+    🍹🌸ゆるふわ縦型フルーツジュースUI＆高FPS滑らかチューナー＆詳細画面モノラル/ステレオ入出力常時表示／
+    🎮13ボタン自由割当ゲームコントローラー設定＆推奨3プリセット／🌐世界15言語100%翻訳・20Hz〜20kHz全域手動EQ・外部入力異常診断／
+    🎛️Carbon Monolith 削り出しハードウェアUI＆1クリック曲キー直結／
     💎超高域エアー保護ディエッサー＆M/Sリバーブ・ボーカルポケット＆BS.1770 LUFSコンソール／
     🎤ゼロ遅延『歌うま補正』＆新スタジオプレート初期レシピ／
     🛡️壊れかけマイクの母音パリパリ音・サフサフ共鳴除去ANC／⚡DAWライブ超低負荷モード／
@@ -44,7 +49,7 @@
 ■ 3分で音が出るまで（使い方に合わせて A・B・C から選んでください）
 
   【推奨】まずはこのフォルダ内のインストーラー
-         「VocalGzzio_Trial_Setup_v8.2.2.exe」を実行してください。
+         「VocalGzzio_Trial_Setup_v8.3.0.exe」を実行してください。
          単体起動アプリ・VST3プラグイン・オフライン取扱説明書が一括導入されます。
          ※ Windowsで青い画面「Windows によって PC が保護されました」が出たときは、
             画面内の「詳細情報」をクリック →「実行」を押すとそのまま進めます。
@@ -85,11 +90,11 @@
 
 
 ================================================================
- 🌐 English Quick Start Guide — VocalGzzio v8.2.2 (Free Trial)
+ 🌐 English Quick Start Guide — VocalGzzio v8.3.0 (Free Trial)
 ================================================================
 
 1. How to Get Sound in 60 Seconds
-   ★ RECOMMENDED: Run "VocalGzzio_Trial_Setup_v8.2.2.exe" included in this folder!
+   ★ RECOMMENDED: Run "VocalGzzio_Trial_Setup_v8.3.0.exe" included in this folder!
      It installs the Standalone App, VST3 Plug-in, and offline manuals cleanly.
 
    [A] Direct OBS Studio VST3 Filter (Easiest — Zero Virtual Cables Needed):

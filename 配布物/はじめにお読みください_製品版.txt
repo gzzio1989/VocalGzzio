@@ -1,12 +1,12 @@
 ================================================================
- VocalGzzio v8.2.2 — Zero-Crackle Continuity & Cubase/DAW Stability + Global 15-Lang Edition （製品版）
+ VocalGzzio v8.3.0 — Pro-Stealth Zero-Distortion DSP, Flat Additive Startup & Custom Pad Edition （製品版）
  お買い上げありがとうございます。
 ================================================================
 
 ■ 3分で音が出るまで（使い方に合わせて A・B・C から選んでください）
 
   【推奨】まずはこのフォルダ内のインストーラー
-         「VocalGzzio_Setup_v8.2.2.exe」を実行してください。
+         「VocalGzzio_Setup_v8.3.0.exe」を実行してください。
          単体起動アプリ・VST3プラグイン・オフライン取扱説明書がすべて一括導入されます。
          ※ Windowsで青い画面「Windows によって PC が保護されました」が出たときは、
             画面内の「詳細情報」をクリック →「実行」を押すとそのまま進めます。
@@ -38,6 +38,28 @@
        VocalGzzio.vst3 をまるごと次の場所に貼り付けてください。
            C:\Program Files\Common Files\VST3\
     2. DAWをいったん終了して再起動し、ボーカルトラックに挿してください。
+
+
+■ v8.3.0 Pro-Stealth & Additive Studio Edition の主な新機能・刷新点
+
+  ・🎯 『プロ仕様・バレない自然な歌うま補正＆ピッチ支援』（v8.3.0 全面再設計）：
+    生ライブや歌枠で使っても不自然な機械感・シュワシュワ感が出ないよう、人間味を守る
+    ±11セントの滑らかなデッドゾーンと完全な原音保持へ刷新。語尾ビブラートや胸声のザラつきもゼロ化！
+  ・🛡️ 『ゼロ歪み SYNCROOM ガード（全7モード）＆ 無歪み劣化マイク修復』（v8.3.0 刷新）：
+    「夜・小声フルボイス」「ポップノイズ防御＆音程明瞭」「オケ馴染み接着（OBS -3.5dBTP不割）」や
+    「劣化マイク修復（標準・ディープ）」をオンにしても声割れゼロを徹底（清潔な声は相関 r=1.000000 維持）。
+  ・🎚️ 『フラット加算式スタート＆全プリセット残響ゼロ（ドライ基準）』（v8.3.0 刷新）：
+    初期起動・全88プリセットともにリバーブ・コンプ・ゲート・歌うま補正・AI学習を押し付けない
+    ドライ基準へ刷新。必要な効果だけを気持ちよく足していけ、画面遷移で設定が勝手に変わる事故も根絶。
+  ・🧠 『ノイズ学習データの全プリセット共有 ＆ 無制限ライブAI学習』（v8.3.0 刷新）：
+    部屋のノイズ測定結果はプリセットを切り替えてもリセットされず自動共有（「ノイズ学習リセット」でのみ消去）。
+    ラベルも直感的な「AI学習」へ統一し、歌自動／トーク自動では歌いながら時間無制限でリアルタイム学習＆クリック確定！
+  ・🍹 『🌸ゆるふわ 縦型フルーツジューススライダー復元 ＆ 高FPS滑らかチューナー』（v8.3.0 刷新）：
+    好評だった縦型ジュースUIを美しく復元し、軽量モード中でもチューナーと入出力メーターが高FPSで滑らかに追従。
+    さらに詳細画面の常時「入出力(モノラル/ステレオ)」切替、拡大文字の歴代バージョン一覧、
+    13ボタン自由割り当て対応の「ゲームコントローラー設定パネル」（推奨3プリセット＋自動保存）を新搭載！
+  ・🌐 『世界15言語100%ネイティブ翻訳・20Hz〜20kHz全域手動EQ・外部入力異常診断』（v8.2〜v8.3）：
+    Cubase / REAPER / Studio One / OBS で鉄壁安定動作。画面右上の言語ボタンから15言語を1クリック切替できます。
 
 
 ■ v6.0.0 Carbon Edition ＆ v5.9 / v5.8 / v5.5 の主な新機能・便利機能
@@ -94,7 +116,7 @@
 
 ■ 入っているもの
 
-  VocalGzzio_Setup_v8.2.2.exe … オールインワン公式インストーラー（推奨）
+  VocalGzzio_Setup_v8.3.0.exe … オールインワン公式インストーラー（推奨）
   VST3プラグイン/             … DAW・OBSに挿して使う本体（手動配置用）
   単体起動アプリ/             … DAWなしで使うアプリ（歌枠・カラオケ練習・単体録音・SNS動画保存用）
   説明書/                     … 詳しいつかいかた・OBS連携ガイド・対応インターフェース一覧
@@ -120,12 +142,12 @@
 
 
 ================================================================
- 🌐 English Quick Start Guide — VocalGzzio v8.2.2 (Full Version)
+ 🌐 English Quick Start Guide — VocalGzzio v8.3.0 (Full Version)
  Thank you for purchasing VocalGzzio!
 ================================================================
 
 1. How to Get Sound in 60 Seconds
-   ★ RECOMMENDED: Run "VocalGzzio_Setup_v8.2.2.exe" included in this folder!
+   ★ RECOMMENDED: Run "VocalGzzio_Setup_v8.3.0.exe" included in this folder!
      It installs the Standalone App, VST3 Plug-in, and offline manuals cleanly.
      (If Windows SmartScreen shows "Windows protected your PC", click
       "More info" -> "Run anyway".)
@@ -145,7 +167,7 @@
        proprietary virtual driver has been postponed to a future roadmap release.
 
    [C] DAWs (REAPER / Studio One / FL Studio / Ableton):
-     - Run "VocalGzzio_Setup_v8.2.2.exe", or copy "VocalGzzio.vst3" into:
+     - Run "VocalGzzio_Setup_v8.3.0.exe", or copy "VocalGzzio.vst3" into:
        C:\Program Files\Common Files\VST3\
 
 2. Built-in 100% English UI Mode & New v6.0.0 Carbon Highlights

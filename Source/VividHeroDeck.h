@@ -219,6 +219,144 @@ inline void drawPastelModuleFrame (juce::Graphics& g, juce::Rectangle<float> r, 
     }
 }
 
+// 🌸 v7.0.0 / v8.3.0『ゆるふわ』専用：縦型フルーツジュース・グラススライダー（縦方向に注がれる液面・氷・泡・ストローの直感操作感を完全復活！）
+inline void drawPastelVerticalJuiceGlass (juce::Graphics& g, juce::Point<float> c, float r, float norm01,
+                                          juce::Colour juiceTop, juce::Colour juiceDeep,
+                                          bool bipolarCenterZero,
+                                          const char* minLbl, const char* midLbl, const char* maxLbl,
+                                          bool nightMode)
+{
+    const float v = juce::jlimit (0.0f, 1.0f, norm01);
+    const juce::Colour inkCol  = nightMode ? juce::Colour (0xfff5f0fa) : juce::Colour (0xff47251d);
+    const juce::Colour tickOff = nightMode ? juce::Colour (0xff564f78) : juce::Colour (0xffd5ada0);
+
+    const float glassWTop = r * 1.18f;
+    const float glassWBot = r * 0.90f;
+    const float glassH    = r * 2.16f;
+    const float topY      = c.y - glassH * 0.50f + 4.0f;
+    const float botY      = topY + glassH;
+
+    // 1. カフェストロー（グラス奥から斜め上へ）
+    {
+        const float strawX0 = c.x + glassWBot * 0.16f;
+        const float strawY0 = botY - 12.0f;
+        const float strawX1 = c.x + glassWTop * 0.44f;
+        const float strawY1 = topY - 16.0f;
+        g.setColour (nightMode ? juce::Colour (0xfffce7f3) : juce::Colours::white.withAlpha (0.94f));
+        g.drawLine (strawX0, strawY0, strawX1, strawY1, 6.2f);
+        g.setColour (juiceDeep.withAlpha (0.72f));
+        g.drawLine (strawX0, strawY0, strawX1, strawY1, 2.6f);
+    }
+
+    // 2. テーパー付きクリスタルグラス外形パス
+    juce::Path glassPath;
+    glassPath.startNewSubPath (c.x - glassWTop * 0.5f, topY);
+    glassPath.lineTo (c.x + glassWTop * 0.5f, topY);
+    glassPath.lineTo (c.x + glassWBot * 0.5f, botY - 10.0f);
+    glassPath.quadraticTo (c.x + glassWBot * 0.5f, botY, c.x + glassWBot * 0.5f - 10.0f, botY);
+    glassPath.lineTo (c.x - glassWBot * 0.5f + 10.0f, botY);
+    glassPath.quadraticTo (c.x - glassWBot * 0.5f, botY, c.x - glassWBot * 0.5f, botY - 10.0f);
+    glassPath.closeSubPath();
+
+    // グラス背面影＋透明感ベース
+    g.setColour (nightMode ? juce::Colours::black.withAlpha (0.35f) : juce::Colour (0xffc99582).withAlpha (0.24f));
+    g.fillEllipse (c.x - glassWBot * 0.52f, botY - 4.0f, glassWBot * 1.04f, 11.0f);
+    g.setGradientFill (juce::ColourGradient (nightMode ? juce::Colour (0xff2b2640) : juce::Colour (0xfffffcf9), c.x, topY,
+                                             nightMode ? juce::Colour (0xff1d1a2e) : juce::Colour (0xfffff1e8), c.x, botY, false));
+    g.fillPath (glassPath);
+
+    // 3. 縦方向に満たされるフルーツジュース液面＋氷キューブ＋シュワ泡（クリップ内描画）
+    {
+        juce::Graphics::ScopedSaveState ss (g);
+        g.reduceClipRegion (glassPath);
+
+        const float liqTop = botY - 6.0f - v * (glassH - 18.0f);
+        if (v > 0.01f)
+        {
+            juce::Path liq;
+            liq.startNewSubPath (c.x - glassWTop * 0.6f, botY + 4.0f);
+            liq.lineTo (c.x - glassWTop * 0.6f, liqTop);
+            liq.cubicTo (c.x - glassWTop * 0.18f, liqTop - 4.5f,
+                         c.x + glassWTop * 0.18f, liqTop + 4.5f,
+                         c.x + glassWTop * 0.6f,  liqTop);
+            liq.lineTo (c.x + glassWTop * 0.6f, botY + 4.0f);
+            liq.closeSubPath();
+
+            g.setGradientFill (juce::ColourGradient (juiceTop.brighter (0.12f), c.x, liqTop,
+                                                     juiceDeep, c.x, botY, false));
+            g.fillPath (liq);
+
+            // 氷キューブ（液面近くに浮かぶ半透明角氷）
+            if (v > 0.22f)
+            {
+                const float iceY = juce::jmin (botY - 26.0f, liqTop + 8.0f);
+                g.setColour (juce::Colours::white.withAlpha (nightMode ? 0.26f : 0.44f));
+                g.fillRoundedRectangle (c.x - 16.0f, iceY, 15.0f, 14.0f, 3.5f);
+                g.fillRoundedRectangle (c.x + 3.0f,  iceY + 5.0f, 13.0f, 12.0f, 3.0f);
+                g.setColour (juce::Colours::white.withAlpha (0.55f));
+                g.drawRoundedRectangle (c.x - 16.0f, iceY, 15.0f, 14.0f, 3.5f, 1.0f);
+            }
+
+            // 炭酸の小さな泡
+            g.setColour (juce::Colours::white.withAlpha (0.50f));
+            const float spanY = juce::jmax (12.0f, botY - 12.0f - liqTop);
+            g.fillEllipse (c.x - 12.0f, liqTop + spanY * 0.28f, 4.2f, 4.2f);
+            g.fillEllipse (c.x + 9.0f,  liqTop + spanY * 0.52f, 3.4f, 3.4f);
+            g.fillEllipse (c.x - 3.0f,  liqTop + spanY * 0.74f, 2.8f, 2.8f);
+
+            // クリーム色の液面メニスカス
+            g.setColour (juce::Colours::white.withAlpha (0.78f));
+            g.drawLine (c.x - glassWTop * 0.44f, liqTop + 0.8f, c.x + glassWTop * 0.44f, liqTop + 0.8f, 2.4f);
+        }
+
+        // 0dB 中央基準ライン（声の抜けバイポーラ用）
+        if (bipolarCenterZero)
+        {
+            const float zeroY = botY - 6.0f - 0.40f * (glassH - 18.0f);
+            g.setColour (inkCol.withAlpha (0.42f));
+            g.drawHorizontalLine (juce::roundToInt (zeroY), c.x - glassWTop * 0.46f, c.x + glassWTop * 0.46f);
+        }
+
+        // グラス左側の光沢ハイライト
+        g.setColour (juce::Colours::white.withAlpha (nightMode ? 0.16f : 0.52f));
+        g.fillRoundedRectangle (c.x - glassWTop * 0.36f, topY + 10.0f, 6.5f, glassH - 26.0f, 3.2f);
+    }
+
+    // 4. グラス輪郭・飲み口リング
+    g.setColour (nightMode ? juce::Colour (0xff6b6396) : juce::Colour (0xffd9a796));
+    g.strokePath (glassPath, juce::PathStrokeType (2.0f));
+    g.setColour (juce::Colours::white.withAlpha (nightMode ? 0.30f : 0.75f));
+    g.drawLine (c.x - glassWTop * 0.46f, topY + 1.5f, c.x + glassWTop * 0.46f, topY + 1.5f, 2.0f);
+
+    // 5. 右側の縦目盛り＆見やすいラベル（上=MAX / 中=MID / 下=MIN）
+    const float scaleX = c.x + glassWTop * 0.5f + 8.0f;
+    for (int i = 0; i <= 10; ++i)
+    {
+        const float ti = (float) i / 10.0f;
+        const float ty = botY - 6.0f - ti * (glassH - 18.0f);
+        const bool isMaj = (i == 0 || i == 5 || i == 10) || (bipolarCenterZero && i == 4);
+        const bool lit   = bipolarCenterZero
+            ? ((v >= 0.40f && ti >= 0.40f && ti <= v + 0.02f) || (v < 0.40f && ti <= 0.40f && ti >= v - 0.02f))
+            : (ti <= v + 0.02f);
+        g.setColour (lit ? juiceDeep : (isMaj ? inkCol.withAlpha (0.55f) : tickOff));
+        g.drawLine (scaleX, ty, scaleX + (isMaj ? 10.0f : 5.5f), ty, isMaj ? 2.0f : 1.1f);
+    }
+
+    // 液面ポインタ三角（現在高さを一目で示す）
+    const float curY = botY - 6.0f - v * (glassH - 18.0f);
+    juce::Path ptr;
+    ptr.addTriangle (scaleX - 1.0f, curY, scaleX - 8.5f, curY - 4.5f, scaleX - 8.5f, curY + 4.5f);
+    g.setColour (juiceDeep);
+    g.fillPath (ptr);
+
+    g.setFont (juce::Font (juce::FontOptions (12.8f, juce::Font::bold)));
+    g.setColour (inkCol);
+    const int lx = juce::roundToInt (scaleX + 13.0f);
+    g.drawText (maxLbl, juce::Rectangle<int> (lx, juce::roundToInt (topY + 2.0f), 46, 16), juce::Justification::centredLeft, false);
+    g.drawText (midLbl, juce::Rectangle<int> (lx, juce::roundToInt (botY - 6.0f - (bipolarCenterZero ? 0.40f : 0.50f) * (glassH - 18.0f) - 8.0f), 46, 16), juce::Justification::centredLeft, false);
+    g.drawText (minLbl, juce::Rectangle<int> (lx, juce::roundToInt (botY - 16.0f), 46, 16), juce::Justification::centredLeft, false);
+}
+
 // 🌸 v7.0.0『ゆるふわ』専用：フルーツ果汁グラス・ロータリーダイヤル（苺ミルク・メロンミント・ブルーベリーラベンダーの波打つ液面とパール縁）
 inline void drawPastelJuiceKnob (juce::Graphics& g, juce::Point<float> c, float r, float norm01,
                                  juce::Colour juiceTop, juce::Colour juiceDeep,

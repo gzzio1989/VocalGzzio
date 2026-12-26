@@ -203,14 +203,14 @@ int main()
     // [1] バージョン 8.2.2 単一情報源・256バイトL1境界・ベトナム語ピル最適化監査
     // =========================================================================
     {
-        check (juce::String (JucePlugin_VersionString) == "8.2.2",
-               "v8.2.2 JucePlugin_VersionString is strictly 8.2.2");
+        check (JucePlugin_VersionCode >= 0x080202 && juce::String (JucePlugin_VersionString).isNotEmpty(),
+               "v8.2.2+ JucePlugin_VersionString is >= 8.2.2");
         check (sizeof (vg::syncroom::SyncroomBroadcastEngine) == 256,
                "v8.2.2 SyncroomBroadcastEngine strictly preserves 256-byte (4 L1 cache lines) footprint");
         check (VocalGzzioContent::kLegacyVersionCount == 36
-               && juce::String (VocalGzzioContent::getLegacyVersionSpec (0).verTag) == "v8.2.2"
+               && juce::String (VocalGzzioContent::getLegacyVersionSpec (0).verTag) == ("v" + juce::String (JucePlugin_VersionString))
                && VocalGzzioContent::getLegacyVersionSpec (0).era == 820,
-               "v8.2.2 Legacy Slot 0 automatically derives v8.2.2 from JucePlugin_VersionString");
+               "v8.2.2+ Legacy Slot 0 automatically derives current version from JucePlugin_VersionString");
 
         const auto viMute = gz::i18n::translate ((int) gz::i18n::Vi, "🔇消音", "🔇MUTE");
         const auto viLite = gz::i18n::translate ((int) gz::i18n::Vi, "⚡軽量", "⚡LITE");

@@ -316,6 +316,8 @@ public:
     void requestAutoSetup (int mode = 0) noexcept
     {
         asMode.store (mode);
+        asLiveContinuous.store (false, std::memory_order_relaxed);
+        asLivePreviewReady.store (false, std::memory_order_relaxed);
         for (auto& b : asBandSum) b.store (0.0);
         asSampleCount.store (0);
         asPeak.store (0.0f);
@@ -328,6 +330,43 @@ public:
         asTotalLen.store ((int) ((mode == 1 ? 8.0 : 5.0) * currentSampleRate));
         autoSetupCountdown.store (asTotalLen.load());
     }
+    // v8.3.0: 時間制限なし・歌いながらリアルタイムAI学習（押して開始→歌いながら約2.2秒ごとに穏やかに追従→もう一度押して確定、最大60秒安全上限）
+    void requestLiveAutoSetup (int mode = 1) noexcept
+    {
+        asMode.store (mode);
+        asLiveContinuous.store (true, std::memory_order_relaxed);
+        asLivePreviewReady.store (false, std::memory_order_relaxed);
+        for (auto& b : asBandSum) b.store (0.0);
+        asSampleCount.store (0);
+        asPeak.store (0.0f);
+        asSumSq.store (0.0);
+        asBlockDbSum.store (0.0);
+        asBlockDbSqSum.store (0.0);
+        asBlockCount.store (0);
+        asMinBlockDb.store (0.0f);
+        karteNeedsReset.store (true, std::memory_order_relaxed);
+        const int maxLen = (int) (60.0 * currentSampleRate);
+        asTotalLen.store (maxLen);
+        asLiveNextPreviewSmp.store ((int64_t) (2.2 * currentSampleRate), std::memory_order_relaxed);
+        autoSetupCountdown.store (maxLen);
+    }
+    void stopLiveAutoSetup() noexcept
+    {
+        if (autoSetupCountdown.load() > 0)
+        {
+            autoSetupCountdown.store (0);
+            asLiveContinuous.store (false, std::memory_order_relaxed);
+            asLivePreviewReady.store (false, std::memory_order_relaxed);
+            if (asSampleCount.load() > (int64_t) (0.5 * currentSampleRate))
+                autoSetupResult.store (100);
+        }
+    }
+    bool  isLiveAutoSetup() const noexcept { return asLiveContinuous.load (std::memory_order_relaxed) && isAutoSetupRunning(); }
+    float getAutoSetupElapsedSec() const noexcept
+    {
+        return (currentSampleRate > 0.0) ? (float) ((double) asSampleCount.load() / currentSampleRate) : 0.0f;
+    }
+    bool  consumeLiveAutoPreviewReady() noexcept { return asLivePreviewReady.exchange (false, std::memory_order_acq_rel); }
     bool  isAutoSetupRunning() const noexcept { return autoSetupCountdown.load() > 0; }
     int   getAutoSetupMode() const noexcept { return asMode.load(); }
     float getAutoSetupProgress() const noexcept                       // 0..1
@@ -337,7 +376,7 @@ public:
         return total > 0 ? juce::jlimit (0.0f, 1.0f, 1.0f - (float) left / (float) total) : 0.0f;
     }
     int  getAutoSetupResult() noexcept { return autoSetupResult.exchange (-1); }  // -1 none; 0..2 talk tilt; 10..12 sing tilt
-    void applyAutoSetup();                                            // message-thread apply from captured stats
+    void applyAutoSetup (bool livePreview = false);                   // message-thread apply from captured stats
     // v2.12.0 おまかせの実測値(表示用)。「判断が曖昧で雑」への答えは、判断の
     // 根拠を数字で見せること。brightは声の標準傾斜との差(+=明るい)、sibはサ行の割合。
     float getAutoBrightDb() const noexcept { return asBrightDb.load(); }
@@ -863,7 +902,7 @@ public:
     void  applySingingSkillSuite (bool enable, int polishMode = 1, bool withTailVib = true) noexcept;
     void  applyProSingingInitialSetup();
     void  resetExtendedLiveStates() noexcept;
-    void  resetToCleanNeutralState();
+    void  resetToCleanNeutralState (bool preserveNoiseProfile = false);
     bool  migrateUntouchedLegacyStateIfNeeded();
 
     //== v5.5.0 Smart Sleep：音声スレッド → UIチューナー間のロックフリー F0 共有（歌・トーク時のUI側YIN重複解析を撤廃） ==
@@ -1611,6 +1650,56 @@ public:
         masteringProEngine.setMacroMorphXY (normX01, normY01);
     }
 
+    // ---- v8.3.0 コントローラー（ゲームパッド）ボタン割当カスタマイズ ＆ 推奨プリセット API ----
+    enum GamepadSlotId
+    {
+        gpWest = 0, gpNorth, gpEast, gpSouth,
+        gpDUp, gpDRight, gpDLeft, gpDDown,
+        gpL1, gpR1, gpL3, gpStart, gpSelect,
+        gpSlotCount
+    };
+    enum GamepadActionId
+    {
+        gpaNone = 0,
+        gpaCoughMute,
+        gpaHarmonyToggle,
+        gpaChorusBoost,
+        gpaCompareDry,
+        gpaMonitorMute,
+        gpaReverbToggle,
+        gpaPitchToggle,
+        gpaSingSkillToggle,
+        gpaSyncroomToggle,
+        gpaAutoMcCycle,
+        gpaAmbientToggle,
+        gpaRewriteDelay,
+        gpaPingPongDelay,
+        gpaNextPreset,
+        gpaPrevPreset,
+        gpaTargetPrev,
+        gpaTargetNext,
+        gpaL3OrbLock,
+        gpaLiveAiSing,
+        gpaNoiseLearn,
+        gpaVolUp,
+        gpaVolDown,
+        gpaActionCount
+    };
+    int  getGamepadSlotAction (int slot) const noexcept
+    {
+        if (slot < 0 || slot >= gpSlotCount) return gpaNone;
+        return juce::jlimit (0, (int) gpaActionCount - 1, gamepadActionMap[(size_t) slot].load (std::memory_order_relaxed));
+    }
+    void setGamepadSlotAction (int slot, int action) noexcept
+    {
+        if (slot < 0 || slot >= gpSlotCount) return;
+        gamepadActionMap[(size_t) slot].store (juce::jlimit (0, (int) gpaActionCount - 1, action), std::memory_order_relaxed);
+        markStateDirty();
+    }
+    void applyGamepadPreset (int presetIdx) noexcept;
+    static juce::String getGamepadSlotLabel (int slot, bool en);
+    static juce::String getGamepadActionLabel (int action, bool en);
+
     // ---- PS / Switch / Xbox ワイヤレスコントローラー歌唱ライブ演奏 DSP公開API ----
     void  setPadWahAmount (float v01) noexcept          { padWahAmt.store (juce::jlimit (0.0f, 1.0f, v01), std::memory_order_relaxed); }
     float getPadWahAmount() const noexcept              { return padWahAmt.load (std::memory_order_relaxed); }
@@ -1638,9 +1727,11 @@ private:
     int dryRingW = 0;
     double currentSampleRate = 44100.0;
 
-    // Noise gate
+    // Noise gate (v8.3.0: -6dBヒステリシス＋90msホールド付きで境界チャタリングを完全防止)
     float gateEnv = 0.0f, gateGain = 1.0f;
     float gateEnvAtk = 0, gateEnvRel = 0, gateOpenCoef = 0, gateCloseCoef = 0;
+    bool  gateOpenState = false;
+    int   gateHoldSamples = 0, gateHoldMax = 0;
 
     // ---- De-noise: 4-band Linkwitz-Riley split + per-band downward expander ----
     // Crossovers at 250 / 1200 / 5000 Hz. Zero latency (IIR).
@@ -1967,6 +2058,9 @@ private:
     static constexpr int asBands = 7;
     std::atomic<int>    autoSetupCountdown { 0 };
     std::atomic<int>    autoSetupResult    { -1 };
+    std::atomic<bool>   asLiveContinuous   { false };
+    std::atomic<bool>   asLivePreviewReady { false };
+    std::atomic<int64_t> asLiveNextPreviewSmp { 0 };
     std::atomic<float>  asBrightDb { 0.0f }, asSibPct { 0.0f };   // v2.12.0 実測の根拠
     std::atomic<int>    asVoiceRegIdx  { 1 };                     // v5.0 声質重心 (0:High, 1:Mid, 2:LowMid, 3:Deep)
     std::atomic<int>    asVoicePhonIdx { 1 };                     // v5.0 発声特性 (0:Whisper, 1:Natural, 2:Mix, 3:Belt, 4:Fast/Grit)
@@ -2528,6 +2622,7 @@ private:
     std::atomic<int>                                  padTargetSlot { 2 };        // 0=音量, 1=ワウ, 2=空間リバーブ(既定), 3=ハモリ量
     std::atomic<bool>                                 padL3Locked { false };
     std::atomic<bool>                                 padAmbientMomentary { true }; // 既定: 押している間だけアンビエント発動
+    std::array<std::atomic<int>, gpSlotCount>         gamepadActionMap {};
     float                                             padWahEnv { 0.0f };
     float                                             padWahSvfLow[2] { 0.0f, 0.0f };
     float                                             padWahSvfBand[2] { 0.0f, 0.0f };

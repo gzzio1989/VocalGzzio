@@ -3,18 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>VocalGzzio 6.0.0 説明書・Carbon Edition・OBS配信連携ガイド・対応インターフェース一覧</title>
+<title>VocalGzzio 8.3.0 取扱説明書・OBS/SYNCROOM/DAW連携ガイド・対応インターフェース一覧</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><nav><strong>VocalGzzio 6.0.0</strong><a href="index.html">紹介</a><a href="updates-6.0.0.md">更新情報</a><a href="https://gzzio.booth.pm/items/8764003">配布ページ</a><a href="en.html">🌐 English</a></nav></header>
+<header><nav><strong>VocalGzzio 8.3.0</strong><a href="index.html">紹介</a><a href="updates-8.3.0.md">更新情報</a><a href="https://gzzio.booth.pm/items/8764003">配布ページ</a><a href="en.html">🌐 English / 15 Langs</a></nav></header>
 <main>
-<aside class="note" aria-label="配布状況"><strong>VocalGzzio 6.0.0（Carbon Edition — Forged Carbon Hardware Console &amp; Carbon Vocal Engine）の説明書です。</strong><br>Windows版とMac版（Apple Silicon &amp; Intel Universal）は同じ製品の購入に含まれ、購入済みの方も追加料金なしで両方利用できます。配布ファイル・動作確認状況・価格は<a href="https://gzzio.booth.pm/items/8764003">商品ページ</a>をご確認ください。</aside>
-<h1>どんな機材でも、どんな裏画面配信でも。<br>歌枠から歌ってみた完パケまで鍛造カーボン1画面で。</h1>
-<p class="lead">v6.0.0「Carbon Edition」では、鍛造カーボン×ヘアライン金属のハードウェア・コンソール設計と「Carbon Vocal Engine」を新搭載。総合画面の1クリック調律・曲キー直接選択から、11.8kHzシルク空気保護ディエッサー、歌唱中M/Sリバーブ「声ポケット」自動彫刻、1次ADAAアンチエイリアシング倍音飽和、多段EQ/空気感インテリジェント上限調停、ITU-R BS.1770-4準拠リアルタイムLUFS＆4倍オーバーサンプリングTrue Peak（dBTP）監視、壊れかけマイク応急補正・SAFUゼロ遅延サ行除去（v5.9.0）、OBS常駐ミニバー（520×115px）、±300ms音ズレ補正、原曲ボーカル除去、-14 LUFS完パケ同時書き出しまで1画面で完結します。</p>
-<nav aria-label="目次"><a href="#start">はじめる</a><a href="#v60">v6.0 Carbon新機能</a><a href="#obs-routing">OBS・配信連携ガイド</a><a href="#v55">v5.5〜v5.9 機能</a><a href="#trial-vs-prod">体験版と製品版の違い・Q&amp;A</a><a href="#theme">外観テーマ・24世代切替</a><a href="#stage">伴奏・音ズレ補正・ホットキー</a><a href="#interfaces">対応インターフェース・音消え対策</a><a href="#argon">声の質感</a><a href="#level">音量・絶叫/咳ガード</a><a href="#noise">ノイズ</a><a href="#pitch">音程</a><a href="#space">残響・IR</a><a href="#install">導入</a></nav>
+<aside class="note" aria-label="配布状況"><strong>VocalGzzio 8.3.0（Pro-Stealth &amp; Additive Studio Edition — Windows &amp; Mac Universal / 世界15言語対応）の取扱説明書です。</strong><br>Windows版とMac版（Apple Silicon &amp; Intel Universal）は同じ製品の購入に含まれ、購入済みの方も追加料金なしで両方利用できます。配布ファイル・動作確認状況・価格は<a href="https://gzzio.booth.pm/items/8764003">商品ページ</a>をご確認ください。</aside>
+<h1>プロ仕様の自然な歌声・歪みゼロ・フラット加算式スタート。<br>歌枠・SYNCROOM・DAW収録まで1画面で完結。</h1>
+<p class="lead">最新 v8.3.0 では、生ライブでもバレないプロ仕様の歌うま補正＆自然なピッチ支援、全7モードのゼロ歪みSYNCROOMガード＆無歪み劣化マイク修復、リバーブ・コンプ・ゲートを押し付けないフラット加算式スタート＆全プリセット残響ゼロ（ドライ基準）、プリセット切替でも保持される部屋ノイズ学習共有、時間無制限リアルタイムAI学習、🌸ゆるふわ縦型フルーツジューススライダー復元＆高FPS滑らかチューナー、詳細画面の常時モノラル/ステレオ入出力切替、13ボタン自由割り当てゲームコントローラー設定パネル、さらに世界15言語100%ネイティブ翻訳・20Hz〜20kHz全域手動EQ・外部入力異常診断・Cubase/REAPER安定化までを1画面に統合しています。</p>
+<nav aria-label="目次"><a href="#v83">v8.3 新機能</a><a href="#start">はじめる</a><a href="#v60">Carbon / 基本機能</a><a href="#obs-routing">OBS・配信連携ガイド</a><a href="#v55">主要DSP機能</a><a href="#trial-vs-prod">体験版と製品版の違い・Q&amp;A</a><a href="#theme">外観テーマ・歴代世代切替</a><a href="#stage">伴奏・音ズレ補正・ホットキー</a><a href="#interfaces">対応インターフェース・音消え対策</a><a href="#argon">声の質感</a><a href="#level">音量・絶叫/咳ガード</a><a href="#noise">ノイズ</a><a href="#pitch">音程</a><a href="#space">残響・IR</a><a href="#install">導入</a></nav>
 
-<h2 id="v60">v6.0.0 新機能：Carbon Edition — 鍛造カーボン・ハードウェアUI ＆ Carbon Vocal Engine</h2>
+<h2 id="v83">v8.3.0 / v8.2 新機能：Pro-Stealth ＆ Additive Studio Edition</h2>
+<ul>
+<li><strong>🎯 バレないプロ仕様の歌うま補正＆自然なピッチ支援：</strong>人間らしい自然な音程揺らぎを守る±11セントの滑らかなデッドゾーン設計により、ライブ歌唱や歌枠でも機械的なシュワシュワ感や補正の不自然さが出ません。語尾ビブラートや胸声のザラつきも排除しています。</li>
+<li><strong>🛡️ ゼロ歪み SYNCROOM ガード（全7モード）＆ 無歪み劣化マイク修復：</strong>「夜・小声フルボイス」「ポップノイズ防御＆音程明瞭」「オケ馴染み接着（OBS -3.5dBTP不割）」や「劣化マイク修復（標準・ディープ）」をオンにしても声割れゼロを徹底。実害のない素の声は相関 r=1.000000 のまま保ち、電気的パリパリ雑音や風防サフサフだけを狙い撃ちします。</li>
+<li><strong>🎚️ フラット加算式スタート ＆ 全88プリセット残響ゼロ（ドライ基準）：</strong>起動時および全プリセットでリバーブ・コンプ・ゲート・歌うま補正・AI学習を押し付けず、原音のクリアな状態から必要な効果だけを気持ちよく足していけます。画面遷移やプリセット切替で「声をつぶさない」等のユーザー設定が勝手に書き換わることもありません。</li>
+<li><strong>🧠 ノイズ学習データの全プリセット共有 ＆ 時間無制限ライブAI学習：</strong>一度測定した部屋のノイズ学習データはプリセットを切り替えてもリセットされず共有されます（消したい時だけ「ノイズ学習リセット」を使用）。ラベルも直感的な「AI学習」へ統一し、歌自動／トーク自動では歌いながら時間無制限でリアルタイム学習し、好みの音になった瞬間にクリックで確定できます。</li>
+<li><strong>🍹 🌸ゆるふわ縦型ジューススライダー復元 ＆ 高FPS滑らかチューナー＆入出力常時表示：</strong>好評だった縦型フルーツジュースUIを復元。軽量モードでもチューナーと入出力バーが高FPSで滑らかに動き、詳細画面では全タブ共通で「入出力（モノラル/ステレオ）」を常時操作できます。歴代バージョン一覧も大きな文字で快適に閲覧可能です。</li>
+<li><strong>🎮 13ボタン自由割り当てゲームコントローラー設定 ＆ 世界15言語・20Hz〜20kHz全域手動EQ：</strong>お持ちのゲームコントローラーの各ボタンへ機能を自由に割り当て・自動保存でき、すぐ使える推奨3プリセットも収録。さらに世界15言語100%翻訳、20Hz〜20,000Hz全域手動EQ（±15dB）、外部入力バッファ異常診断、Cubase/REAPER/OBS鉄壁安定化も完備しています。</li>
+</ul>
+
+<h2 id="v60">Carbon Edition ＆ 音声コンソール基盤</h2>
 <ul>
 <li><strong>🎛 鍛造カーボン・モノリスUI（Forged Carbon Monolith Hardware Design）：</strong>眩しいベタ塗りネオンやAI生成風の装飾を一新し、鍛造カーボン筐体（<code>#0d1015</code>）・21メモリCNC削り出しロータリーノブ・信号系統別3色インジケーター（エメラルド＝ダイナミクス／スタジオアンバー＝倍音・空間／チタニウムアイス＝ピッチ・空気感）・ロッカースイッチを採用。WCAG AAA（<code>16.1:1</code>）の超高視認性を実現しました。</li>
 <li><strong>🎹 総合画面での「曲キー・スケール」ワンクリック選択（Keyピル新設）：</strong>総合画面「02 声をつくる」ヘッダーから直接「半音階（Chromatic）」「8秒オートキー解析」「全24メジャー／マイナーキー」を切り替えられ、詳細画面を開かずにピッチ補正とハモリを曲キーへ同期できます。</li>

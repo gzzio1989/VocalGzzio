@@ -114,43 +114,68 @@ public:
             return skilledCorr;
         }
 
-        // ① ノート間ポルタメント軌跡: 歌い出しは即時ロック(遅延ゼロ)、ノート乗り換え時だけ滑らかに渡す
+        // ① ノート間ポルタメント軌跡: 自然なレガート渡り（speed に応じて音楽的なポルタメント時間を確保）
         if (smoothedNote <= 0.0f || std::abs (heldNote - smoothedNote) > 7.0f)
         {
             smoothedNote = heldNote;
         }
         else
         {
-            const float tauNoteSec = 0.0020f + (speed * speed / 10000.0f) * 0.095f;
-            const float aNote = 1.0f - std::exp (-dt / tauNoteSec);
+            const float spNorm     = std::clamp (speed / 100.0f, 0.0f, 1.0f);
+            const float tauNoteSec = 0.006f + spNorm * spNorm * 0.140f;
+            const float aNote      = 1.0f - std::exp (-dt / tauNoteSec);
             smoothedNote += (heldNote - smoothedNote) * aNote;
         }
 
-        // ② ノート内即時制振(directCorr) と ビブラート保持補正(centerCorr) の選択ブレンド
-        const float centerWeight = std::clamp ((speed - 20.0f) / 50.0f, 0.0f, 1.0f);
+        // ② v8.3.0 バレないプロ仕様 Humanize デッドゾーン ＆ C1フル回復カーブ:
+        //    ±8〜12セント以内の人間らしい自然なピッチのゆらぎには一切介入せず（補正値 0.0 ➔ シフタ無加工スルーでシュワシュワ感ゼロ）、
+        //    音程が明確に外れた箇所（±25c〜）だけは音程が外れたまま残らないよう C1 滑らかニーで自然に中心へ導く。
+        const float spNorm       = std::clamp (speed / 100.0f, 0.0f, 1.0f);
+        const float centerWeight = std::clamp ((speed - 18.0f) / 48.0f, 0.0f, 1.0f);
         const float reference    = midi + centerWeight * (center - midi);
-        const float directCorr   = std::clamp (smoothedNote - midi,      -6.0f, 6.0f) * amt;
-        const float centerCorr   = std::clamp (smoothedNote - reference, -6.0f, 6.0f) * amt;
 
-        // ロングトーン(180ms超)や語尾でビブラートでない時は中心ロックを強め、語尾のフラット垂れを支える
-        const float speedLoose      = std::clamp ((speed - 45.0f) / 55.0f, 0.0f, 0.60f);
-        const float longToneTighten = (noteAge > 0.18f && vibConf < 0.25f)
-                                    ? std::clamp ((noteAge - 0.18f) / 0.22f, 0.0f, 1.0f) : 0.0f;
-        const float useVibCenter    = std::clamp (std::max (vibConf, speedLoose * (1.0f - 0.80f * longToneTighten)), 0.0f, 1.0f);
+        // 自然設定(speed > 42%)では最大 ±12セントの人間味デッドゾーン（既定58%で ±8.7c）で合っている区間を完全透過させ、
+        // タイト補正設定(speed <= 42%)では不規則なふらつきを位相遅れゼロでピタッと制振する。
+        const float deadSemi = (speed <= 42.0f) ? 0.0f : (0.12f * std::clamp ((speed - 42.0f) / 22.0f, 0.0f, 1.0f));
+        auto applyHumanDeadzone = [deadSemi] (float errSemi) noexcept -> float
+        {
+            const float ae = std::abs (errSemi);
+            if (deadSemi <= 1.0e-5f)
+                return errSemi;
+            if (ae <= deadSemi)
+                return 0.0f;
+            // C1 連続フル回復ニー：deadSemi〜deadSemi+0.12半音で 0 -> 100% へ滑らかに接続（大きく外れた音を中途半端に放置しない）
+            const float t = std::clamp ((ae - deadSemi) / 0.12f, 0.0f, 1.0f);
+            const float s = t * t * (3.0f - 2.0f * t);
+            return errSemi * s;
+        };
+
+        const float rawDirectErr = smoothedNote - midi;
+        const float directCorr   = std::clamp (applyHumanDeadzone (rawDirectErr),           -6.0f, 6.0f) * amt;
+        const float centerCorr   = std::clamp (applyHumanDeadzone (smoothedNote - reference), -6.0f, 6.0f) * amt;
+
+        // 意図的なビブラート中は center 基準で保護。一方ロングトーン語尾のフラット垂れや不規則ふらつきは自然に支える
+        const float speedLoose      = std::clamp ((speed - 44.0f) / 52.0f, 0.0f, 0.72f);
+        const float longToneTighten = (noteAge > 0.16f && vibConf < 0.22f)
+                                    ? std::clamp ((noteAge - 0.16f) / 0.22f, 0.0f, 0.92f) : 0.0f;
+        const float useVibCenter    = std::clamp (std::max (vibConf, speedLoose * (1.0f - longToneTighten)), 0.0f, 1.0f);
         const float rawCorr         = directCorr + useVibCenter * (centerCorr - directCorr);
 
-        // ③ 歌い出し最初の16msの子音マイクロプロソディ保護(大きく外れている時は即座に100%引き込む)
-        const float initErr  = std::abs (heldNote - midi);
-        const float onsetEnv = (phraseAge < 0.016f && initErr < 0.45f)
-                             ? std::clamp (phraseAge / 0.016f, 0.45f, 1.0f) : 1.0f;
+        // ③ 歌い出しアタック・しゃくり保護：微小な揺れは自然に受け止め、明確に大きく外れた入り(>=25c)は遅延感なく導く
+        const float absDirect = std::abs (rawDirectErr);
+        const float onsetSec  = (absDirect >= 0.25f && speed <= 52.0f) ? 0.004f : (0.014f + spNorm * 0.032f);
+        const float onsetT    = std::clamp (phraseAge / onsetSec, 0.0f, 1.0f);
+        const float onsetEnv  = onsetT * onsetT * (3.0f - 2.0f * onsetT);
 
         const float wanted = rawCorr * onsetEnv * std::clamp (ornKeep, 0.0f, 1.0f);
 
-        // ④ 超高速デ・ジッター平滑(1.0ms〜3.5ms): ノート内のふらつきに対して位相遅れを作らない
-        const float tauFastSec = 0.0010f + (speed / 100.0f) * 0.0025f;
-        const float aFast      = 1.0f - std::exp (-dt / tauFastSec);
+        // ④ デ・ジッター平滑：微小領域は滑らかにYIN揺らぎを吸収し、大きく外れた時だけ位相遅れなく追従
+        const float bigErrBlend = std::clamp ((absDirect - 0.10f) / 0.14f, 0.0f, 1.0f);
+        const float tauFastSec  = (0.0045f + spNorm * 0.011f) * (1.0f - 0.62f * bigErrBlend)
+                                + (0.0018f + spNorm * 0.0022f) * bigErrBlend;
+        const float aFast       = 1.0f - std::exp (-dt / tauFastSec);
         skilledCorr += (wanted - skilledCorr) * aFast;
-        if (std::abs (wanted - skilledCorr) < 1.0e-6f) skilledCorr = wanted;
+        if (std::abs (wanted - skilledCorr) < 1.0e-5f) skilledCorr = wanted;
         return skilledCorr;
     }
 

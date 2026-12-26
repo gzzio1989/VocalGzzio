@@ -46,38 +46,42 @@ int main (int argc, char** argv)
                 prm->setValueNotifyingHost (proc.apvts.getParameterRange (id).convertTo0to1 (val));
         };
 
-        proc.applyProSingingInitialSetup();
+        // v8.3.0 実機スタジオ仕様（足し算方式・完全ドライ基準・偽ビブラート/立体ハロー/強制ハモリ一切ゼロ）
+        proc.resetToCleanNeutralState (false);
         setP ("mod_souji",    1.0f);
+        setP ("mod_seiton",   1.0f);
+        setP ("mod_sagyo",    1.0f);
+        setP ("mod_tsuya",    1.0f);
         setP ("gate_on",      1.0f);
-        setP ("gate",       -40.0f);
+        setP ("gate",       -42.0f);
         setP ("dn_on",        1.0f);
         setP ("denoise",     86.0f);
-        setP ("lowcut",     115.0f);
-        setP ("mud",         -4.8f);
-        setP ("harsh",       -2.2f);
-        setP ("comp1",       42.0f);
-        setP ("comp2",       48.0f);
-        setP ("deess",       40.0f);
-        setP ("presence",     2.6f);
-        setP ("air",          2.8f);
-        setP ("argon_velvet",56.0f);
-        setP ("argon_focus", 62.0f);
-        setP ("argon_silk",  66.0f);
-        setP ("argon_halo",  44.0f);
-        setP ("revon",        1.0f);
-        setP ("revmix",      26.0f);
+        setP ("lowcut",      92.0f);
+        setP ("mud",         -3.8f);
+        setP ("harsh",       -1.6f);
+        setP ("comp1",       26.0f);
+        setP ("comp2",       30.0f);
+        setP ("deess",       26.0f);
+        setP ("presence",     2.4f);
+        setP ("air",          1.8f);
+        setP ("argon_velvet",24.0f);
+        setP ("argon_focus", 28.0f);
+        setP ("argon_silk",  26.0f);
+        setP ("argon_halo",   0.0f);
+        setP ("revon",        0.0f);
+        setP ("revmix",       0.0f);
         proc.setSyncroomLiveMode (true);
-        proc.setSyncroomGuardMode (7); // MIX 10 Abbey Road Tape Glue + OBS -3.5 dBTP Broadcast-Safe Ceiling
+        proc.setSyncroomGuardMode (7); // MIX 10 光学クレスト接着＆OBS -3.5 dBTP ゼロ音割れ天井
 
         if (mode == 1)
         {
-            // ★特別版 BNモード ＋ 透明3度ハモリ重唱
-            proc.setBnSpecialMode (true);
-            setP ("mod_henshin", 1.0f);
-            setP ("jn_on",       1.0f);
-            setP ("jn_harm",     1.0f);
-            setP ("jn_mix",     25.0f);
-            setP ("revmix",     30.0f);
+            // 伴奏MIXモード：自然なボーカル馴染み＋極薄スタジオプレート(12%)のみ（不自然な人工ハモリ・ビブラート・立体ハローは一切不使用）
+            setP ("mod_kukan", 1.0f);
+            setP ("rev_type",  2.0f);
+            setP ("revon",     1.0f);
+            setP ("revmix",   12.0f);
+            setP ("revsize",  42.0f);
+            setP ("duck",     55.0f);
         }
 
         // 先頭 0.45 秒の純粋な部屋ノイズ区間で requestDenoiseLearn() を完走させてノイズ指紋を完全ロック
@@ -429,6 +433,11 @@ int main (int argc, char** argv)
             else if (popMode == 5)
             {
                 content.openPresetPalette (0, { 28, 66, 158, 38 }, true);
+                content.resized();
+            }
+            else if (popMode == 6)
+            {
+                content.openGamepadMapPopupForTest();
                 content.resized();
             }
             else

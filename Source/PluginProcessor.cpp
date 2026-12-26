@@ -46,13 +46,114 @@ VocalGzzioProcessor::VocalGzzioProcessor()
         legacyEcoGate.store    (true, std::memory_order_relaxed);
     }
    #endif
+    // v8.3.0: コントローラー初期割当を推奨プリセット0（歌枠・配信ライブ標準）で初期化
+    applyGamepadPreset (0);
+
+    // v8.3.0: 初期起動時は「完全フラット（足し算方式）」へ統一！
+    //   起動した瞬間から歌うま補正・リバーブ・ゲート・コンプ・AI学習が勝手にかかっている状態を廃止し、
+    //   素のクリアな声から必要なエフェクトだけをユーザーが足していけるプロ仕様へ刷新する。
     if (! gz::isTestDataIsolated())
-        applyProSingingInitialSetup();
+        resetToCleanNeutralState (false);
 
     apvts.state.addListener (this);
     stateDirty.store (false);
     usageLog.load();    // v2.10.0 使われ方（手元に貯めるだけ・送信しない）
     startTimer (500);   // autosave poll: writes ~1.2 s after the last change (Standalone only)
+}
+
+void VocalGzzioProcessor::applyGamepadPreset (int presetIdx) noexcept
+{
+    // 0: 歌枠・配信ライブ標準 / 1: SYNCROOM合奏・バンド / 2: 宅録・MIXチェック
+    static constexpr int kPresets[3][gpSlotCount] = {
+        // West, North, East, South, DUp, DRight, DLeft, DDown, L1, R1, L3, Start, Select
+        { gpaCoughMute, gpaHarmonyToggle, gpaChorusBoost, gpaCompareDry,
+          gpaAmbientToggle, gpaRewriteDelay, gpaPingPongDelay, gpaNextPreset,
+          gpaTargetPrev, gpaTargetNext, gpaL3OrbLock, gpaLiveAiSing, gpaNoiseLearn },
+        { gpaCoughMute, gpaAutoMcCycle, gpaSyncroomToggle, gpaReverbToggle,
+          gpaVolUp, gpaNextPreset, gpaPrevPreset, gpaVolDown,
+          gpaTargetPrev, gpaTargetNext, gpaMonitorMute, gpaLiveAiSing, gpaNoiseLearn },
+        { gpaCompareDry, gpaPitchToggle, gpaReverbToggle, gpaSingSkillToggle,
+          gpaVolUp, gpaNextPreset, gpaPrevPreset, gpaVolDown,
+          gpaTargetPrev, gpaTargetNext, gpaL3OrbLock, gpaLiveAiSing, gpaNoiseLearn }
+    };
+    const int p = juce::jlimit (0, 2, presetIdx);
+    for (int i = 0; i < gpSlotCount; ++i)
+        gamepadActionMap[(size_t) i].store (kPresets[p][i], std::memory_order_relaxed);
+    if (p == 0 && isStandalone())
+        gamepadActionMap[(size_t) gpSouth].store (gpaMonitorMute, std::memory_order_relaxed);
+    markStateDirty();
+}
+
+juce::String VocalGzzioProcessor::getGamepadSlotLabel (int slot, bool en)
+{
+    static const char* const kJa[gpSlotCount] = {
+        "□ / X ボタン (左)", "△ / Y ボタン (上)", "○ / B ボタン (右)", "✕ / A ボタン (下)",
+        "十字キー ↑ (上)", "十字キー → (右)", "十字キー ← (左)", "十字キー ↓ (下)",
+        "L1 / LB バンパー", "R1 / RB バンパー", "L3 スティック押込", "START 長押し", "SELECT 長押し"
+    };
+    static const char* const kEn[gpSlotCount] = {
+        "West (Square/X)", "North (Tri/Y)", "East (Circle/B)", "South (Cross/A)",
+        "D-Pad Up", "D-Pad Right", "D-Pad Left", "D-Pad Down",
+        "L1 / LB Bumper", "R1 / RB Bumper", "L3 Stick Click", "START (Hold)", "SELECT (Hold)"
+    };
+    if (slot < 0 || slot >= gpSlotCount) return {};
+    return juce::String::fromUTF8 (en ? kEn[slot] : kJa[slot]);
+}
+
+juce::String VocalGzzioProcessor::getGamepadActionLabel (int action, bool en)
+{
+    static const char* const kJa[gpaActionCount] = {
+        "割り当てなし (無効)",
+        "マイク即消音 (咳ミュート)",
+        "自動ハモリ ON/OFF",
+        "サビ演出ブースト ON/OFF",
+        "原音比較 (ドライ切替)",
+        "返しモニター消音",
+        "リバーブ ON/OFF",
+        "自然音程補正 ON/OFF",
+        "歌うま補正 ON/OFF",
+        "SYNCROOM 0.0ms合奏 ON/OFF",
+        "MC自動ドライ切替",
+        "幻想アンビエント ON/OFF",
+        "刻みリピートディレイ ON/OFF",
+        "左右ピンポンディレイ ON/OFF",
+        "次のMIXプリセットへ",
+        "前のMIXプリセットへ",
+        "L2/R2操作対象 ◀ 前へ",
+        "L2/R2操作対象 ▶ 次へ",
+        "質感パッド位置ロック",
+        "歌自動AI学習 開始/確定",
+        "部屋のノイズを測る",
+        "声の大きさ +5%",
+        "声の大きさ -5%"
+    };
+    static const char* const kEn[gpaActionCount] = {
+        "Unassigned (None)",
+        "Mic Instant Mute",
+        "Auto Harmony ON/OFF",
+        "Chorus Boost ON/OFF",
+        "Compare Raw Voice",
+        "Monitor Mute Toggle",
+        "Reverb ON/OFF",
+        "Auto Pitch ON/OFF",
+        "Skill Assist ON/OFF",
+        "SYNCROOM 0.0ms Live",
+        "Auto-MC Talk Dry Cycle",
+        "Ambient Bloom ON/OFF",
+        "Stutter Delay ON/OFF",
+        "Ping-Pong Delay ON/OFF",
+        "Next MIX Preset",
+        "Prev MIX Preset",
+        "Trigger Target Prev",
+        "Trigger Target Next",
+        "Lock Texture Pad",
+        "Live AI Sing Learn",
+        "Measure Room Noise",
+        "Master Volume +5%",
+        "Master Volume -5%"
+    };
+    if (action < 0 || action >= gpaActionCount) return {};
+    return juce::String::fromUTF8 (en ? kEn[action] : kJa[action]);
 }
 
 void VocalGzzioProcessor::applySingingSkillSuite (bool enable, int polishMode, bool withTailVib) noexcept
@@ -93,47 +194,43 @@ void VocalGzzioProcessor::applyProSingingInitialSetup()
             prm->setValueNotifyingHost (apvts.getParameterRange (id).convertTo0to1 (v));
     };
 
-    // 1. きれいにする：低域ランブル・部屋箱鳴り・吹かれ・リップノイズを自然に整える
+    // v8.3.0: 明示呼び出し時も「リバーブOFF・立体ハローOFF・過剰ブーストなし・語尾フランジャーなし」の自然スタジオ基準
     setP ("gate",    -72.0f);
-    setP ("gate_on",   1.0f);
-    setP ("lowcut",  105.0f);
-    setP ("mud",      -3.8f);
-    setP ("harsh",    -1.2f);
-    setP ("pop_amt",  35.0f);
-    setP ("lip_amt",  25.0f);
-    setP ("hum_amt",  40.0f);
+    setP ("gate_on",   0.0f);
+    setP ("dn_relearn",0.0f);
+    setP ("lowcut",   85.0f);
+    setP ("mud",      -2.0f);
+    setP ("harsh",    -1.0f);
+    setP ("pop_amt",  25.0f);
+    setP ("lip_amt",  15.0f);
+    setP ("hum_amt",  30.0f);
 
-    // 2. 音量をそろえる：1176→LA-2A黄金比＋Vocal Rider＋マイク距離補正＋サビ張り上げ保護
-    setP ("prox_amt",  30.0f);
-    setP ("comp1",     38.0f);
-    setP ("comp2",     42.0f);
-    setP ("attack",    12.0f);
-    setP ("release",  115.0f);
-    setP ("deess",     38.0f);
+    setP ("prox_amt",  18.0f);
+    setP ("comp1",     22.0f);
+    setP ("comp2",     24.0f);
+    setP ("attack",    14.0f);
+    setP ("release",  135.0f);
+    setP ("deess",     28.0f);
     setP ("ds_on",      1.0f);
-    setP ("ride_amt",  35.0f);
-    setP ("crush_on",   1.0f);
+    setP ("ride_amt",  22.0f);
+    setP ("crush_on",   0.0f);
 
-    // 3. 音色をつくる：動的共鳴抑制・日本語子音輪郭・シンガーズフォルマントの艶・語尾の伸び（無音隙間のサフサフ浮き上がりを防ぐクリーン設計）
-    setP ("res_amt",   28.0f);
-    setP ("cons_amt",  28.0f);
-    setP ("presence",   3.4f);
-    setP ("air",        3.2f);
-    setP ("drive",     12.0f);
-    setP ("sustain",   12.0f);
-    setP ("ring",      28.0f);
-    setP ("br_amt",    10.0f);
-    setP ("emo_amt",   18.0f);
+    setP ("res_amt",   18.0f);
+    setP ("cons_amt",  14.0f);
+    setP ("presence",   1.4f);
+    setP ("air",        1.2f);
+    setP ("drive",      6.0f);
+    setP ("sustain",    4.0f);
+    setP ("ring",      12.0f);
+    setP ("br_amt",     0.0f);
+    setP ("emo_amt",    0.0f);
 
-    // 4. スマートEQ：声の刺さり・共鳴ピークが出た瞬間だけ自動で丸める
-    setP ("seq_on",     1.0f);
+    setP ("seq_on",     0.0f);
     setP ("seq_mode",   0.0f);
-    setP ("seq_amount", 38.0f);
-    setP ("seq_focus",  55.0f);
+    setP ("seq_amount", 32.0f);
+    setP ("seq_focus",  50.0f);
 
-    // 5. ひろがり・しあげ：22msプリディレイ付きスタジオ・プレート残響＋歌詞優先ダッキング＋サビリフト
-    //    （ドライ声のコピー遅延重ね width/doubler/delay は初期状態OFFにし、ピッチ補正時にも自分の声と二重に混ざらない純粋1本芯を保証）
-    setP ("makeup",     3.0f);
+    setP ("makeup",     1.5f);
     setP ("mix",      100.0f);
     setP ("width",      0.0f);
     setP ("doubler",    0.0f);
@@ -143,27 +240,24 @@ void VocalGzzioProcessor::applyProSingingInitialSetup()
     setP ("dly_ms",   260.0f);
     setP ("dly_fb",    18.0f);
     setP ("dly_hc",  3600.0f);
-    setP ("rev_type",   2.0f); // プレート (Studio Vocal Plate)
-    setP ("revsize",   42.0f);
-    setP ("revmix",    16.0f);
-    setP ("revon",      1.0f);
-    setP ("duck",      36.0f);
-    setP ("lift_amt",  22.0f);
+    setP ("rev_type",   2.0f);
+    setP ("revsize",   36.0f);
+    setP ("revmix",     0.0f);
+    setP ("revon",      0.0f);
+    setP ("duck",       0.0f);
+    setP ("lift_amt",   0.0f);
 
-    // 6. Argon Velvet 倍音・並列マスタリング質感（Inflator / Scheps Rear-Bus / Soothe 連動）
-    setP ("argon_velvet", 32.0f);
-    setP ("argon_focus",  46.0f);
-    setP ("argon_silk",   44.0f);
-    setP ("argon_halo",   22.0f);
+    setP ("argon_velvet", 16.0f);
+    setP ("argon_focus",  22.0f);
+    setP ("argon_silk",   18.0f);
+    setP ("argon_halo",    0.0f);
 
-    // 7. 自然音程プリコンフィグ（初期は0.0ms低遅延のためOFFだが、ONにした瞬間に元の音と半端にズレずしっかり乗る設定）
-    setP ("at_scale",   0.0f); // Chromatic（キー未解析でも誤スケール吸い付きを起こさない）
-    setP ("at_amount", 86.0f);
-    setP ("at_speed",  24.0f);
-    setP ("orn_amt",   25.0f);
+    setP ("at_scale",   0.0f);
+    setP ("at_amount", 48.0f);
+    setP ("at_speed",  58.0f);
+    setP ("orn_amt",   55.0f);
 
-    // 8. ゼロ遅延・プロ歌唱力アシスト群を一括有効化
-    applySingingSkillSuite (true, 1, true);
+    applySingingSkillSuite (false, 0, false);
     proSingSetupApplied.store (true, std::memory_order_relaxed);
 }
 
@@ -214,7 +308,7 @@ void VocalGzzioProcessor::resetExtendedLiveStates() noexcept
     markStateDirty();
 }
 
-void VocalGzzioProcessor::resetToCleanNeutralState()
+void VocalGzzioProcessor::resetToCleanNeutralState (bool preserveNoiseProfile)
 {
     for (auto* param : getParameters())
         param->setValueNotifyingHost (param->getDefaultValue());
@@ -226,56 +320,61 @@ void VocalGzzioProcessor::resetToCleanNeutralState()
     };
 
     // 全カラーリング・コンプ・サチュレーション・残響・ピッチ系を完全に0%/0.0dB/OFFへクリアし、素の等倍クリーン声を保証
-    setP ("in_gain",   0.0f);
-    setP ("gate",    -80.0f);
-    setP ("gate_on",   0.0f);
-    setP ("denoise",   0.0f);
-    setP ("dn_on",     0.0f);
-    setP ("lowcut",   60.0f);
-    setP ("mud",       0.0f);
-    setP ("harsh",     0.0f);
-    setP ("pop_amt",   0.0f);
-    setP ("lip_amt",   0.0f);
-    setP ("hum_amt",   0.0f);
-    setP ("prox_amt",  0.0f);
-    setP ("pick_amt",  0.0f);
-    setP ("comp1",     0.0f);
-    setP ("comp2",     0.0f);
-    setP ("deess",     0.0f);
-    setP ("ds_on",     0.0f);
-    setP ("ride_amt",  0.0f);
-    setP ("crush_on",  0.0f);
-    setP ("res_amt",   0.0f);
-    setP ("cons_amt",  0.0f);
-    setP ("presence",  0.0f);
-    setP ("air",       0.0f);
-    setP ("drive",     0.0f);
-    setP ("sustain",   0.0f);
-    setP ("ring",      0.0f);
-    setP ("br_amt",    0.0f);
-    setP ("emo_amt",   0.0f);
-    setP ("lift_amt",  0.0f);
-    setP ("seq_on",    0.0f);
-    setP ("makeup",    0.0f);
-    setP ("mix",     100.0f);
-    setP ("width",     0.0f);
-    setP ("doubler",   0.0f);
-    setP ("dbl_on",    0.0f);
-    setP ("delay",     0.0f);
-    setP ("dly_on",    0.0f);
-    setP ("revmix",    0.0f);
-    setP ("revon",     0.0f);
-    setP ("cho_amt",   0.0f);
-    setP ("cho_on",    0.0f);
-    setP ("mega_amt",  0.0f);
-    setP ("mega_on",   0.0f);
-    setP ("robo_mix",  0.0f);
-    setP ("robo_on",   0.0f);
-    setP ("at_on",     0.0f);
-    setP ("vc_on",     0.0f);
-    setP ("jn_on",     0.0f);
-    setP ("jn_solo",   0.0f);
-    setP ("session",   0.0f);
+    setP ("in_gain",    0.0f);
+    setP ("gate",     -80.0f);
+    setP ("gate_on",    0.0f);
+    setP ("denoise",    0.0f);
+    setP ("dn_on",      preserveNoiseProfile && isDenoiseLearned() ? 1.0f : 0.0f);
+    setP ("dn_relearn", 0.0f);
+    setP ("lowcut",    60.0f);
+    setP ("mud",        0.0f);
+    setP ("harsh",      0.0f);
+    setP ("pop_amt",    0.0f);
+    setP ("lip_amt",    0.0f);
+    setP ("hum_amt",    0.0f);
+    setP ("prox_amt",   0.0f);
+    setP ("pick_amt",   0.0f);
+    setP ("comp1",      0.0f);
+    setP ("comp2",      0.0f);
+    setP ("deess",      0.0f);
+    setP ("ds_on",      0.0f);
+    setP ("ride_amt",   0.0f);
+    setP ("crush_on",   0.0f);
+    setP ("res_amt",    0.0f);
+    setP ("cons_amt",   0.0f);
+    setP ("presence",   0.0f);
+    setP ("air",        0.0f);
+    setP ("drive",      0.0f);
+    setP ("sustain",    0.0f);
+    setP ("ring",       0.0f);
+    setP ("br_amt",     0.0f);
+    setP ("emo_amt",    0.0f);
+    setP ("lift_amt",   0.0f);
+    setP ("seq_on",     0.0f);
+    setP ("makeup",     0.0f);
+    setP ("mix",      100.0f);
+    setP ("width",      0.0f);
+    setP ("doubler",    0.0f);
+    setP ("dbl_on",     0.0f);
+    setP ("delay",      0.0f);
+    setP ("dly_on",     0.0f);
+    setP ("revmix",     0.0f);
+    setP ("revon",      0.0f);
+    setP ("cho_amt",    0.0f);
+    setP ("cho_on",     0.0f);
+    setP ("mega_amt",   0.0f);
+    setP ("mega_on",    0.0f);
+    setP ("robo_mix",   0.0f);
+    setP ("robo_on",    0.0f);
+    setP ("at_on",      0.0f);
+    setP ("at_scale",   0.0f);
+    setP ("at_amount", 48.0f);
+    setP ("at_speed",  58.0f);
+    setP ("orn_amt",   55.0f);
+    setP ("vc_on",      0.0f);
+    setP ("jn_on",      0.0f);
+    setP ("jn_solo",    0.0f);
+    setP ("session",    0.0f);
     setP ("argon_velvet", 0.0f);
     setP ("argon_focus",  0.0f);
     setP ("argon_silk",   0.0f);
@@ -308,7 +407,8 @@ void VocalGzzioProcessor::resetToCleanNeutralState()
     setAutoApplauseOn (false);
     applySingingSkillSuite (false, 0, false);
     resetExtendedLiveStates();
-    clearDenoiseLearn();
+    if (! preserveNoiseProfile)
+        clearDenoiseLearn();
     clearCustomIrFile();
     requestOrRunAudioReset (kPendingResetReverb);
 
@@ -460,8 +560,8 @@ VocalGzzioProcessor::createParameterLayout()
     layout.add (std::make_unique<P>(pid ("doubler"),  "Doubler",    R (0.0f, 100.0f, 1.0f),     0.0f, unit ("%")));
     layout.add (std::make_unique<P>(pid ("delay"),    "Delay",      R (0.0f, 100.0f, 1.0f),     0.0f, unit ("%")));
     layout.add (std::make_unique<P>(pid ("revsize"),  "Rev Size",   R (0.0f, 100.0f, 1.0f),    30.0f, unit ("%")));
-    layout.add (std::make_unique<P>(pid ("revmix"),   "Reverb",     R (0.0f, 100.0f, 1.0f),    10.0f, unit ("%")));
-    layout.add (std::make_unique<juce::AudioParameterBool>(pid ("revon"), "Reverb On", true));
+    layout.add (std::make_unique<P>(pid ("revmix"),   "Reverb",     R (0.0f, 100.0f, 1.0f),     0.0f, unit ("%")));
+    layout.add (std::make_unique<juce::AudioParameterBool>(pid ("revon"), "Reverb On", false));
 
     // ---- v1.8.0 voice changer + 5-voice unison ----
     layout.add (std::make_unique<P>(pid ("vc_pitch"), "Voice Pitch",   R (-12.0f, 12.0f, 0.1f), 0.0f,  unit ("st")));
@@ -499,8 +599,8 @@ VocalGzzioProcessor::createParameterLayout()
     layout.add (std::make_unique<juce::AudioParameterChoice>(pid ("at_scale"), "Pitch Correct Scale",
                     juce::StringArray { "Chromatic","Major","Minor","Harm Minor",
                                         "Penta Maj","Penta Min","Blues","Dorian","Mixolydian" }, 1));
-    layout.add (std::make_unique<P>(pid ("at_amount"), "Pitch Correct Amount", R (0.0f, 100.0f, 1.0f), 80.0f, unit ("%")));
-    layout.add (std::make_unique<P>(pid ("at_speed"),  "Retune Speed",     R (0.0f, 100.0f, 1.0f), 30.0f, unit ("%")));
+    layout.add (std::make_unique<P>(pid ("at_amount"), "Pitch Correct Amount", R (0.0f, 100.0f, 1.0f), 48.0f, unit ("%")));
+    layout.add (std::make_unique<P>(pid ("at_speed"),  "Retune Speed",     R (0.0f, 100.0f, 1.0f), 58.0f, unit ("%")));
 
     // Smart Dynamic EQ (zero-latency IIR; auto resonance suppression + manual bands)
     layout.add (std::make_unique<juce::AudioParameterBool>(pid ("seq_on"), "Smart EQ On", false));
@@ -541,19 +641,10 @@ VocalGzzioProcessor::createParameterLayout()
     using B = juce::AudioParameterBool;
     using C = juce::AudioParameterChoice;
 
-    // red-lamp module bypass (default ON keeps old projects sounding identical)
-    layout.add (std::make_unique<B>(pid ("gate_on"), "Gate On",     true));
+    // v8.3.0: ゲート・AI学習は初期OFF（足し算方式）。ユーザーが明示ONにした時だけ動作する
+    layout.add (std::make_unique<B>(pid ("gate_on"), "Gate On",     false));
     layout.add (std::make_unique<B>(pid ("dn_on"),   "De-Noise On", true));
-    // v3.0 自動学びなおし。しゃべっていない間に部屋のノイズを測り直す。
-    //  既定 OFF（既存プロジェクトの音は変わらない）。トーク自動が ON にする。
-    // v4.0.0 ★既定を ON にした（2026-08-31 の実測にもとづく）。
-    //  tools/dsp_dnslow で 30分ぶんを実際に流して比べた:
-    //   ・部屋が静かなまま  … ON -96.28 / OFF -96.22 dBFS ＝ ちがいなし
-    //   ・部屋が30分で+10dB … ON +9.6dB(部屋どおり) / OFF +18.2dB(効かなくなる)
-    //  OFF のままだと、学習した床が凍っているので、PCのファンやエアコンで
-    //  部屋が上がるとゲートが閉じきれず、喋りはじめにサーッと出る。
-    //  静かな部屋では音が変わらないので、入れない理由が無い。
-    layout.add (std::make_unique<B>(pid ("dn_relearn"), "De-Noise Auto Relearn", true));
+    layout.add (std::make_unique<B>(pid ("dn_relearn"), "De-Noise AI Learn", false));
     layout.add (std::make_unique<B>(pid ("ds_on"),   "De-Esser On", true));
     layout.add (std::make_unique<B>(pid ("dbl_on"),  "Doubler On",  true));
     layout.add (std::make_unique<B>(pid ("dly_on"),  "Delay On",    true));
@@ -1262,12 +1353,15 @@ void VocalGzzioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     // v3.0 モジュールの退避先。音声コールバックでは一切確保しないので、ここで取る。
     mods.prepare (sampleRate, safeBlock, maxCh);
 
-    // gate constants
-    gateEnvAtk    = 1.0f - std::exp (-1.0f / (0.004f * (float) sampleRate));
-    gateEnvRel    = 1.0f - std::exp (-1.0f / (0.070f * (float) sampleRate));
-    gateOpenCoef  = 1.0f - std::exp (-1.0f / (0.006f * (float) sampleRate));
-    gateCloseCoef = 1.0f - std::exp (-1.0f / (0.140f * (float) sampleRate));
-    gateEnv = 0; gateGain = 1;
+    // gate constants (v8.3.0: -6dBヒステリシス＋90msホールドで境界の抜けたり戻ったりを根絶)
+    gateEnvAtk      = 1.0f - std::exp (-1.0f / (0.004f * (float) sampleRate));
+    gateEnvRel      = 1.0f - std::exp (-1.0f / (0.080f * (float) sampleRate));
+    gateOpenCoef    = 1.0f - std::exp (-1.0f / (0.005f * (float) sampleRate));
+    gateCloseCoef   = 1.0f - std::exp (-1.0f / (0.160f * (float) sampleRate));
+    gateEnv = 0.0f; gateGain = 1.0f;
+    gateOpenState   = false;
+    gateHoldSamples = 0;
+    gateHoldMax     = juce::jmax (1, (int) std::lround (0.090 * sampleRate));
 
     // ---- de-noise: LR4 crossovers @ 250 / 1200 / 5000 Hz ----
     for (auto* f : { &lrLP1, &lrHP1, &lrLP2, &lrHP2, &lrLP3, &lrHP3 })
@@ -3631,8 +3725,21 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
 
         int left = autoSetupCountdown.load() - numSamples;
         autoSetupCountdown.store (left);
+        if (asLiveContinuous.load (std::memory_order_relaxed))
+        {
+            const int64_t curSmp = asSampleCount.load();
+            const int64_t nextPv = asLiveNextPreviewSmp.load (std::memory_order_relaxed);
+            if (curSmp >= nextPv && nextPv > 0)
+            {
+                asLiveNextPreviewSmp.store (curSmp + (int64_t) (2.2 * currentSampleRate), std::memory_order_relaxed);
+                asLivePreviewReady.store (true, std::memory_order_release);
+            }
+        }
         if (left <= 0)
+        {
+            asLiveContinuous.store (false, std::memory_order_relaxed);
             autoSetupResult.store (100);   // 100 = "ready to apply" flag for the editor
+        }
     }
 
     // ---- v1.4.0 KEY/SCALE: capture the raw voice (cheap copy on the audio thread) ----
@@ -4343,25 +4450,45 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
         }
     }
 
-    // ---- gate ----
-    // 判定には除去前の入力を使い、減衰だけをノイズ除去後へ適用する。
-    // これにより学習を妨げず、既存のゲートしきい値と開閉速度を保つ。
+    // ---- gate (v8.3.0: -6dBヒステリシス＋90msホールド付きプロ仕様。境界付近で抜けたり戻ったりしない) ----
     if (soujiRun && apvts.getRawParameterValue ("gate_on")->load() > 0.5f)
     {
-        const float thr = juce::Decibels::decibelsToGain (apvts.getRawParameterValue ("gate")->load());
+        const float openThr  = juce::Decibels::decibelsToGain (apvts.getRawParameterValue ("gate")->load());
+        const float closeThr = openThr * 0.501187f; // -6.0 dB ヒステリシスで境界チャタリングを完全排除
         for (int n = 0; n < numSamples; ++n)
         {
             float inPk = 0.0f;
             for (int ch = 0; ch < numCh; ++ch)
                 inPk = juce::jmax (inPk, std::abs (dryBuffer.getSample (ch, n)));
             gateEnv += (inPk > gateEnv ? gateEnvAtk : gateEnvRel) * (inPk - gateEnv);
-            const float target = gateEnv >= thr ? 1.0f : 0.0f;
+
+            if (gateEnv >= openThr)
+            {
+                gateOpenState   = true;
+                gateHoldSamples = gateHoldMax;
+            }
+            else if (gateOpenState)
+            {
+                if (gateEnv >= closeThr)
+                    gateHoldSamples = gateHoldMax;
+                else if (gateHoldSamples > 0)
+                    --gateHoldSamples;
+                else
+                    gateOpenState = false;
+            }
+
+            const float target = gateOpenState ? 1.0f : 0.0f;
             gateGain += (target > gateGain ? gateOpenCoef : gateCloseCoef) * (target - gateGain);
             for (int ch = 0; ch < numCh; ++ch)
                 buffer.setSample (ch, n, buffer.getSample (ch, n) * gateGain);
         }
     }
-    else gateGain = 1.0f;
+    else
+    {
+        gateGain = 1.0f;
+        gateOpenState = true;
+        gateHoldSamples = gateHoldMax;
+    }
 
     if (soujiRun) mods.restore (gz::ModuleChain::Souji, buffer);
     // ===== モジュール1「おそうじ」前半ここまで（ポップ・リップは後半にある）=====
@@ -6179,8 +6306,7 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
             const float envAlpha = 1.0f - std::exp (-1.0f / (0.010f * (float) safeSr));
 
             const float pitchFactor = (detHz > 200.0f && detHz <= 1100.0f)
-                ? juce::jlimit (0.25f, 1.0f, (detHz - 180.0f) / 220.0f) : 0.45f;
-            const float subActive   = (detHz >= 110.0f && detHz <= 380.0f) ? 1.0f : 0.45f;
+                ? juce::jlimit (0.35f, 1.0f, (detHz - 180.0f) / 220.0f) : 0.55f;
 
             auto* L = buffer.getWritePointer (0);
             auto* R = numCh > 1 ? buffer.getWritePointer (1) : nullptr;
@@ -6197,24 +6323,24 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
                 mixFundEnv += envAlpha * (fE - mixFundEnv);
                 mixHarmEnv += envAlpha * (hE - mixHarmEnv);
 
-                // 基音に対して中高域倍音が薄い（裏声・ファルセット化）ほど倍音ブリッジ量を増やす
+                // v8.3.0: 地声での常時0.22ファズ混入を全廃！裏声・換声点(高音域)で中域倍音が薄い時だけ超低歪みな微細補強を添える
                 const float totFH = mixFundEnv + mixHarmEnv + 1e-6f;
-                const float thinRatio = juce::jlimit (0.0f, 1.0f, (mixFundEnv / totFH - 0.42f) * 2.2f);
-                const float vGate     = juce::jlimit (0.0f, 1.0f, (gzFastGainToDb (totFH, -80.0f) + 50.0f) / 14.0f);
-                const float wantBr    = (0.22f + 0.50f * thinRatio) * pitchFactor * vGate;
-                mixBridgeGain += 0.004f * (wantBr - mixBridgeGain);
+                const float thinRatio = (detHz >= 320.0f)
+                    ? juce::jlimit (0.0f, 1.0f, (mixFundEnv / totFH - 0.16f) * 2.6f)
+                    : juce::jlimit (0.0f, 1.0f, (mixFundEnv / totFH - 0.62f) * 2.6f);
+                const float vGate     = juce::jlimit (0.0f, 1.0f, (gzFastGainToDb (totFH, -80.0f) + 46.0f) / 14.0f);
+                const float wantBr    = (0.28f * thinRatio) * pitchFactor * vGate;
+                mixBridgeGain += 0.0065f * (wantBr - mixBridgeGain);
 
-                // 2次＋3次倍音ブリッジ生成（偶奇ハイブリッド飽和 → 1.35kHz ミックスボイス帯域フィルタ）
-                // ※ 離散ゼロ交差で階段段差パリパリ＆1オクターブ下の異音混入を起こしていた subChestFlip は完全廃止し、滑らかな連続倍音架橋のみ適用
-                const float satL = std::tanh (2.0f * xL) + 0.30f * xL * std::abs (xL);
-                const float satR = std::tanh (2.0f * xR) + 0.30f * xR * std::abs (xR);
+                const float satL = std::tanh (1.20f * xL);
+                const float satR = std::tanh (1.20f * xR);
                 const float brL  = mixBridgeBpL.processSample (satL) * mixBridgeGain;
                 const float brR  = mixBridgeBpR.processSample (satR) * mixBridgeGain;
 
                 L[n] = xL + brL;
                 if (R != nullptr) R[n] = xR + brR;
 
-                const float eqDb = (mixBridgeGain * 4.8f + 0.08f * subActive * vGate * 6.0f);
+                const float eqDb = (mixBridgeGain * 6.5f);
                 if (eqDb > maxBridgeDb) maxBridgeDb = eqDb;
             }
             const float prevM = meterMixVoiceBridgeDb.load (std::memory_order_relaxed);
@@ -6277,16 +6403,18 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
                     tailVibPhase = 0.0f;
             }
 
-            const float natVibGuard = 1.0f - 0.85f * intonationStabilizer.getVibratoConfidence();
+            // v8.3.0: シュワシュワ（0ms原音＋0.42ms遅延のジェットフランジャー混合）を完全廃止！
+            //   1本タップの4点Catmull-Rom単一遅延線のみで処理するためコムフィルタ干渉が物理的に0.000dB。
+            //   さらに歌手本来の自然ビブラート検知時は100%譲り、棒歌いが0.24秒以上続いたロングトーン語尾のみ±6.5セントの微細揺らぎを添える（初期OFF）。
+            const float natVibGuard = juce::jlimit (0.0f, 1.0f, 1.0f - 1.15f * intonationStabilizer.getVibratoConfidence());
             const float wantDepth = (tailVibHoldSec > 0.18f)
-                ? juce::jlimit (0.0f, 1.0f, (tailVibHoldSec - 0.18f) / 0.22f) * natVibGuard : 0.0f;
-            const float depthAtk  = 1.0f - std::exp (-1.0f / (0.035f * (float) safeSr));
-            const float depthRel  = 1.0f - std::exp (-1.0f / (0.022f * (float) safeSr));
-            const float phaseInc  = juce::MathConstants<float>::twoPi * 5.65f / (float) safeSr;
+                ? juce::jlimit (0.0f, 1.0f, (tailVibHoldSec - 0.18f) / 0.15f) * natVibGuard : 0.0f;
+            const float depthAtk  = 1.0f - std::exp (-1.0f / (0.042f * (float) safeSr));
+            const float depthRel  = 1.0f - std::exp (-1.0f / (0.045f * (float) safeSr));
+            const float phaseInc  = juce::MathConstants<float>::twoPi * 5.45f / (float) safeSr;
 
-            // 2.65kHz 喉フォルマント共鳴シマー係数をブロック更新
-            const float formDb = 1.85f * tailVibDepthEnv * std::sin (tailVibPhase + 0.45f);
-            if (std::abs (formDb - tailVibAppliedDb) > 0.08f)
+            const float formDb = 0.55f * tailVibDepthEnv * std::sin (tailVibPhase + 0.45f);
+            if (std::abs (formDb - tailVibAppliedDb) > 0.06f)
             {
                 tailVibAppliedDb = formDb;
                 const auto cV = ACoefs::makePeakFilter (safeSr, juce::jmin (2650.0f, maxF), 1.35f,
@@ -6297,8 +6425,20 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
 
             auto* L = buffer.getWritePointer (0);
             auto* R = numCh > 1 ? buffer.getWritePointer (1) : nullptr;
-            const float baseDelaySmp = 0.00042f * (float) safeSr; // 0.42ms (約20サンプル)
-            const float modSpanSmp   = 0.00014f * (float) safeSr; // ±0.14ms (±15セント相当の滑らかなビブラート変調)
+            const float baseDelaySmp = juce::jlimit (8.0f, 64.0f, std::round (0.00050f * (float) safeSr));
+            const float modSpanSmp   = 0.000055f * (float) safeSr; // ±6セント相当の聴き手にバレない微細変調
+
+            auto cr4 = [] (const float* buf, int idx, float fr) noexcept
+            {
+                const float ym1 = buf[(idx - 1) & 127];
+                const float y0  = buf[ idx      & 127];
+                const float y1  = buf[(idx + 1) & 127];
+                const float y2  = buf[(idx + 2) & 127];
+                const float c1  = 0.5f * (y1 - ym1);
+                const float c2  = ym1 - 2.5f * y0 + 2.0f * y1 - 0.5f * y2;
+                const float c3  = 0.5f * (y2 - ym1) + 1.5f * (y0 - y1);
+                return ((c3 * fr + c2) * fr + c1) * fr + y0;
+            };
 
             for (int n = 0; n < numSamples; ++n)
             {
@@ -6312,31 +6452,26 @@ void VocalGzzioProcessor::processBlock (juce::AudioBuffer<float>& fullBuffer, ju
                 tailVibDelayBufL[tailVibDelayW & 127] = xL;
                 tailVibDelayBufR[tailVibDelayW & 127] = xR;
 
-                if (tailVibDepthEnv > 0.005f)
-                {
-                    const float lfo = std::sin (tailVibPhase);
-                    const float dly = juce::jlimit (1.0f, 120.0f, baseDelaySmp + modSpanSmp * tailVibDepthEnv * lfo);
-                    const float rp  = (float) tailVibDelayW - dly;
-                    const int   i0  = ((int) std::floor (rp)) & 127;
-                    const int   i1  = (i0 + 1) & 127;
-                    const float fr  = rp - std::floor (rp);
+                // 常時1本タップのみ読み出し（ドライ/ウェット混合によるジェットフランジャー干渉を物理的にゼロ化）
+                const float lfo = std::sin (tailVibPhase);
+                const float dly = (tailVibDepthEnv > 0.0005f)
+                                ? juce::jlimit (4.0f, 118.0f, baseDelaySmp + modSpanSmp * tailVibDepthEnv * lfo)
+                                : baseDelaySmp;
+                const float rp  = (float) tailVibDelayW - dly;
+                const int   i0  = (int) std::floor (rp);
+                const float fr  = rp - (float) i0;
 
-                    const float modL = tailVibDelayBufL[i0] * (1.0f - fr) + tailVibDelayBufL[i1] * fr;
-                    const float modR = tailVibDelayBufR[i0] * (1.0f - fr) + tailVibDelayBufR[i1] * fr;
-                    const float ampShimmer = 1.0f + 0.095f * tailVibDepthEnv * std::cos (tailVibPhase);
-                    const float blend = tailVibDepthEnv;
+                const float modL = cr4 (tailVibDelayBufL, i0, fr);
+                const float modR = cr4 (tailVibDelayBufR, i0, fr);
+                const float ampShimmer = 1.0f + 0.025f * tailVibDepthEnv * std::cos (tailVibPhase);
 
-                    const float yL = xL * (1.0f - blend) + tailVibFormL.processSample (modL) * ampShimmer * blend;
-                    L[n] = yL;
-                    if (R != nullptr)
-                    {
-                        const float yR = xR * (1.0f - blend) + tailVibFormR.processSample (modR) * ampShimmer * blend;
-                        R[n] = yR;
-                    }
-                }
+                L[n] = tailVibFormL.processSample (modL) * ampShimmer;
+                if (R != nullptr)
+                    R[n] = tailVibFormR.processSample (modR) * ampShimmer;
+
                 tailVibDelayW = (tailVibDelayW + 1) & 127;
             }
-            meterTailVibratoDb.store (tailVibDepthEnv * 3.2f, std::memory_order_relaxed);
+            meterTailVibratoDb.store (tailVibDepthEnv * 2.8f, std::memory_order_relaxed);
         }
         else if (tailVibAppliedDb != -99.0f || meterTailVibratoDb.load (std::memory_order_relaxed) > 0.0f)
         {
@@ -8888,7 +9023,7 @@ juce::String VocalGzzioProcessor::getAutoVoiceProfileSummary (bool english) cons
          + juce::String::fromUTF8 ("】");
 }
 
-void VocalGzzioProcessor::applyAutoSetup()
+void VocalGzzioProcessor::applyAutoSetup (bool livePreview)
 {
     const int64_t n = asSampleCount.load();
     if (n < 4096)
@@ -8998,9 +9133,8 @@ void VocalGzzioProcessor::applyAutoSetup()
         const float relMs = (phonIdx == 0) ? 195.0f : (phonIdx == 4) ? 88.0f : (phonIdx == 3) ? 112.0f : 145.0f;
         setP ("attack",  atkMs);
         setP ("release", relMs);
-        setP ("ride_amt", juce::jlimit (25.0f, 72.0f, 28.0f + effectiveSdDb * 5.5f));
-        if (karte.recCrushGuard)
-            setP ("crush_on", 1.0f);
+        setP ("ride_amt", juce::jlimit (18.0f, 52.0f, 20.0f + effectiveSdDb * 4.0f));
+        // v8.3.0: 歌自動AI学習はユーザーの「つぶさない(crush_on)」を勝手に上書きしない！
 
         // 3) 12帯域ファイン解析(400Hz箱鳴り・2.98kHzシンガーズフォルマント vs 4.1kHz外耳道痛覚)を融合した補正＆艶EQ
         const float boxExtraCut = juce::jlimit (0.0f, 2.2f, (karte.boxinessExcessDb - 2.0f) * 0.45f);
@@ -9011,81 +9145,63 @@ void VocalGzzioProcessor::applyAutoSetup()
                                     + (karte.meanF0Hz >= 270.0f ? 10.0f : 0.0f)));
         setP ("mud",   -juce::jlimit (0.0f, 8.5f, (mudRatio - 0.34f) * 21.0f + boxExtraCut));
         setP ("harsh", -juce::jlimit (0.0f, 7.5f, (presShare - 0.40f) * 19.0f + harshExtraCut));
-        setP ("presence", juce::jlimit (0.5f, 4.5f, (0.30f - presShare) * 12.0f + 1.5f + sfExtraLift));
-        setP ("air",   juce::jlimit (1.0f, 6.5f, (0.28f - airShare) * 22.0f + 1.0f
-                                   + (karte.archetype == gz::v570::JPopVocalKarteAnalyzer::HuskySmokyEmo ? -0.4f : 0.3f)));
+        setP ("presence", juce::jlimit (0.4f, 3.6f, (0.30f - presShare) * 10.0f + 1.1f + sfExtraLift));
+        setP ("air",   juce::jlimit (0.5f, 4.5f, (0.28f - airShare) * 18.0f + 0.8f
+                                   + (karte.archetype == gz::v570::JPopVocalKarteAnalyzer::HuskySmokyEmo ? -0.4f : 0.2f)));
         // 胴の鳴っている声(bodyLow>=0.17)には 0% = 何も足さない（dsp_autoset 完全整合）
-        setP ("drive", juce::jlimit (0.0f, 28.0f, (0.17f - bodyLow) * 280.0f));
+        setP ("drive", juce::jlimit (0.0f, 22.0f, (0.17f - bodyLow) * 240.0f));
 
         // 4) 動的共振おさえ(res_amt) ＆ 鼻声イキミ(1.1kHz)/刺さり(3.9kHz)/箱鳴り(400Hz)への Smart Dynamic EQ 自動連動
-        const float resTarget = juce::jlimit (20.0f, 64.0f,
-            22.0f + juce::jmax (0.0f, mudRatio - 0.32f) * 44.0f
-                  + juce::jmax (0.0f, presShare - 0.38f) * 52.0f
-                  + juce::jmax (0.0f, karte.nasalIkimiExcessDb - 1.8f) * 3.2f);
+        const float resTarget = juce::jlimit (14.0f, 52.0f,
+            16.0f + juce::jmax (0.0f, mudRatio - 0.32f) * 38.0f
+                  + juce::jmax (0.0f, presShare - 0.38f) * 44.0f
+                  + juce::jmax (0.0f, karte.nasalIkimiExcessDb - 1.8f) * 2.8f);
         setP ("res_amt", resTarget);
-        if (mudRatio > 0.40f || presShare > 0.44f || karte.nasalIkimiExcessDb > 2.2f || karte.boxinessExcessDb > 2.8f)
+        if (mudRatio > 0.42f || presShare > 0.46f || karte.nasalIkimiExcessDb > 2.5f || karte.boxinessExcessDb > 3.0f)
         {
             setP ("seq_on",     1.0f);
             setP ("seq_mode",   0.0f);
-            setP ("seq_amount", juce::jlimit (24.0f, 58.0f,
-                28.0f + juce::jmax (0.0f, mudRatio + presShare - 0.74f) * 58.0f
-                      + juce::jmax (0.0f, karte.nasalIkimiExcessDb - 1.5f) * 3.5f));
+            setP ("seq_amount", juce::jlimit (20.0f, 46.0f,
+                22.0f + juce::jmax (0.0f, mudRatio + presShare - 0.74f) * 48.0f
+                      + juce::jmax (0.0f, karte.nasalIkimiExcessDb - 1.5f) * 3.0f));
         }
 
-        // 5) 日本語サ行ディエッサー ＋ AI環境ノイズ純化 ＋ 歌詞粒立ち
-        setP ("deess", juce::jlimit (20.0f, 68.0f, sibShare * 140.0f));
-        const float dn = floorDb > -50.0f ? 44.0f : floorDb > -65.0f ? 32.0f : 25.0f;
+        // 5) 日本語サ行ディエッサー ＋ 環境ノイズ（AI学習は勝手にONにしない）
+        setP ("deess", juce::jlimit (18.0f, 56.0f, sibShare * 125.0f));
+        const float dn = floorDb > -50.0f ? 38.0f : floorDb > -65.0f ? 26.0f : 18.0f;
         setP ("denoise", dn);
-        setP ("dn_relearn", 1.0f);
-        setP ("hum_amt",  100.0f);
-        setP ("cons_amt", juce::jlimit (20.0f, 52.0f, 34.0f + (0.28f - presShare) * 35.0f
-                                      + (phonIdx == 4 ? 8.0f : 0.0f)));
-        setP ("br_amt",   (phonIdx == 0) ? 28.0f : juce::jlimit (8.0f, 24.0f, (0.26f - airShare) * 45.0f + 10.0f));
-        setP ("ring",     juce::jlimit (15.0f, 44.0f, 24.0f + (0.30f - presShare) * 40.0f));
+        setP ("hum_amt",  80.0f);
+        setP ("cons_amt", juce::jlimit (12.0f, 38.0f, 22.0f + (0.28f - presShare) * 28.0f
+                                      + (phonIdx == 4 ? 6.0f : 0.0f)));
+        setP ("br_amt",   (phonIdx == 0) ? 16.0f : juce::jlimit (0.0f, 14.0f, (0.26f - airShare) * 32.0f + 4.0f));
+        setP ("ring",     juce::jlimit (8.0f, 28.0f, 14.0f + (0.30f - presShare) * 28.0f));
 
-        // 6) 余韻・空間 ＆ Argon Velvet 4軸 ＋ v5.2〜v5.7 専用表現モジュール自動キャリブレーション
-        setP ("sustain", (phonIdx == 0 || phonIdx == 2) ? 36.0f : (phonIdx == 4) ? 20.0f : 30.0f);
-        setP ("width",   (karte.archetype == gz::v570::JPopVocalKarteAnalyzer::AcousticNatural) ? 22.0f : 28.0f);
+        // 6) v8.3.0 足し算設計: リバーブ(0%・OFF)・立体ハロー(0%)・語尾ビブラート(OFF)・歌うま強制作動なし！
+        setP ("sustain", (phonIdx == 0 || phonIdx == 2) ? 18.0f : 12.0f);
+        setP ("width",   0.0f);
         setP ("doubler", 0.0f);
         setP ("delay",   0.0f);
-        setP ("revsize", (regIdx == 0 || phonIdx == 0 || karte.archetype == gz::v570::JPopVocalKarteAnalyzer::DynamicBallad) ? 48.0f : 42.0f);
-        setP ("revmix",  (phonIdx == 4) ? 14.0f : (karte.archetype == gz::v570::JPopVocalKarteAnalyzer::DynamicBallad ? 21.0f : 18.0f));
+        setP ("revsize", 36.0f);
+        setP ("revmix",  0.0f);
+        setP ("revon",   0.0f);
         setP ("mix",     100.0f);
-        setP ("argon_velvet", juce::jlimit (18.0f, 70.0f, 34.0f + (0.17f - bodyLow) * 210.0f));
-        setP ("argon_focus",  juce::jlimit (22.0f, 68.0f, 38.0f + (0.30f - presShare) * 110.0f));
-        setP ("argon_silk",   juce::jlimit (20.0f, 76.0f, 36.0f + (0.28f - airShare) * 130.0f));
-        setP ("argon_halo",   (phonIdx == 0 || phonIdx == 2) ? 42.0f : 36.0f);
+        setP ("argon_velvet", juce::jlimit (10.0f, 44.0f, 20.0f + (0.17f - bodyLow) * 140.0f));
+        setP ("argon_focus",  juce::jlimit (14.0f, 48.0f, 24.0f + (0.30f - presShare) * 80.0f));
+        setP ("argon_silk",   juce::jlimit (12.0f, 52.0f, 22.0f + (0.28f - airShare) * 90.0f));
+        setP ("argon_halo",   0.0f);
 
-        const int finishEra = (legacyEcoGate.load (std::memory_order_relaxed) && legacyVersionId.load (std::memory_order_relaxed) > 0)
-                                  ? legacyVersionEra.load (std::memory_order_relaxed) : 690;
-        if (finishEra >= 570
-            && ! selfTestRunning.load (std::memory_order_relaxed))
+        if (! livePreview)
         {
-            breathControlOn.store  (karte.recBreathCtrl,     std::memory_order_relaxed);
-            upwardAirOn.store      (karte.recUpwardAir,      std::memory_order_relaxed);
-            pitchSweetSpotOn.store (karte.recPitchSweet,     std::memory_order_relaxed);
-            mixVoiceBridgeOn.store (karte.recMixBridge,      std::memory_order_relaxed);
-            vowelAlignOn.store     (karte.recVowelAlign,     std::memory_order_relaxed);
-            onsetGrooveOn.store    (karte.recOnsetGroove,    std::memory_order_relaxed);
-            roomDereverbOn.store   (karte.recRoomDereverb,   std::memory_order_relaxed);
-            jpopPolishMode.store   (karte.recJpopPolishMode, std::memory_order_relaxed);
-            if (finishEra >= 590)
-            {
-                micSafuMode.store (juce::jmax (micSafuMode.load (std::memory_order_relaxed),
-                                               brokenMicSafuCanceller.recommendedModeFromObservation()),
+            const int recSafu = brokenMicSafuCanceller.recommendedModeFromObservation();
+            if (recSafu > 0)
+                micSafuMode.store (juce::jmax (micSafuMode.load (std::memory_order_relaxed), recSafu),
                                    std::memory_order_relaxed);
-                intonationStabOn.store (true, std::memory_order_relaxed);
-            }
-            if (finishEra >= 600)
-                carbonEngineOn.store (true, std::memory_order_relaxed);
-            markStateDirty();
+            asBrightDb.store (delta);
+            asSibPct.store (100.0f * sibShare);
+            int r = delta > 2.0f ? 10 : delta < -2.0f ? 11 : 12;
+            if (floorDb > -62.0f) r += 100;                          // noisy room: suggest LEARN
+            autoSetupResult.store (r);
         }
-
-        asBrightDb.store (delta);
-        asSibPct.store (100.0f * sibShare);
-        int r = delta > 2.0f ? 10 : delta < -2.0f ? 11 : 12;
-        if (floorDb > -62.0f) r += 100;                          // noisy room: suggest LEARN
-        autoSetupResult.store (r);
         return;
     }
 
@@ -9094,46 +9210,41 @@ void VocalGzzioProcessor::applyAutoSetup()
     setP ("mud",   -juce::jlimit (0.0f, 8.5f, (mudRatio - 0.34f) * 22.0f
                                 + juce::jlimit (0.0f, 2.0f, (karte.boxinessExcessDb - 2.0f) * 0.4f)));
     setP ("harsh", -juce::jlimit (0.0f, 7.0f, (presShare - 0.4f) * 20.0f));
-    setP ("deess",  juce::jlimit (0.0f, 70.0f, sibShare * 140.0f));
-    setP ("air",    juce::jlimit (0.0f, 6.0f, (0.28f - airShare) * 22.0f));
-    setP ("res_amt", juce::jlimit (20.0f, 58.0f, 24.0f + juce::jmax (0.0f, mudRatio - 0.32f) * 45.0f));
-    setP ("ride_amt", juce::jlimit (30.0f, 68.0f, 34.0f + effectiveSdDb * 5.0f));
+    setP ("deess",  juce::jlimit (0.0f, 60.0f, sibShare * 130.0f));
+    setP ("air",    juce::jlimit (0.0f, 4.5f, (0.28f - airShare) * 18.0f));
+    setP ("res_amt", juce::jlimit (16.0f, 48.0f, 18.0f + juce::jmax (0.0f, mudRatio - 0.32f) * 38.0f));
+    setP ("ride_amt", juce::jlimit (22.0f, 54.0f, 26.0f + effectiveSdDb * 4.0f));
 
-    setP ("denoise", juce::jlimit (0.0f, 45.0f, asPeak.load() < 0.2f ? 35.0f : 25.0f));
-    setP ("hum_amt",  100.0f);
-    setP ("cons_amt", juce::jlimit (38.0f, 62.0f, 48.0f + (0.28f - presShare) * 30.0f));
+    setP ("denoise", juce::jlimit (0.0f, 40.0f, asPeak.load() < 0.2f ? 30.0f : 20.0f));
+    setP ("hum_amt",  80.0f);
+    setP ("cons_amt", juce::jlimit (24.0f, 48.0f, 34.0f + (0.28f - presShare) * 25.0f));
 
     setP ("revmix", 0.0f);
+    setP ("revon",  0.0f);
     setP ("delay",  0.0f);
-    setP ("dn_relearn", 1.0f);
 
-    setP ("argon_velvet", juce::jlimit (12.0f, 52.0f, 26.0f + (0.17f - bodyLow) * 160.0f));
-    setP ("argon_focus",  juce::jlimit (28.0f, 68.0f, 44.0f + (0.30f - presShare) * 100.0f));
-    setP ("argon_silk",   juce::jlimit (14.0f, 54.0f, 24.0f + (0.28f - airShare) * 110.0f));
-    setP ("argon_halo",   10.0f);
-    const int talkFinishEra = (legacyEcoGate.load (std::memory_order_relaxed) && legacyVersionId.load (std::memory_order_relaxed) > 0)
-                                  ? legacyVersionEra.load (std::memory_order_relaxed) : 690;
-    if (talkFinishEra >= 570
-        && ! selfTestRunning.load (std::memory_order_relaxed))
+    setP ("argon_velvet", juce::jlimit (8.0f, 36.0f, 16.0f + (0.17f - bodyLow) * 120.0f));
+    setP ("argon_focus",  juce::jlimit (18.0f, 48.0f, 30.0f + (0.30f - presShare) * 80.0f));
+    setP ("argon_silk",   juce::jlimit (10.0f, 38.0f, 16.0f + (0.28f - airShare) * 80.0f));
+    setP ("argon_halo",   0.0f);
+    if (! livePreview)
     {
-        jpopPolishMode.store (0, std::memory_order_relaxed);
-        tailVibratoOn.store  (false, std::memory_order_relaxed);
-        if (talkFinishEra >= 590)
-        {
-            micSafuMode.store (juce::jmax (micSafuMode.load (std::memory_order_relaxed),
-                                           brokenMicSafuCanceller.recommendedModeFromObservation()),
+        const int recSafu = brokenMicSafuCanceller.recommendedModeFromObservation();
+        if (recSafu > 0)
+            micSafuMode.store (juce::jmax (micSafuMode.load (std::memory_order_relaxed), recSafu),
                                std::memory_order_relaxed);
-            intonationStabOn.store (false, std::memory_order_relaxed);
-        }
     }
 
-    int nearest = -1;
-    asBrightDb.store (delta);
-    asSibPct.store (100.0f * sibShare);
-    if      (delta >  2.0f) nearest = 0;   // bright/condenser-ish
-    else if (delta < -2.0f) nearest = 1;   // warm/dynamic-ish
-    else                    nearest = 2;   // neutral
-    autoSetupResult.store (nearest);
+    if (! livePreview)
+    {
+        int nearest = -1;
+        asBrightDb.store (delta);
+        asSibPct.store (100.0f * sibShare);
+        if      (delta >  2.0f) nearest = 0;   // bright/condenser-ish
+        else if (delta < -2.0f) nearest = 1;   // warm/dynamic-ish
+        else                    nearest = 2;   // neutral
+        autoSetupResult.store (nearest);
+    }
 }
 
 // v1.4.0 Krumhansl-Schmuckler key finding. Correlates the captured chroma with
@@ -9686,6 +9797,12 @@ std::unique_ptr<juce::XmlElement> VocalGzzioProcessor::makeStateXml()
         s51->setAttribute ("autoMcMode",      autoMcMode.load (std::memory_order_relaxed));
         s51->setAttribute ("syncGuardMode",   syncroomGuardMode.load (std::memory_order_relaxed));
         s51->setAttribute ("bnSpecialMode",   bnSpecialModeOn.load (std::memory_order_relaxed) ? 1 : 0);
+        // v8.3.0: ゲームパッドカスタムボタン割当を保存
+        {
+            auto* gp = root->createNewChildElement ("GAMEPADMAP");
+            for (int i = 0; i < gpSlotCount; ++i)
+                gp->setAttribute ("s" + juce::String (i), gamepadActionMap[(size_t) i].load (std::memory_order_relaxed));
+        }
         s51->setAttribute ("proSingV590",     1);
         s51->setAttribute ("proSingV600",     1);
         s51->setAttribute ("setlistCur",   currentSetlistIdx.load (std::memory_order_relaxed));
@@ -9751,19 +9868,18 @@ void VocalGzzioProcessor::applyStateXml (const juce::XmlElement& xml)
             if (auto* prm = apvts.getParameter ("lift_legacy"))
                 prm->setValueNotifyingHost (1.0f);
 
-        // ---- v4.0.0 「自動学びなおし」を既定 ON にした ---------------------
-        //  ★既定を変えただけでは、v3.1 から使っている人は直らない。
-        //    保存には false が**書いてある**ので、replaceState でそれが戻る。
-        //  ver < 4 の保存を読んだときだけ、一度だけ ON へ上げる。
-        //  上書きしてよい理由: この項目は v3.0 で足したばかりで、
-        //  トーク配信のおまかせを押した人以外は触ったことがない。
-        //  そして静かな部屋では ON にしても音は変わらない。
-        if (xml.getIntAttribute ("ver", 0) < 4)
-            if (auto* prm = apvts.getParameter ("dn_relearn"))
-                prm->setValueNotifyingHost (1.0f);
-        if (auto* d = xml.getChildByName ("DENOISE"))
+        // v8.3.0: 部屋のノイズ測定データ(DENOISE)はハードウェア・部屋固有の共通プロファイル！
+        //   A/B切替(suppressDeviceRestore)や、未学習(learned="0")のプリセット・トーンXML読込時に
+        //   現在の学習済みノイズ床を勝手に消去・リセットしないよう完全保護する。
+        if (auto* d = xml.getChildByName ("DENOISE"); d != nullptr && ! suppressDeviceRestore)
         {
             bool  learned = d->getBoolAttribute ("learned", false);
+            if (! learned && dnLearnedShared.load (std::memory_order_relaxed))
+            {
+                // 既に部屋ノイズを学習済みなのに未学習XMLを読み込む場合は、既存の測定データを共有保持する
+            }
+            else
+            {
             float f[4];
             for (int b = 0; b < 4; ++b)
                 f[b] = (float) d->getDoubleAttribute ("f" + juce::String (b), 1e-5);
@@ -9778,12 +9894,6 @@ void VocalGzzioProcessor::applyStateXml (const juce::XmlElement& xml)
                 validFloor = validFloor && std::isfinite (floor) && floor >= 1e-6f && floor <= 0.5f;
                 loudest = juce::jmax (loudest, floor);
             }
-            // v4.3.1 ★静かすぎる床は「学習済み」として採用しない。
-            //  うるさすぎる側しか弾いていなかったため、過去に無入力で測って
-            //  しまった床がそのまま復元され、ノイズ除去が効かないままになる。
-            //  スタンドアロンは設定ファイルから必ずこの道を通るので、
-            //  一度書き込まれると再インストールしても直らなかった。
-            //  採用しない場合は未学習に戻すだけで、自動追従がすぐ測り直す。
             const float minLearnedFloor =
                 juce::Decibels::decibelsToGain (kDenoiseMinLearnedFloorDb) * 1.4f;
             const bool tooQuietFloor = loudest < minLearnedFloor;
@@ -9806,6 +9916,7 @@ void VocalGzzioProcessor::applyStateXml (const juce::XmlElement& xml)
                                            std::memory_order_relaxed);
             }
             dnProfilePending.store (true, std::memory_order_release);
+            }
         }
         // v2.8.0: A/Bのもう片方を戻す。A/B切替そのものによる復元では触らない
         // (切替中に自分のスロットを上書きしてしまうため)。
@@ -9966,6 +10077,18 @@ void VocalGzzioProcessor::applyStateXml (const juce::XmlElement& xml)
                 autoMcMode.store           (juce::jlimit (0, 2, s51->getIntAttribute ("autoMcMode", 0)), std::memory_order_relaxed);
                 syncroomGuardMode.store    (juce::jlimit (0, 7, s51->getIntAttribute ("syncGuardMode", 1)), std::memory_order_relaxed);
                 bnSpecialModeOn.store      (s51->getIntAttribute ("bnSpecialMode", 0) != 0, std::memory_order_relaxed);
+                // v8.3.0: ゲームパッドカスタムボタン割当を復元（A/B切替時は機材設定として保持）
+                if (! suppressDeviceRestore)
+                {
+                    if (auto* gp = xml.getChildByName ("GAMEPADMAP"))
+                    {
+                        for (int i = 0; i < gpSlotCount; ++i)
+                            if (gp->hasAttribute ("s" + juce::String (i)))
+                                gamepadActionMap[(size_t) i].store (
+                                    juce::jlimit (0, (int) gpaActionCount - 1, gp->getIntAttribute ("s" + juce::String (i), 0)),
+                                    std::memory_order_relaxed);
+                    }
+                }
                 currentSetlistIdx.store (s51->getIntAttribute ("setlistCur", -1), std::memory_order_relaxed);
                 {
                     const auto avClosed = s51->getStringAttribute ("snsAvatarClosed");

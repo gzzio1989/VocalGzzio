@@ -29,48 +29,49 @@ struct FinishPresetDef
 
 inline constexpr FinishPresetDef kFinishPresets[] =
 {
+    // v8.3.0: 全プリセット「リバーブ OFF (0%)・立体ハロー OFF (0%)・足し算方式」＆各6種の音色キャラクターを明快に差別化
     { "自然に整える", "Natural",
-      "声や楽器の抑揚を残して、低い振動と小さな音量差を整えます。響きは短く控えめ。まず原音に近い仕上がりから始めたいときに。",
-      "Keeps the expression of your voice or instrument, gently controlling rumble and peaks with a small room. Start here for a natural finish.",
-      88, -1.8f, -0.8f, 1.0f, 1.4f, 8, 16, 14, 20, 165, 24, 8, 12,
-      1, 8, 22, 0, 240, 15, 24,
-      12, 16, 10, 6, 8, 0, 18, 0, 0,
-      18, 24, 24, 10, true },
+      "原音の良さを保ったまま不要な低域とわずかな音量差だけを自然に整えます。リバーブはOFF（必要なときだけお好みで足せます）。",
+      "Preserves your natural vocal tone while gently tidying rumble and dynamics. Reverb starts OFF so you can add space only when needed.",
+      78, -1.0f, -0.4f, 0.5f, 0.6f, 2, 12, 10, 24, 180, 18, 0, 8,
+      1, 0, 22, 0, 240, 15, 0,
+      8, 12, 6, 0, 0, 0, 12, 0, 0,
+      10, 14, 14, 0, false },
     { "歌詞を前へ", "Vocal Forward",
-      "低いこもりをすっきり引き、声の芯と気持ちいい高音の抜けを引き出します。原音コピー重ねを使わず、一本芯のまま最前列へ届けます。",
-      "Clears low-mid mud and opens effortless vocal presence and top-end air. Pure single-voice center focus right in front of the mix.",
-      115, -4.4f, -0.6f, 4.8f, 3.8f, 10, 38, 42, 10, 110, 38, 12, 28,
-      2, 15, 38, 0, 250, 16, 38,
-      34, 24, 26, 10, 18, 20, 30, 0, 0,
-      20, 58, 48, 18, true },
+      "低いこもりをすっきり整理し、言葉の芯と自然な抜けを引き出します。リバーブに頼らず一本芯のまま最前列へクリアに届けます。",
+      "Clears low-mid mud and brings clean lyric articulation forward with zero forced reverb or stereo smear.",
+      112, -4.4f, -0.5f, 3.6f, 2.4f, 6, 26, 28, 12, 125, 32, 6, 22,
+      2, 0, 32, 0, 250, 16, 0,
+      24, 18, 14, 0, 0, 0, 22, 0, 0,
+      14, 38, 28, 0, false },
     { "丸く親密に", "Warm & Intimate",
-      "アコギやピアノとぶつかる低中域の膨らみを整理しつつ、自然な抑揚と透明な空気感を両立。弾き語りや静かな曲で目の前に立つ声に。",
-      "Clears guitar/piano low-mid buildup while preserving dynamic expression and intimate condenser air. Ideal for acoustic solo performance.",
-      92, -1.0f, -2.4f, 0.8f, 2.0f, 18, 24, 30, 16, 175, 32, 12, 16,
-      2, 14, 34, 0, 240, 15, 34,
-      26, 26, 14, 12, 18, 10, 24, 0, 0,
-      46, 22, 36, 16, true },
+      "アコギやピアノと馴染む柔らかな温もりと生々しい息遣いを保ちます。リバーブOFFのクリアな近接設計。",
+      "Keeps warm, rounded low-mid body and natural close intimacy. Dry and crystal-clear by default.",
+      70, -0.2f, -2.6f, -1.2f, 0.4f, 16, 18, 22, 20, 190, 28, 6, 8,
+      2, 0, 30, 0, 240, 15, 0,
+      18, 18, 10, 8, 0, 0, 14, 0, 0,
+      36, 12, 16, 0, false },
     { "太く力強く", "Dense & Driven",
-      "バンドの歪みギターに埋もれない中域の太い芯と抜けを作ります。不要なローエンドを切って音像を中央にロックするロックボーカル仕様。",
-      "Locks thick midrange core and crisp cut against dense band guitars, trimming low-end boom with zero phase-smearing widening.",
-      105, -3.4f, -1.5f, 3.2f, 2.4f, 24, 62, 68, 5, 85, 40, 28, 26,
-      2, 12, 30, 0, 240, 15, 44,
-      48, 28, 28, 8, 16, 22, 30, 0, 0,
-      40, 56, 36, 16, false },
+      "バンドの歪みギターに埋もれない中域の芯と安定した音圧を作ります。余計なリバーブで濁らせず中央にタイトに定位します。",
+      "Locks solid midrange presence and punch against band guitars without muddying the voice with forced reverb.",
+      100, -2.8f, -1.2f, 2.4f, 1.6f, 22, 46, 52, 7, 90, 34, 16, 22,
+      2, 0, 28, 0, 240, 15, 0,
+      36, 22, 18, 0, 0, 0, 24, 0, 0,
+      30, 42, 22, 0, false },
     { "語りをくっきり", "Speech Focus",
-      "低音の膨らみを削り、言葉の出だしと小さな声をそろえます。残響とやまびこは切り、配信や実況で言葉を近くはっきり届けます。",
-      "Reduces low-end buildup and brings quiet words forward. Reverb and delay are completely off for crisp, intelligible speech and streaming.",
-      135, -4.5f, -2.0f, 2.8f, 1.4f, 6, 35, 62, 5, 85, 48, 0, 34,
+      "低音の膨らみを削り、言葉の出だしと小さな声をそろえます。残響とやまびこは完全OFFで配信や実況で言葉を近くはっきり届けます。",
+      "Reduces low-end buildup and brings quiet words forward. Completely dry for crisp, intelligible speech and streaming.",
+      130, -4.6f, -2.2f, 2.6f, 0.6f, 2, 32, 48, 5, 85, 42, 0, 28,
       1, 0, 0, 0, 240, 15, 0,
-      44, 30, 12, 6, 0, 0, 35, 0, 0,
-      20, 42, 22, 0, false },
-    { "広く響かせる", "Wide Ballad",
-      "明るさと伸びを足し、豊かなホール残響で余韻を広げます。歌っている間はダッキングで響きを抑え、語尾から美しく広がります。",
-      "Adds silky air and a lush concert hall. Ducking keeps lyrics clear while singing, blooming cleanly on every phrase tail.",
-      95, -2.8f, -1.4f, 2.2f, 3.6f, 12, 28, 32, 14, 170, 34, 18, 20,
-      3, 30, 68, 0, 320, 20, 38,
-      30, 26, 24, 14, 26, 24, 25, 0, 0,
-      38, 40, 52, 38, true }
+      34, 26, 6, 0, 0, 0, 28, 0, 0,
+      10, 32, 12, 0, false },
+    { "透明クリア・バラード", "Clear Ballad",
+      "高音の刺さりを丸く整え、繊細な弱音と澄んだ空気感を引き出すバラード基調を作ります。リバーブはお好みで後から足せるフラット空間設計。",
+      "Smooths upper-mid glare and lifts airy top shimmer for expressive ballads. Leaves reverb OFF so you can dial in hall space cleanly to taste.",
+      92, -2.6f, -2.2f, 1.4f, 4.2f, 8, 22, 26, 16, 175, 32, 10, 14,
+      3, 0, 52, 0, 320, 20, 0,
+      24, 22, 16, 14, 0, 0, 18, 0, 0,
+      22, 24, 42, 0, false }
 };
 inline constexpr int kNumFinishPresets = (int) (sizeof (kFinishPresets) / sizeof (kFinishPresets[0]));
 
@@ -105,115 +106,116 @@ struct ReferenceMixPresetDef
 
 inline constexpr ReferenceMixPresetDef kRefMixPresets[] =
 {
+    // v8.3.0: 全10種MIXプリセットを「リバーブOFF (0%)・立体ハローOFF (0%)・過剰ブースト排除・即戦力クリア明瞭」へ再調律！
     { "01 疾走ロック", "01 Rock Core",
-      "MIX 01｜疾走ロック・一本芯ストレート（高抜けギターロック）",
-      "MIX 01 | Straight Rock Core (High-Cut Guitar Rock)",
-      "歪みギターの壁の中でもダブラー重ねに頼らず、太い一本芯の地声と3kHz〜12kHzの鋭い抜けで最前列を貫くロックボーカルMIX（DANNY系リファレンス）。",
-      "Cuts straight through dense distorted guitars with pure single-voice focus, tight low-mids, and crisp 3-12 kHz presence without phase-smearing doublers.",
-      118.0f, -4.6f, -0.8f, 4.8f, 3.6f, 14.0f,
-      44.0f, 48.0f, 8.0f, 102.0f, 38.0f, 14.0f, 32.0f,
-      2, 13.0f, 34.0f, 44.0f,
-      38.0f, 26.0f, 32.0f, 10.0f, 20.0f, 24.0f, 32.0f,
-      24.0f, 68.0f, 56.0f, 18.0f, true, false, 0.0f, 1 },
+      "MIX 01｜疾走ロック・クリア一本芯（リバーブOFF・明瞭抜け重視）",
+      "MIX 01 | Clear Straight Rock Core (Dry & Punchy)",
+      "歪みギターの壁でもこもらずクリアに抜ける一本芯ロックボーカル。過度なリバーブや刺さる倍音重ねを排し、切り替えた瞬間から明瞭で即戦力になる設計です。",
+      "Clean, punchy rock vocal core that cuts through dense guitars without excess reverb or harsh stacked exciters.",
+      105.0f, -3.2f, -1.0f, 2.6f, 1.8f, 8.0f,
+      32.0f, 34.0f, 10.0f, 115.0f, 32.0f, 6.0f, 20.0f,
+      2, 0.0f, 32.0f, 0.0f,
+      26.0f, 20.0f, 16.0f, 0.0f, 0.0f, 0.0f, 22.0f,
+      16.0f, 36.0f, 26.0f, 0.0f, false, false, 0.0f, 0 },
 
     { "02 近接弾き語り", "02 Close Acoustic",
-      "MIX 02｜超近接アコギ弾き語り・生ライブ感（胴鳴り分離＆目の前定位）",
-      "MIX 02 | Up-Close Acoustic Live (Guitar Pocket & Intimacy)",
-      "アコギの220Hz胴鳴りとぶつからない声ポケットを整理し、目の前30cmで歌っているような生々しい息遣いと抑揚を残す弾き語りMIX（幻想アンダーグラウンド系リファレンス）。",
-      "Carves clean space around 220 Hz acoustic guitar body resonance while preserving natural dynamics and 30cm up-close live intimacy.",
-      96.0f, -2.8f, -2.2f, 1.8f, 2.6f, 16.0f,
-      24.0f, 30.0f, 15.0f, 168.0f, 32.0f, 14.0f, 22.0f,
-      1, 12.0f, 28.0f, 36.0f,
-      28.0f, 28.0f, 18.0f, 14.0f, 18.0f, 12.0f, 38.0f,
-      42.0f, 54.0f, 60.0f, 20.0f, true, false, 0.0f, 2 },
+      "MIX 02｜近接弾き語り・生声クリア（リバーブOFF・目の前定位）",
+      "MIX 02 | Close Acoustic Clear (Dry Intimate Live)",
+      "アコギやピアノの220Hz帯とぶつかる濁りだけを軽く整理し、リバーブでぼかさず目の前で歌っているような透明感と自然な抑揚を活かします。",
+      "Lightly clears acoustic-instrument low-mid buildup while keeping your voice crystal-clear, natural, and dry right up front.",
+      90.0f, -2.0f, -1.6f, 1.2f, 1.6f, 8.0f,
+      18.0f, 22.0f, 16.0f, 175.0f, 28.0f, 6.0f, 14.0f,
+      1, 0.0f, 26.0f, 0.0f,
+      18.0f, 18.0f, 10.0f, 6.0f, 0.0f, 0.0f, 24.0f,
+      24.0f, 26.0f, 28.0f, 0.0f, false, false, 0.0f, 0 },
 
     { "03 透明バラード", "03 Crystal Ballad",
-      "MIX 03｜透明クリスタル・ブレスバラード（吐息浮上＆語尾ホール余韻）",
-      "MIX 03 | Crystal Breath Ballad (Whisper Lift & Hall Tail)",
-      "消え入りそうな吐息やピアニッシモを上向きコンプで繊細に掬い上げ、歌唱中はダッキングで澄み渡り語尾から美しいホール残響が咲く透明バラードMIX（聴こえていますか系リファレンス）。",
-      "Gently lifts delicate whispers and breath detail while ducking lush concert-hall reverb during phrases so tails bloom with crystalline clarity.",
-      92.0f, -2.6f, -2.0f, 2.0f, 4.2f, 12.0f,
-      26.0f, 36.0f, 14.0f, 185.0f, 36.0f, 26.0f, 20.0f,
-      3, 28.0f, 68.0f, 44.0f,
-      42.0f, 30.0f, 24.0f, 36.0f, 28.0f, 22.0f, 26.0f,
-      44.0f, 48.0f, 82.0f, 48.0f, true, false, 0.0f, 2 },
+      "MIX 03｜透明クリア・バラード（リバーブOFF・繊細息遣い）",
+      "MIX 03 | Crystal Clear Ballad (Dry Breath & Clarity)",
+      "繊細な弱音や息遣いを潰さずクリアに届けるバラード基調。リバーブはOFFのため、曲に合わせて必要な分だけ後から綺麗に足せます。",
+      "Preserves delicate dynamics and natural breath clarity for ballads; reverb starts OFF so you add space cleanly to taste.",
+      88.0f, -2.0f, -1.5f, 1.4f, 2.2f, 6.0f,
+      20.0f, 26.0f, 15.0f, 185.0f, 30.0f, 10.0f, 14.0f,
+      3, 0.0f, 56.0f, 0.0f,
+      26.0f, 22.0f, 12.0f, 12.0f, 0.0f, 0.0f, 20.0f,
+      24.0f, 28.0f, 36.0f, 0.0f, false, false, 0.0f, 0 },
 
     { "04 優しさ歌枠", "04 Mellow Stream",
-      "MIX 04｜メロウ・ウォーム歌枠（高音刺さりゼロ・包容力ベルベット）",
-      "MIX 04 | Mellow Warm Stream (Zero Harshness & Velvet Body)",
-      "3〜4kHzの耳に刺さる硬さとサ行を動的レゾナンス抑制で丸く包み込み、中低域のベルベットな温もりで何時間聴いても疲れない優しい歌枠MIX（ビエラ系リファレンス）。",
-      "Smooths upper-mid glare and sharp sibilance via dynamic resonance control, wrapping your voice in warm, fatigue-free velvet body for long singing streams.",
-      88.0f, -1.8f, -3.0f, 1.0f, 2.2f, 24.0f,
-      30.0f, 38.0f, 13.0f, 175.0f, 44.0f, 24.0f, 18.0f,
-      2, 17.0f, 42.0f, 36.0f,
-      38.0f, 48.0f, 18.0f, 18.0f, 22.0f, 14.0f, 30.0f,
-      66.0f, 46.0f, 58.0f, 28.0f, true, false, 0.0f, 2 },
+      "MIX 04｜メロウ・ウォーム歌枠（耳痛ゼロ・長時間クリア）",
+      "MIX 04 | Mellow Warm Stream (Fatigue-Free & Clear)",
+      "3〜4kHzの耳に刺さる帯域とサ行を穏やかに整え、何時間聴いても疲れない温かく明瞭な歌枠ベースを作ります（リバーブOFF）。",
+      "Gently smooths upper-mid glare and sibilance for a warm, clear, fatigue-free streaming vocal base (reverb OFF).",
+      85.0f, -1.6f, -2.4f, 0.8f, 1.4f, 12.0f,
+      22.0f, 28.0f, 14.0f, 180.0f, 36.0f, 8.0f, 12.0f,
+      2, 0.0f, 36.0f, 0.0f,
+      24.0f, 30.0f, 10.0f, 8.0f, 0.0f, 0.0f, 22.0f,
+      34.0f, 24.0f, 26.0f, 0.0f, false, false, 0.0f, 0 },
 
     { "05 夏空＋ハモリ", "05 Summer Harmony",
-      "MIX 05｜夏空ハイトーン＆透明3度ハモリ重唱（サビ開放＆自然コーラス）",
+      "MIX 05｜夏空ハイトーン＆透明3度ハモリ重唱（クリア明瞭）",
       "MIX 05 | Summer High-Tone & Clear 3rd Harmony",
-      "サビのハイトーンが爽快に突き抜ける開放感と、ケロケロ変質・うなりのない透明な3度上ハモリ（自動追従24%）が最初から心地よく重なるエモーショナルMIX（Fire◎Flower系リファレンス）。",
-      "Pairs soaring high-note clarity and open hall air with natural, formant-preserved 3rd-above vocal harmony (24% blend) ready out of the box.",
-      108.0f, -3.6f, -1.4f, 3.6f, 3.8f, 16.0f,
-      38.0f, 44.0f, 9.0f, 120.0f, 36.0f, 22.0f, 28.0f,
-      3, 20.0f, 54.0f, 42.0f,
-      44.0f, 32.0f, 34.0f, 16.0f, 26.0f, 28.0f, 28.0f,
-      38.0f, 66.0f, 72.0f, 38.0f, true, true, 24.0f, 1, false },
+      "抜けの良いクリアなハイトーン基調に、自然な3度上ハモリ（20%）を添えた重唱プリセット。リバーブはOFFで音像が濁りません。",
+      "Clear high-tone vocal foundation paired with natural 20% 3rd-above harmony and zero muddy preset reverb.",
+      100.0f, -2.6f, -1.2f, 2.2f, 2.0f, 8.0f,
+      28.0f, 32.0f, 11.0f, 130.0f, 32.0f, 8.0f, 18.0f,
+      3, 0.0f, 48.0f, 0.0f,
+      28.0f, 22.0f, 16.0f, 6.0f, 0.0f, 0.0f, 20.0f,
+      22.0f, 36.0f, 32.0f, 0.0f, false, true, 20.0f, 0, false },
 
     { "06 SYNCROOM合奏", "06 SYNCROOM Live",
-      "MIX 06｜SYNCROOM 合奏ゼロ遅延＆無事故ガード（吹かれ遮断・音程明瞭・夜小声フルボイス・ハウリング防御・MC自動ドライ）",
-      "MIX 06 | SYNCROOM 0.0ms Band Session & De-Plosive / Pitch-Focus / Night Full-Voice Guard",
-      "追加遅延0.00ms固定で2.85kHzバンド貫通声ポケット、近接吹かれ＆机衝撃遮断、密閉イヤモニ音程明瞭、夜・小声フルボイス対応、ハウリング遮断、クリック音漏れ抑制、MC自動ドライ、サビ-1.0dBTP不割ガードを一括起動します。",
-      "Locks 0.00ms zero latency for live SYNCROOM sessions: 2.85kHz band pocket, 0ms De-Plosive & Pitch-Focus, Night Full-Voice, Anti-Howl notch, click-bleed cut, Auto-MC dry & -1.0 dBTP guard.",
-      118.0f, -3.8f, -1.6f, 4.2f, 3.0f, 14.0f,
-      42.0f, 50.0f, 7.0f, 96.0f, 40.0f, 18.0f, 30.0f,
-      2, 14.0f, 32.0f, 46.0f,
-      46.0f, 32.0f, 28.0f, 12.0f, 18.0f, 22.0f, 34.0f,
-      30.0f, 64.0f, 54.0f, 16.0f, true, false, 0.0f, 1, true, false, 4 },
+      "MIX 06｜SYNCROOM 合奏ゼロ遅延＆無事故ガード（0.0ms・クリア明瞭）",
+      "MIX 06 | SYNCROOM 0.0ms Live Session & Guard (Dry Clear)",
+      "追加遅延0.00ms固定で吹かれ遮断・滑らかな音程明瞭・ハウリング防御・クリック音漏れ抑制・MC自動ドライを一括起動します（リバーブOFF・非歪み設計）。",
+      "Locks 0.00ms zero latency for SYNCROOM sessions: smooth de-plosive, clean pitch-focus, anti-howl notch, click-bleed cut, and Auto-MC dry.",
+      104.0f, -2.6f, -1.2f, 2.0f, 1.6f, 6.0f,
+      28.0f, 32.0f, 10.0f, 115.0f, 32.0f, 6.0f, 18.0f,
+      2, 0.0f, 30.0f, 0.0f,
+      26.0f, 20.0f, 14.0f, 0.0f, 0.0f, 0.0f, 22.0f,
+      18.0f, 32.0f, 24.0f, 0.0f, false, false, 0.0f, 0, true, false, 4 },
 
     { "★特別 BNモード", "★ Special BN",
-      "MIX 07｜★特別版 BNモード — 冬バラード切ない落ちサビ〜ラスサビ開放（30cm微熱近接・泣きミックス芯・50/58ms街灯ブルーム）",
-      "MIX 07 | ★ Special Edition BN Mode — Winter Ballad Intimate Drop-Chorus to Soaring Climax Bloom",
-      "冬の名曲バラード終盤（落ちサビの30cm目の前で語りかける微熱チェスト＆生息ブレス → ラスサビへ駆け上がる高音泣きミックス倍音芯＆50/58msプリディレイ冬ホール開花）を1クリックで完全再現する特別モードです。",
-      "Recreates emotional winter-ballad climax vocals: 30cm intimate drop-chorus chest warmth & breath lift, tearful high-mix harmonic bridge with velvet glare cushion, and 50/58ms pre-delayed stereo hall bloom.",
-      90.0f, -2.9f, -2.4f, 2.4f, 3.8f, 20.0f,
-      32.0f, 42.0f, 12.0f, 148.0f, 40.0f, 24.0f, 24.0f,
-      3, 26.0f, 64.0f, 48.0f,
-      44.0f, 38.0f, 24.0f, 26.0f, 32.0f, 28.0f, 32.0f,
-      54.0f, 58.0f, 74.0f, 44.0f, true, false, 0.0f, 2, false, true, 1 },
+      "MIX 07｜★特別版 BNモード — 冬バラード微熱近接〜ラスサビ開放",
+      "MIX 07 | ★ Special Edition BN Mode — Winter Ballad Intimate to Climax",
+      "冬の名曲バラード終盤の30cm微熱チェストと高音泣きミックス芯を再現する特別モード。リバーブはOFF開始で歌の明瞭さを守り、お好みで空間を足せます。",
+      "Recreates emotional winter-ballad vocal warmth and soaring climax focus while keeping reverb dry by default for full clarity.",
+      88.0f, -2.2f, -1.8f, 1.6f, 2.2f, 10.0f,
+      24.0f, 30.0f, 13.0f, 155.0f, 34.0f, 10.0f, 16.0f,
+      3, 0.0f, 56.0f, 0.0f,
+      28.0f, 26.0f, 14.0f, 10.0f, 0.0f, 0.0f, 22.0f,
+      30.0f, 32.0f, 34.0f, 0.0f, false, false, 0.0f, 0, false, true, 1 },
 
     { "08 デュエット＆スマホ", "08 Duet & Phone",
-      "MIX 08｜SYNCROOM デュエット・ハモリ分離＆スマホ歌枠明瞭（子音リズムスナップ・声被り解消・小型スピーカー倍音）",
-      "MIX 08 | SYNCROOM 0.0ms Duet Separation, Consonant Rhythm Snap & Smartphone Bass Translation",
-      "追加遅延0.00msでP2P合奏の語頭リズム遅れを解消する非歯擦・子音スナップ、2人の声が重なる420Hz声被り分離ポケット、スマホ小型スピーカーでも低音が太く聴こえる2f0/3f0倍音翻訳を一括起動します。",
-      "Zero-latency 0.00ms SYNCROOM duet & mobile-stream setup: non-sibilant consonant rhythm snap, 420Hz vocal anti-collision pocket, and missing-fundamental 2f0/3f0 bass translation for smartphone listeners.",
-      114.0f, -3.5f, -1.8f, 3.8f, 3.2f, 16.0f,
-      40.0f, 48.0f, 8.0f, 108.0f, 40.0f, 18.0f, 32.0f,
-      2, 13.0f, 30.0f, 48.0f,
-      46.0f, 34.0f, 26.0f, 14.0f, 20.0f, 22.0f, 32.0f,
-      34.0f, 66.0f, 58.0f, 20.0f, true, false, 0.0f, 1, true, false, 5 },
+      "MIX 08｜SYNCROOM デュエット分離＆スマホ明瞭（0.0ms・非歪み）",
+      "MIX 08 | SYNCROOM 0.0ms Duet Separation & Mobile Clarity",
+      "追加遅延0.00msで2人の声被りをすっきり分離し、スマホ小型スピーカーでも歌詞が聴き取りやすい明瞭バランスに整えます（リバーブOFF）。",
+      "Zero-latency 0.00ms SYNCROOM duet separation and smartphone-friendly vocal clarity with zero reverb mud.",
+      102.0f, -2.4f, -1.4f, 2.0f, 1.8f, 8.0f,
+      26.0f, 30.0f, 10.0f, 120.0f, 32.0f, 6.0f, 18.0f,
+      2, 0.0f, 28.0f, 0.0f,
+      26.0f, 22.0f, 14.0f, 0.0f, 0.0f, 0.0f, 22.0f,
+      20.0f, 34.0f, 26.0f, 0.0f, false, false, 0.0f, 0, true, false, 5 },
 
     { "09 防音室＆高音鎮静", "09 Booth & Silk",
-      "MIX 09｜SYNCROOM 防音室・箱鳴り浄化＆サビ高音刺さりゼロ歌枠（だんぼっち・OTODASU・宅録ブース特化）",
-      "MIX 09 | SYNCROOM 0.0ms Soundproof-Booth De-Boxer, High-Belt Silk Tamer & Mic-Distance Balancer",
-      "簡易防音室や狭い部屋特有の580Hz段ボール箱鳴り・250Hz密閉こもりを0.00ms動的引き算で浄化し、サビ高音張り上げ時の3kHz耳刺さりをシルク鎮静＆のけぞり時の声痩せを自動補正します。",
-      "Zero-latency 0.00ms booth & belting vocal setup: eliminates 580Hz cardboard/booth boxiness and 250Hz closed mud, dynamically tames 3kHz high-chorus ear glare while opening 6kHz+ air, and stabilizes mic-distance body.",
-      110.0f, -3.8f, -2.2f, 3.2f, 3.8f, 18.0f,
-      38.0f, 46.0f, 9.0f, 118.0f, 42.0f, 20.0f, 28.0f,
-      2, 15.0f, 36.0f, 48.0f,
-      46.0f, 38.0f, 24.0f, 16.0f, 22.0f, 24.0f, 36.0f,
-      42.0f, 62.0f, 66.0f, 24.0f, true, false, 0.0f, 2, true, false, 6 },
+      "MIX 09｜SYNCROOM 防音室・箱鳴り浄化＆サビ高音鎮静（0.0ms）",
+      "MIX 09 | SYNCROOM 0.0ms Soundproof-Booth De-Boxer & High-Belt Silk",
+      "簡易防音室や狭い部屋特有の580Hz箱鳴り・250Hzこもりを0.00ms動的引き算で浄化し、サビ高音の刺さりを滑らかに抑えます（リバーブOFF）。",
+      "Zero-latency 0.00ms booth de-boxer (580 Hz & 250 Hz) and smooth high-note glare taming with dry clarity.",
+      98.0f, -2.8f, -1.6f, 1.8f, 2.0f, 8.0f,
+      26.0f, 30.0f, 11.0f, 130.0f, 34.0f, 8.0f, 16.0f,
+      2, 0.0f, 32.0f, 0.0f,
+      26.0f, 24.0f, 12.0f, 6.0f, 0.0f, 0.0f, 24.0f,
+      24.0f, 32.0f, 30.0f, 0.0f, false, false, 0.0f, 0, true, false, 6 },
 
     { "10 オケ馴染み＆OBS", "10 Mix Glue & OBS",
-      "MIX 10｜SYNCROOM オケ馴染みテープ接着＆OBS合算不割 (-3.5dBTP 配信安全ヘッドルーム)",
-      "MIX 10 | SYNCROOM 0.0ms Abbey-Road Oke-Glue Tape Cohesion & OBS -3.5dBTP Broadcast Safe Ceiling",
-      "カラオケ伴奏や合奏オケから声だけペタッと浮く現象を0.00msアナログテープ接着＆歌唱中アビーロード残響ダッキングで解消し、さらにOBSやSYNCROOM多人数合算でも絶対に赤点灯・音割れしない-3.5dBTP安全天井を一括起動します。",
-      "Zero-latency 0.00ms vocal-to-backing cohesion: analog tape crest glue + Abbey-Road active-phrase reverb ducking seats your voice naturally inside stereo karaoke/band mixes while locking a -3.5 dBTP safe ceiling against OBS/SYNCROOM sum clipping.",
-      104.0f, -3.2f, -2.0f, 2.6f, 2.8f, 22.0f,
-      36.0f, 46.0f, 10.0f, 132.0f, 42.0f, 20.0f, 26.0f,
-      2, 16.0f, 38.0f, 44.0f,
-      42.0f, 44.0f, 22.0f, 16.0f, 22.0f, 20.0f, 34.0f,
-      56.0f, 58.0f, 60.0f, 26.0f, true, false, 0.0f, 2, true, false, 7 }
+      "MIX 10｜SYNCROOM オケ馴染み＆OBS不割 (-3.5dBTP 歪みゼロ設計)",
+      "MIX 10 | SYNCROOM 0.0ms Clean Mix Glue & OBS -3.5dBTP Safe Ceiling",
+      "伴奏から声だけ浮く現象を低歪みな質感整えで自然に馴染ませ、OBSやSYNCROOM合算でも絶対に音割れしない-3.5dBTP広ニー安全天井で守ります（リバーブOFF）。",
+      "Zero-latency 0.00ms distortion-free vocal cohesion and wide soft-knee -3.5 dBTP OBS/SYNCROOM safe headroom ceiling.",
+      96.0f, -2.4f, -1.6f, 1.6f, 1.6f, 8.0f,
+      24.0f, 30.0f, 12.0f, 140.0f, 34.0f, 6.0f, 16.0f,
+      2, 0.0f, 34.0f, 0.0f,
+      24.0f, 26.0f, 12.0f, 0.0f, 0.0f, 0.0f, 22.0f,
+      26.0f, 30.0f, 26.0f, 0.0f, false, false, 0.0f, 0, true, false, 7 }
 };
 inline constexpr int kNumRefMixPresets = (int) (sizeof (kRefMixPresets) / sizeof (kRefMixPresets[0]));
 
@@ -253,14 +255,14 @@ bool applyRefMixPreset (int index, SetParameter&& setParameter)
     setParameter ("width",    0.0f);
     setParameter ("doubler",  0.0f);
     setParameter ("dbl_on",   0.0f);
-    setParameter ("crush_on", p.crush ? 1.0f : 0.0f);
+    // v8.3.0: プリセット切替時にユーザーの「つぶさない(crush_on)」設定を勝手に上書きしない／リバーブ・立体ハローは強制ONにしない
     setParameter ("argon_velvet", p.velvet);
     setParameter ("argon_focus",  p.focus);
     setParameter ("argon_silk",   p.silk);
-    setParameter ("argon_halo",   p.halo);
+    setParameter ("argon_halo",   0.0f);
     setParameter ("rev_type", (float) p.reverbType);
-    setParameter ("revon", p.reverb > 0.0f ? 1.0f : 0.0f);
-    setParameter ("revmix", p.reverb);
+    setParameter ("revon", 0.0f);
+    setParameter ("revmix", 0.0f);
     setParameter ("revsize", p.size);
     setParameter ("dly_on", 0.0f);
     setParameter ("delay", 0.0f);
@@ -314,14 +316,14 @@ bool applyFinishPreset (int index, SetParameter&& setParameter)
     setParameter ("width",    p.width);
     setParameter ("doubler",  p.doubler);
     setParameter ("dbl_on",   p.doubler > 0.0f ? 1.0f : 0.0f);
-    setParameter ("crush_on", p.crush ? 1.0f : 0.0f);
+    // v8.3.0: プリセット切替時にユーザーの「つぶさない(crush_on)」設定を勝手に上書きしない／リバーブ・立体ハローは強制ONにしない
     setParameter ("argon_velvet", p.velvet);
     setParameter ("argon_focus",  p.focus);
     setParameter ("argon_silk",   p.silk);
-    setParameter ("argon_halo",   p.halo);
+    setParameter ("argon_halo",   0.0f);
     setParameter ("rev_type", (float) p.reverbType);
-    setParameter ("revon", p.reverb > 0.0f ? 1.0f : 0.0f);
-    setParameter ("revmix", p.reverb);
+    setParameter ("revon", 0.0f);
+    setParameter ("revmix", 0.0f);
     setParameter ("revsize", p.size);
     setParameter ("dly_on", p.delay > 0.0f ? 1.0f : 0.0f);
     setParameter ("delay", p.delay);
@@ -661,30 +663,30 @@ struct EqSpaceSkillDef
 
 inline constexpr EqSpaceSkillDef kEqSpacePresets[kNumEqPresets] =
 {
-    // 0..6: アニソン・ボカロ・J-POP（センター定位を汚す width/doubler は初期0にし、純粋な残響空間のみで奥行きを形成）
-    { 2, 38.0f, 14.0f, 44.0f, 0.0f, 0.0f, 0.0f, 230.0f, 40.0f, 20.0f, 24.0f, 1, true,  true  }, // 0: アニソン疾走ギターロック
-    { 3, 66.0f, 24.0f, 36.0f, 0.0f, 0.0f, 0.0f, 310.0f, 36.0f, 26.0f, 28.0f, 2, true,  true  }, // 1: アニソンシンフォニック劇伴
-    { 2, 40.0f, 15.0f, 40.0f, 0.0f, 0.0f, 0.0f, 240.0f, 38.0f, 18.0f, 24.0f, 1, true,  true  }, // 2: アニソン王道ヒーロー
-    { 2, 36.0f, 16.0f, 42.0f, 0.0f, 0.0f, 0.0f, 210.0f, 40.0f, 22.0f, 24.0f, 1, true,  true  }, // 3: アニソン・アイドルキラキラ
-    { 2, 32.0f, 12.0f, 48.0f, 0.0f, 0.0f, 0.0f, 195.0f, 44.0f, 16.0f, 20.0f, 1, true,  false }, // 4: ボカロ高速エレクトロ
-    { 2, 46.0f, 18.0f, 38.0f, 0.0f, 0.0f, 0.0f, 270.0f, 38.0f, 24.0f, 24.0f, 1, true,  true  }, // 5: ボカロダーク＆エモ
-    { 2, 42.0f, 16.0f, 36.0f, 0.0f, 0.0f, 0.0f, 260.0f, 36.0f, 18.0f, 20.0f, 1, true,  true  }, // 6: J-POP王道ブライト
+    // v8.3.0: 全ジャンルでリバーブ OFF (0.0f)・歌うま補正自動ONなし・語尾ビブラート自動ONなし（足し算方式の明瞭クリーン基調）
+    { 2, 34.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 230.0f, 26.0f, 0.0f, 0.0f, 0, false, false }, // 0: アニソン疾走ギターロック
+    { 3, 54.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 310.0f, 24.0f, 0.0f, 0.0f, 0, false, false }, // 1: アニソンシンフォニック劇伴
+    { 2, 36.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 240.0f, 26.0f, 0.0f, 0.0f, 0, false, false }, // 2: アニソン王道ヒーロー
+    { 2, 32.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 210.0f, 26.0f, 0.0f, 0.0f, 0, false, false }, // 3: アニソン・アイドルキラキラ
+    { 2, 30.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 195.0f, 28.0f, 0.0f, 0.0f, 0, false, false }, // 4: ボカロ高速エレクトロ
+    { 2, 42.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 270.0f, 26.0f, 0.0f, 0.0f, 0, false, false }, // 5: ボカロダーク＆エモ
+    { 2, 38.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 260.0f, 24.0f, 0.0f, 0.0f, 0, false, false }, // 6: J-POP王道ブライト
     // 7..9: ロック・バンド・ラウド
-    { 2, 34.0f, 13.0f, 44.0f, 0.0f, 0.0f, 0.0f, 240.0f, 40.0f, 16.0f, 22.0f, 1, true,  true  }, // 7: ギターロック＆オルタナ
-    { 2, 36.0f, 14.0f, 46.0f, 0.0f, 0.0f, 0.0f, 250.0f, 44.0f, 20.0f, 26.0f, 1, true,  true  }, // 8: ハードロック・ラウド・V系
-    { 1, 24.0f,  9.0f, 45.0f, 0.0f, 0.0f, 0.0f, 200.0f, 42.0f, 12.0f, 18.0f, 1, true,  false }, // 9: パンク・ライブハウス生感
+    { 2, 32.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 240.0f, 26.0f, 0.0f, 0.0f, 0, false, false }, // 7: ギターロック＆オルタナ
+    { 2, 34.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 250.0f, 28.0f, 0.0f, 0.0f, 0, false, false }, // 8: ハードロック・ラウド・V系
+    { 1, 24.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 200.0f, 28.0f, 0.0f, 0.0f, 0, false, false }, // 9: パンク・ライブハウス生感
     // 10..15: バラード・アコースティック・R&B・シティポップ
-    { 3, 66.0f, 24.0f, 36.0f, 0.0f, 0.0f, 0.0f, 330.0f, 34.0f, 26.0f, 24.0f, 2, true,  true  }, // 10: バラード王道ホール
-    { 2, 34.0f, 14.0f, 36.0f, 0.0f, 0.0f, 0.0f, 250.0f, 30.0f, 18.0f, 14.0f, 2, true,  true  }, // 11: アコースティック弾き語り（りぶ基準）
-    { 2, 44.0f, 17.0f, 36.0f, 0.0f, 0.0f, 0.0f, 280.0f, 36.0f, 22.0f, 18.0f, 2, true,  true  }, // 12: R&B・ネオソウル
-    { 2, 46.0f, 18.0f, 36.0f, 0.0f, 0.0f, 0.0f, 275.0f, 36.0f, 20.0f, 18.0f, 2, true,  true  }, // 13: シティポップ・レトロモダン
-    { 3, 48.0f, 18.0f, 32.0f, 0.0f, 0.0f, 0.0f, 300.0f, 30.0f, 22.0f, 12.0f, 2, true,  true  }, // 14: ジャズ・ボサノヴァ
-    { 1, 28.0f, 12.0f, 32.0f, 0.0f, 0.0f, 0.0f, 260.0f, 34.0f, 20.0f, 10.0f, 2, true,  false }, // 15: Lo-Fi・ベッドルームポップ
+    { 3, 56.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 330.0f, 22.0f, 0.0f, 0.0f, 0, false, false }, // 10: バラード王道ホール
+    { 2, 32.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 250.0f, 20.0f, 0.0f, 0.0f, 0, false, false }, // 11: アコースティック弾き語り
+    { 2, 40.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 280.0f, 24.0f, 0.0f, 0.0f, 0, false, false }, // 12: R&B・ネオソウル
+    { 2, 42.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 275.0f, 24.0f, 0.0f, 0.0f, 0, false, false }, // 13: シティポップ・レトロモダン
+    { 3, 44.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 300.0f, 20.0f, 0.0f, 0.0f, 0, false, false }, // 14: ジャズ・ボサノヴァ
+    { 1, 28.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 260.0f, 22.0f, 0.0f, 0.0f, 0, false, false }, // 15: Lo-Fi・ベッドルームポップ
     // 16..19: ラップ・伝統歌唱・配信トーク・ASMR
-    { 1, 22.0f,  8.0f, 50.0f, 0.0f, 0.0f, 0.0f, 190.0f, 44.0f, 12.0f, 16.0f, 1, true,  false }, // 16: ヒップホップ・ラップ
-    { 3, 64.0f, 24.0f, 32.0f, 0.0f, 0.0f, 0.0f, 320.0f, 34.0f, 26.0f, 22.0f, 2, true,  true  }, // 17: 演歌・民謡・和風
-    { 1,  0.0f,  0.0f,  0.0f, 0.0f, 0.0f, 0.0f, 240.0f, 48.0f,  0.0f,  0.0f, 0, false, false }, // 18: 雑談配信・ラジオ・実況
-    { 1, 20.0f,  6.0f, 28.0f, 0.0f, 0.0f, 0.0f, 240.0f, 38.0f, 14.0f,  0.0f, 2, false, false }, // 19: ASMR・ささやき・朗読
+    { 1, 22.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 190.0f, 28.0f, 0.0f, 0.0f, 0, false, false }, // 16: ヒップホップ・ラップ
+    { 3, 56.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 320.0f, 22.0f, 0.0f, 0.0f, 0, false, false }, // 17: 演歌・民謡・和風
+    { 1,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 240.0f, 32.0f, 0.0f, 0.0f, 0, false, false }, // 18: 雑談配信・ラジオ・実況
+    { 1, 20.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 240.0f, 26.0f, 0.0f, 0.0f, 0, false, false }, // 19: ASMR・ささやき・朗読
 };
 
 // ---- v1.4.0 / v5.1.0 Voice Changer & Character-Voice presets (pitch/formant + robot + megaphone) ----

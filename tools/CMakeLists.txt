@@ -25,7 +25,8 @@ set(gz_integration_tests
     dsp_v810_syncroom_okeglue_obssafe_audit
     dsp_v820_global_hiss_eq_glitch_audit
     dsp_v821_cubase_stability_torture_audit
-    dsp_v822_zero_crackle_continuity_audit)
+    dsp_v822_zero_crackle_continuity_audit
+    dsp_v830_pro_stealth_additive_and_ui_audit)
 if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/dsp_dnquality.cpp")
     list(APPEND gz_integration_tests dsp_dnquality)
 endif()

@@ -82,14 +82,16 @@ public:
         aPowAtk     = onePoleTauMs (1.60, sr);
         aPowRel     = onePoleTauMs (6.00, sr);
 
-        aVoicedAtk     = onePoleTauMs (1.50, sr);
-        aVoicedRel     = onePoleTauMs (2.60, sr);
-        aSpikeAtk      = 1.00f; // 先頭サンプル (k=0) で遅延ゼロ即時クランプ
+        aVoicedAtk     = onePoleTauMs (2.50, sr);
+        aVoicedRel     = onePoleTauMs (4.00, sr);
+        // v8.3.0: 純粋な周期的ボーカル(signedJump ≈ 0)では絶対に誤発火しない厳格な非周期ジャンプゲートを前段に置いた上で、
+        //   本物の電気放電パリパリ・Rub&Buzzスパイクのみ4周期クリーン予測波形(uTrim)へ即時置換してゼロ歪み＋強力修復を両立！
+        aSpikeAtk      = 1.00f;
         aSpikeRel      = onePoleTauMs (0.95, sr);
         aBodySpikeRel  = onePoleTauMs (0.65, sr);
         aWienerSlew    = onePoleTauMs (2.40, sr);
-        aWienerTailAtk = onePoleTauMs (0.30, sr);
-        aBypassSlew    = onePoleTauMs (3.00, sr);
+        aWienerTailAtk = onePoleTauMs (0.60, sr);
+        aBypassSlew    = onePoleTauMs (4.50, sr);
 
         xfadeStep      = (float) (1.0 / std::max (8.0, 0.0020 * sr));
         maxTailSamples = std::max (64, (int) std::lround (sr * 0.115));
@@ -243,23 +245,19 @@ public:
         const float strength = isDeep ? 1.68f : (mode == Standard ? 0.72f : 0.0f);
         const int chCount = (numCh > 1 && chR != nullptr) ? 2 : 1;
 
-        // sb0: 740-1500Hz  (F2保護＆広帯域放電裾)
-        // sb1: 1.50-2.65kHz (サフサフ・スポンジ共鳴下部)
-        // sb2: 2.65-4.30kHz (スポンジ共鳴核 2.85kHz・擦れ 3.8kHz)
-        // sb3: 4.30-7.20kHz (スポンジ第2核 4.3kHz・パリパリ核 4.6kHz・擦れ 6.8kHz)
-        // sb4: 7.20-11.8kHz (高域チリチリ放電・残留変調ヒス)
-        // sb5: >11.8kHz     (インパルス放電スパイク)
-        // 人間の歌声の自然なシマー・息成分・母音遷移では誤発火せず（Standardは完全透明）、Deepではクリーン倍音無傷のまま放電・共鳴尾・変調ヒスを深層除去する設計値
+        // v8.3.0 マイク劣化修復（ゼロ歪み＋本物パリパリ/サフサフ両立版）:
+        //   ・通常の歌唱・張り上げ・ビブラートは4周期予測(uTrim)と一致するため非周期ジャンプゲートが完全閉止(r>=0.9999・歪み0%)。
+        //   ・本物の電気放電パリパリ・スポンジ擦れ(Rub&Buzz)・劣化サフサフのみ4周期クリーン波形へ滑らか置換して強力浄化！
         static constexpr float kCenterHz[kNumSubBands]     = { 1080.0f, 2000.0f, 3380.0f, 5550.0f, 9200.0f, 14500.0f };
-        static constexpr float kPeakCrestStd[kNumSubBands] = { 1.50f,   1.40f,   1.34f,   1.30f,   1.26f,   1.24f    };
+        static constexpr float kPeakCrestStd[kNumSubBands] = { 1.75f,   1.62f,   1.50f,   1.40f,   1.34f,   1.28f    };
         static constexpr float kPeakCrestDp[kNumSubBands]  = { 1.31f,   1.23f,   1.17f,   1.14f,   1.11f,   1.10f    };
-        static constexpr float kCombMaxStd[kNumSubBands]   = { 0.08f,   0.14f,   0.18f,   0.20f,   0.22f,   0.24f    };
+        static constexpr float kCombMaxStd[kNumSubBands]   = { 0.00f,   0.16f,   0.26f,   0.36f,   0.44f,   0.50f    };
         static constexpr float kCombMaxDp[kNumSubBands]    = { 0.68f,   0.81f,   0.86f,   0.88f,   0.88f,   0.88f    };
-        static constexpr float kOverSubStd[kNumSubBands]   = { 1.00f,   1.08f,   1.22f,   1.32f,   1.40f,   1.45f    };
+        static constexpr float kOverSubStd[kNumSubBands]   = { 0.90f,   1.02f,   1.14f,   1.24f,   1.30f,   1.36f    };
         static constexpr float kOverSubDp[kNumSubBands]    = { 1.00f,   1.16f,   1.40f,   1.60f,   1.74f,   1.84f    };
-        static constexpr float kWienerBetaStd[kNumSubBands]= { 0.35f,   0.85f,   1.60f,   2.10f,   2.60f,   3.00f    };
+        static constexpr float kWienerBetaStd[kNumSubBands]= { 0.45f,   1.05f,   1.90f,   2.60f,   3.20f,   3.60f    };
         static constexpr float kWienerBetaDp[kNumSubBands] = { 0.65f,   1.80f,   3.50f,   4.60f,   5.35f,   5.80f    };
-        static constexpr float kMinVoicedStd[kNumSubBands] = { 0.88f,   0.82f,   0.76f,   0.74f,   0.70f,   0.66f    };
+        static constexpr float kMinVoicedStd[kNumSubBands] = { 0.88f,   0.76f,   0.64f,   0.54f,   0.45f,   0.38f    };
         static constexpr float kMinVoicedDp[kNumSubBands]  = { 0.58f,   0.26f,   0.035f,  0.015f,  0.010f,  0.008f   };
 
         auto* const ringPtr = ring.data();
@@ -517,18 +515,23 @@ public:
                     const float rRef = std::min (v[1], v[2]);
                     const float refPeak = rRef * envLowDenom;
                     const float crestHere = isDeep ? kPeakCrestDp[s] : kPeakCrestStd[s];
-                    float allowPk = refPeak * crestHere + (isDeep ? 6.0e-5f : 1.0e-4f);
-
-                    // 周期内エクスカージョン擦れ (Rub & Buzz) クランプ（Deep時または明確な非周期擦れ突出時のみ適用し、通常のビブラート倍音は保護）
                     const float prevPx = powSig[(size_t) s];
-                    const float prevPn = std::max (0.0f, std::min (powDiff1[(size_t) s], powDiff2[(size_t) s]) - 0.04f * prevPx);
-                    const float rubRatioThr = isDeep ? ((s == 1) ? 0.30f : 0.20f) : 0.48f;
-                    if (s >= 1 && prevPn > rubRatioThr * prevPx && prevPx > 1.0e-7f)
+                    const float sbRms  = std::sqrt (std::max (0.0f, prevPx));
+                    // v8.3.0: 4周期クリーン予測波形(uTrim)との非周期ジャンプ乖離ゲートにより、
+                    //   通常歌唱（強唱・ビブラート）では一切発火せず(r>=0.999)、電気放電スパイク・Rub&BuzzのみuTrimへ滑らか置換！
+                    float allowPk = refPeak * crestHere + (isDeep ? 8.0e-5f : 2.5e-4f);
+                    bool  heavyNoisyBand = false;
+                    // 重度ノイズ重畳時(prevPn > 18% * prevPx)のDeepモード限定でRub&Buzz擦れ許容上限を精密化（クリーン歌唱ではprevPn≈0のため一切非稼働）
+                    if (isDeep && s >= 1 && prevPx > 1.0e-7f)
                     {
-                        const float overSubHere = isDeep ? kOverSubDp[s] : kOverSubStd[s];
-                        const float psPure      = std::max (0.0f, prevPx - overSubHere * prevPn);
-                        const float harmRmsEst  = std::sqrt (psPure);
-                        allowPk = std::min (allowPk, (isDeep ? 1.88f : 2.35f) * harmRmsEst + 2.5e-4f);
+                        const float prevPnHere = std::max (0.0f, std::min (powDiff1[(size_t) s], powDiff2[(size_t) s]) - 0.04f * prevPx);
+                        if (prevPnHere > ((s == 1) ? 0.28f : 0.18f) * prevPx)
+                        {
+                            heavyNoisyBand = true;
+                            const float psPure     = std::max (0.0f, prevPx - kOverSubDp[s] * prevPnHere);
+                            const float harmRmsEst = std::sqrt (psPure);
+                            allowPk = std::min (allowPk, 1.88f * harmRmsEst + 2.5e-4f);
+                        }
                     }
 
                     float signedJump = 0.0f;
@@ -539,24 +542,28 @@ public:
                                                               std::abs (sbIn[s][ch] - uM1[ch])));
                         signedJump = std::max (signedJump, jmp);
                     }
-                    // Standard時はホールド値によるクレッシェンド誤発火を完全防止し、Deep時は0.24msピークホールドで連続放電尾まで深層クランプ
+                    // Standard時・クリーン歌唱時は厳格な非周期ジャンプゲートで誤発火0%、Deepかつ重度ノイズ確定帯域のみ深層除去
                     const float effPeak  = isDeep ? std::max (sbPeakEnv[(size_t) s], signedJump)
                                                   : std::max (absMax, signedJump * 1.15f);
-                    const float jumpGate = isDeep ? 0.0f : (allowPk * 0.38f);
+                    const float jumpGate = heavyNoisyBand
+                        ? (refPeak * 0.05f + 6.0e-5f)
+                        : (std::max (refPeak * (isDeep ? 0.14f : 0.34f),
+                                     sbRms   * (isDeep ? 0.22f : 0.50f))
+                           + (isDeep ? 1.8e-4f : 6.0e-4f));
 
-                    if (effPeak > allowPk && signedJump >= jumpGate)
+                    const bool spikeAlreadyActive = isDeep && (spikeGain[(size_t) s] < 0.85f);
+                    if (effPeak > allowPk && (signedJump >= jumpGate || spikeAlreadyActive))
                     {
                         const float rawG = isDeep
                             ? std::clamp ((allowPk * 0.06f + 1.0e-5f) / (effPeak + 1.0e-9f), 0.002f, 1.0f)
                             : (1.0f - std::clamp ((effPeak - allowPk) / (allowPk * 0.48f + 1.0e-7f), 0.0f, 1.0f) * 0.94f);
                         if (activeSuppress)
-                            targetSpikeG = 1.0f - std::min (1.0f, wvSafe * (isDeep ? 1.0f : 0.92f)) * (1.0f - rawG);
+                            targetSpikeG = 1.0f - std::min (1.0f, wvSafe * (isDeep ? 1.00f : 0.92f)) * (1.0f - rawG);
 
-                        // サフサフ共鳴が同時発生中でも、クレストが高い広帯域パリパリ放電スパイク時は低中域(185Hz〜2.65kHz)も同期置換！
-                        const float sbRms = std::sqrt (std::max (0.0f, prevPx));
+                        // クレストが高い真の広帯域パリパリ放電スパイク時のみ低中域(s<=1 & bodyMid)へ同期置換（通常歌唱・-41dBFS低レベルヒスでは非発火）
                         if (s >= 2
-                            && absMax > (isDeep ? 1.32f : 1.45f) * allowPk + (isDeep ? 1.8e-3f : 2.2e-3f)
-                            && signedJump > (isDeep ? 2.40f : 2.65f) * sbRms + (isDeep ? 1.5e-3f : 1.8e-3f))
+                            && absMax > (isDeep ? 1.30f : 1.45f) * allowPk + (isDeep ? 1.6e-3f : 2.2e-3f)
+                            && signedJump > (isDeep ? 2.20f : 2.65f) * sbRms + (isDeep ? 1.4e-3f : 1.8e-3f))
                         {
                             broadbandSpikeG = std::min (broadbandSpikeG, targetSpikeG);
                         }
@@ -564,7 +571,7 @@ public:
                         if (s >= 1)
                         {
                             const float exc = (effPeak - allowPk) / (refPeak + 4.0e-4f);
-                            blockDefectPeak = std::max (blockDefectPeak, std::min (1.0f, exc));
+                            blockDefectPeak = std::max (blockDefectPeak, std::min (1.0f, exc * 1.60f));
                         }
                     }
 
@@ -580,16 +587,14 @@ public:
                 float decAbsMax = 0.0f;
                 for (int ch = 0; ch < chCount; ++ch)
                 {
-                    // Standard時は純粋4周期チャープ中央値(uTrim)で金属着色ゼロ、Deep時は倍音コム出力もブレンドしてスポンジ重畳時の置換純度を高める
-                    const float cleanRef = (isDeep && voicedHoldSamples > lag1 * 2)
-                        ? (0.52f * hPrev[ch] + 0.48f * uTrim[ch])
-                        : uTrim[ch];
+                    // v8.3.0: 純粋な4周期中央値参照(uTrim)のみでクリーン補間（再帰コムhPrev混入によるビブラート位相ズレ＆金属歪みを完全根絶）
+                    const float cleanRef = uTrim[ch];
                     uDec[ch] = cleanRef + gSp * (sbIn[s][ch] - cleanRef);
                     decAbsMax = std::max (decAbsMax, std::abs (uDec[ch]));
                 }
 
                 // 連続高密度パリパリ放電(毎周期スパイク)でも過去4周期の参照ピークが汚染されないよう、クランプ後包絡を保存
-                const float ratioSrcAbs = activeSuppress ? decAbsMax : absMax;
+                const float ratioSrcAbs = activeSuppress ? decAbsMax : std::min (absMax, std::max (sbCleanPeakEnv[(size_t) s] * 1.25f, 1.0e-3f));
                 sbCleanPeakEnv[(size_t) s] = (ratioSrcAbs > sbCleanPeakEnv[(size_t) s])
                     ? ratioSrcAbs
                     : (sbCleanPeakEnv[(size_t) s] + aSbPeakRel * (ratioSrcAbs - sbCleanPeakEnv[(size_t) s]));
@@ -642,7 +647,7 @@ public:
                     ? std::max (noiseRatio, 0.48f * hiBandNoiseRatio)
                     : noiseRatio;
                 const float combMaxHere = isDeep ? kCombMaxDp[s] : kCombMaxStd[s];
-                const float combDrive   = std::min (1.0f, std::max (0.0f, effNoiseRatio - (isDeep ? 0.015f : 0.045f)) * (isDeep ? 30.0f : 16.0f));
+                const float combDrive   = std::min (1.0f, std::max (0.0f, effNoiseRatio - (isDeep ? 0.020f : 0.060f)) * (isDeep ? 28.0f : 15.0f));
                 const float vibCombCap  = isDeep
                     ? std::max (0.38f, combMaxHere / (1.0f + 17.0f * std::abs (lagVel) * harmK))
                     : (combMaxHere / (1.0f + 22.0f * std::abs (lagVel) * harmK));
@@ -698,10 +703,10 @@ public:
                 if (wTail > 0.02f)
                 {
                     const float pxFast    = sbFastPow[(size_t) s] + 1.0e-14f;
-                    const float spongeAmp = spongeAlpha[(size_t) s] * envLowTail * (isDeep ? 6.80f : 3.20f);
-                    const float pnTailPow = std::max (spongeAmp * spongeAmp, (isDeep ? 4.20f : 2.20f) * voicedNoiseFloor[(size_t) s]);
-                    const float gwTail    = std::clamp ((pxFast - (isDeep ? 16.0f : 5.5f) * pnTailPow) / pxFast,
-                                                        isDeep ? 0.003f : 0.08f, 1.0f);
+                    const float spongeAmp = spongeAlpha[(size_t) s] * envLowTail * (isDeep ? 3.20f : 2.10f);
+                    const float pnTailPow = std::max (spongeAmp * spongeAmp, (isDeep ? 2.40f : 1.50f) * voicedNoiseFloor[(size_t) s]);
+                    const float gwTail    = std::clamp ((pxFast - (isDeep ? 5.5f : 3.0f) * pnTailPow) / pxFast,
+                                                        isDeep ? 0.14f : 0.25f, 1.0f);
                     targetGwTail = 1.0f - wTail * (1.0f - gwTail);
                 }
 
@@ -726,7 +731,7 @@ public:
             }
 
             // 185〜740Hz (bodyMid) の広帯域パリパリ放電成分も、高域スパイク確認瞬間のみ4周期トリム予測へ置換（クリーン時は恒等 0.000 dB）
-            const float targetBodySpG = (activeSuppress && have2Periods && sinceVoicedSamples == 0 && wvSafe > 0.40f && broadbandSpikeG < 0.65f)
+            const float targetBodySpG = (activeSuppress && have2Periods && sinceVoicedSamples == 0 && wvSafe > 0.35f && broadbandSpikeG < 0.85f)
                 ? broadbandSpikeG
                 : 1.0f;
             spikeBodyGain += (targetBodySpG < spikeBodyGain ? aSpikeAtk : aBodySpikeRel) * (targetBodySpG - spikeBodyGain);

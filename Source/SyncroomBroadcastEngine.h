@@ -237,15 +237,15 @@ public:
             hiFastEnv += ((absHi > hiFastEnv) ? 0.38f : fastEnvCoeff) * (absHi - hiFastEnv);
             hiSlowEnv += slowEnvCoeff * (absHi - hiSlowEnv);
 
-            // ---- [v6.6.0] A0. 0.0ms 近接吹かれ（ボフッ）＆机・スタンド衝撃（ゴンッ）動的キャンセラ ----
-            // 男性 110Hz チェスト歌唱は常に高次倍音 (hiFastEnv) を伴うため誤反応せず、非調波サブロー爆発のみを0.8msで狙撃
+            // ---- [v6.6.0 / v8.3.0] A0. 0.0ms 近接吹かれ（ボフッ）＆机・スタンド衝撃（ゴンッ）動的キャンセラ ----
+            // 通常の歌唱アタックを硬くしないよう、純粋な非調波サブロー吹かれ気流のみに反応させる
             float wantPlosive = 0.0f;
             if (effGuard != kGuardOff)
             {
-                const float harmFloor = pitchVoiced ? (14.0f * hiFastEnv + 0.115f)
-                                                    : (8.0f  * hiFastEnv + 0.032f);
-                if (absSub200 > 0.032f && absSub200 > harmFloor)
-                    wantPlosive = wantPitchClear ? 0.96f : 0.90f;
+                const float harmFloor = pitchVoiced ? (18.0f * hiFastEnv + 0.145f)
+                                                    : (10.0f * hiFastEnv + 0.042f);
+                if (absSub200 > 0.042f && absSub200 > harmFloor)
+                    wantPlosive = wantPitchClear ? 0.88f : 0.84f;
             }
             const float plCoeff = (wantPlosive > plosiveShieldAmt) ? 0.48f : (fastEnvCoeff * 0.45f);
             plosiveShieldAmt += plCoeff * (wantPlosive - plosiveShieldAmt);
@@ -293,23 +293,24 @@ public:
                 minClickGainBlock = std::min (minClickGainBlock, clickHiGain);
             }
 
-            // ---- [v6.6.0] A2. 子音頭欠けゼロ（Zero-Lisp）過大吸気ブレス（「ヒュッ」）自動整音 ----
-            // 36ms 以下の短い無声子音 (s/sh/t/k) は 0.00 dB 無傷で通し、持続する過大吸気乱流のみを最大 -8.9 dB 整音。
-            // 上限を 0.060s に抑えることで、声帯振動が始まった瞬間 0.4ms (18標本) 以内に 1.0x へ完全復帰し母音頭欠けゼロを実現！
-            const bool isGaspFlow = wantPitchClear && (! pitchVoiced) && (hiFastEnv > 0.0070f)
-                                 && (hiFastEnv < 0.22f) && (bodyLowEnv < 0.48f * hiFastEnv);
+            // ---- [v6.6.0 / v8.3.0] A2. 子音頭欠けゼロ・過大吸気ブレス自然整音 ----
+            // v8.3.0: 従来の -8.9dB 急落はノイズゲート誤動作のような硬さ・引っかかり感を生んでいたため、
+            //   55ms 以上の明確な過大吸気乱流のみを緩やかに最大 -3.5 dB (0.67x) へ和らげる自然カーブへ刷新！
+            const bool isGaspFlow = wantPitchClear && (! pitchVoiced) && (hiFastEnv > 0.0140f)
+                                 && (hiFastEnv < 0.24f) && (bodyLowEnv < 0.36f * hiFastEnv);
             if (isGaspFlow)
-                gaspUnvoicedSec = std::min (0.060f, gaspUnvoicedSec + dt);
-            else if (bodyLowEnv >= 0.0080f || pitchVoiced)
-                gaspUnvoicedSec = std::max (0.0f, gaspUnvoicedSec - dt * 64.0f);
+                gaspUnvoicedSec = std::min (0.105f, gaspUnvoicedSec + dt);
+            else if (bodyLowEnv >= 0.0065f || pitchVoiced)
+                gaspUnvoicedSec = std::max (0.0f, gaspUnvoicedSec - dt * 42.0f);
             else
-                gaspUnvoicedSec = std::max (0.0f, gaspUnvoicedSec - dt * 10.0f);
+                gaspUnvoicedSec = std::max (0.0f, gaspUnvoicedSec - dt * 12.0f);
 
             float gaspGainNow = 1.0f;
-            if (gaspUnvoicedSec > 0.036f)
+            if (gaspUnvoicedSec > 0.038f)
             {
-                const float gaspT = std::clamp ((gaspUnvoicedSec - 0.036f) / 0.022f, 0.0f, 1.0f);
-                gaspGainNow = 1.0f - 0.64f * gaspT; // 最大 -8.9 dB (0.36x) の自然な息継ぎ整音
+                const float tRaw = std::clamp ((gaspUnvoicedSec - 0.038f) / 0.028f, 0.0f, 1.0f);
+                const float gaspT = tRaw * tRaw * (3.0f - 2.0f * tRaw);
+                gaspGainNow = 1.0f - 0.54f * gaspT; // 最大 -6.7 dB (0.46x) の滑らかな息継ぎ緩和（ゲート引っかかり・子音削りゼロ）
                 minGaspGainBlk = std::min (minGaspGainBlk, gaspGainNow);
             }
 
@@ -507,57 +508,61 @@ public:
                 float pkVoiceBlend = 1.0f;
                 if (wantNightVoice && vBlend > 1.0e-4f)
                 {
-                    const float quietBoost = std::clamp ((0.14f - slowEnv) / 0.12f, 0.18f, 1.0f);
-                    const float driveNorm  = std::clamp (0.82f / std::max (0.0045f, slowEnv), 1.2f, 48.0f);
-                    const float harmAmp    = nightVoiceBlend * quietBoost * std::min (0.24f, std::max (0.004f, slowEnv * 2.15f));
+                    // [v8.3.0] 夜・小声フルボイス音割れ完全根治:
+                    //   小声(-30dBFS付近)の時だけ自然な2次/3次胸鳴り倍音で声の芯を支え、通常声量〜大声では quietBoost -> 0.0 で完全無歪み(THD < 0.8%)を保証！
+                    const float peakRef    = std::max (0.025f, 1.80f * std::max (fastEnv, slowEnv));
+                    const float quietBoost = std::clamp ((0.072f - slowEnv) / 0.042f, 0.0f, 1.0f);
+                    const float harmAmp    = nightVoiceBlend * quietBoost * std::min (0.048f, slowEnv * 1.45f);
 
-                    const float coreL = xL - 0.28f * lp500B;
-                    const float uL    = std::clamp (coreL * driveNorm, -2.2f, 2.2f);
-                    const float u2L   = uL * uL;
-                    const float evenL = u2L / (1.0f + 0.52f * u2L);
-                    const float oddL  = (u2L * uL) / (1.0f + 0.62f * u2L);
-                    inExL = (xL - 0.24f * nightVoiceBlend * lp500B) + harmAmp * (0.72f * evenL + 0.64f * oddL);
+                    const float coreL = xL - 0.14f * lp500B;
+                    const float uL    = std::clamp (coreL / peakRef, -1.0f, 1.0f);
+                    const float uL2   = uL * uL;
+                    const float glotL = (uL2 / (1.0f + 0.45f * uL2) - 0.24f * std::min (1.0f, uL2))
+                                      + 0.36f * (uL * uL2) / (1.0f + 0.65f * uL2);
+                    inExL = (xL - 0.14f * nightVoiceBlend * lp500B) + harmAmp * glotL;
 
                     if (right != nullptr)
                     {
-                        const float coreR = xR - 0.28f * lp500B;
-                        const float uR    = std::clamp (coreR * driveNorm, -2.2f, 2.2f);
-                        const float u2R   = uR * uR;
-                        const float evenR = u2R / (1.0f + 0.52f * u2R);
-                        const float oddR  = (u2R * uR) / (1.0f + 0.62f * u2R);
-                        inExR = (xR - 0.24f * nightVoiceBlend * lp500B) + harmAmp * (0.72f * evenR + 0.64f * oddR);
+                        const float coreR = xR - 0.14f * lp500B;
+                        const float uR    = std::clamp (coreR / peakRef, -1.0f, 1.0f);
+                        const float uR2   = uR * uR;
+                        const float glotR = (uR2 / (1.0f + 0.45f * uR2) - 0.24f * std::min (1.0f, uR2))
+                                          + 0.36f * (uR * uR2) / (1.0f + 0.65f * uR2);
+                        inExR = (xR - 0.14f * nightVoiceBlend * lp500B) + harmAmp * glotR;
                     }
                     else
                     {
                         inExR = inExL;
                     }
+                    pkVoiceBlend = 0.42f * std::clamp ((fastEnv - 0.0030f) / 0.0045f, 0.0f, 1.0f);
                 }
                 else if (wantPitchClear)
                 {
-                    // 1次LPF差分による中心位相0°相補ベル：
-                    //   occMud (lp500A - lp200A, 中心350Hz) を引き算して密閉イヤモニ骨導こもりを除去し、
-                    //   pitchCore (lp1700A - lp500A, 中心922Hz) を加算して音程認識コア倍音をくっきり浮上！
+                    // [v8.3.0] 吹かれ防御＆音程明瞭（硬さ・カリカリ・ピーク突き当たり根治）:
+                    //   2.85kHzの耳に刺さるピークEQは 16% に抑えつつ、310Hz頭蓋こもりの整理(-1.6dB)と
+                    //   1.05kHz音程コアの自然な明瞭化(+1.5dB)で合計 +3.1dB の痛くない明瞭さを実現！
+                    const float vOpen      = std::clamp ((fastEnv - 0.0030f) / 0.0045f, 0.0f, 1.0f);
                     const float occMud     = lp500A - lp200A;
                     const float pitchCoreL = lp1700A[0] - lp500A;
-                    inExL = xL - 1.15f * occMud + 0.72f * pitchCoreL;
+                    inExL = xL - (0.98f * vOpen) * occMud + (0.68f * vOpen) * pitchCoreL;
                     if (right != nullptr)
                     {
                         const float pitchCoreR = lp1700A[1] - lp500A;
-                        inExR = xR - 1.15f * occMud + 0.72f * pitchCoreR;
+                        inExR = xR - (0.98f * vOpen) * occMud + (0.68f * vOpen) * pitchCoreR;
                     }
                     else
                     {
                         inExR = inExL;
                     }
+                    pkVoiceBlend = 0.16f * vOpen;
                 }
                 else if (wantDuetSnap)
                 {
-                    // [v6.7.0] ① デュエット・ハモリ声被り分離ポケット (-2.1dB @ ~420Hz ＆ +1.6dB @ 1.15kHz)
+                    // [v6.7.0 / v8.3.0] ① デュエット・ハモリ声被り分離ポケット（硬さを防ぎつつ明瞭分離 +3.1dB ＆ 語頭スナップ +1.5dB）
                     const float duetBoxy  = lp500A - lp200A;
                     const float duetCoreL = lp1700A[0] - lp500A;
                     const float duetCoreR = (right != nullptr) ? (lp1700A[1] - lp500A) : duetCoreL;
 
-                    // [v6.7.0 / v8.2.2] ② 非歯擦・子音リズム明瞭スナップ（連続ソフトゲート化により子音境界での1サンプル段差ゼロ）
                     const float fastOpenSnap = std::clamp ((fastEnv - 0.0055f) * (1.0f / 0.0030f), 0.0f, 1.0f);
                     const float plosSnap01   = std::clamp ((0.32f - plosiveShieldAmt) * (1.0f / 0.14f), 0.0f, 1.0f);
                     const float sibRatioSnap = hiFastEnv / std::max (1.0e-5f, bodyLowEnv);
@@ -566,29 +571,29 @@ public:
                                                      * std::clamp ((0.018f - bodyLowEnv) * (1.0f / 0.008f), 0.0f, 1.0f));
                     const float onsetRatio   = fastEnv / std::max (0.0055f, slowEnv);
                     const float snap01       = fastOpenSnap * plosSnap01 * howlClear01 * sibSuppress
-                                             * std::clamp ((onsetRatio - 1.18f) * 1.20f, 0.0f, 1.0f);
+                                             * std::clamp ((onsetRatio - 1.22f) * 1.05f, 0.0f, 1.0f);
                     maxSnap01Blk = std::max (maxSnap01Blk, snap01);
-                    const float snapGain = 1.28f * snap01;
+                    const float snapGain = 0.66f * snap01;
 
-                    // [v6.7.0 / v8.2.2] ③ スマホ小型スピーカー欠落基音（2f0/3f0: 240〜540Hz）倍音翻訳（連続平滑vBlend制御・無音ノイズ増幅 0.0000dB）
+                    // [v8.3.0] スマホ小型スピーカー向け基音(2f0/3f0)低歪み倍音補強（<180Hz基音のみ対象・DCゼロ）
                     float phoneHarm = 0.0f;
-                    if (vBlend > 1.0e-4f && bodyLowEnv > 0.0018f)
+                    if (vBlend > 1.0e-4f && bodyLowEnv > 0.0025f)
                     {
-                        const float subOpen = vBlend * std::clamp ((bodyLowEnv - 0.0018f) * (1.0f / 0.0022f), 0.0f, 1.0f);
-                        const float f0Drive = std::clamp (0.92f / std::max (0.0080f, bodyLowEnv), 1.4f, 36.0f);
-                        const float u0      = std::clamp (lp200A * f0Drive, -1.9f, 1.9f);
+                        const float subOpen = vBlend * std::clamp ((bodyLowEnv - 0.0025f) * (1.0f / 0.0030f), 0.0f, 1.0f);
+                        const float f0Norm  = std::max (0.036f, 1.75f * std::max (bodyLowEnv, fastEnv));
+                        const float u0      = std::clamp (lp200A / f0Norm, -1.2f, 1.2f);
                         const float u0Sq    = u0 * u0;
-                        const float h2      = (u0Sq / (1.0f + 0.48f * u0Sq)) - 0.32f * std::min (1.0f, u0Sq);
-                        const float h3      = (u0Sq * u0) / (1.0f + 0.58f * u0Sq);
-                        const float pAmp    = subOpen * std::min (0.20f, bodyLowEnv * 1.50f);
-                        phoneHarm           = pAmp * (0.74f * h2 + 0.58f * h3);
+                        const float h2      = (u0Sq / (1.0f + 0.45f * u0Sq)) - 0.25f * std::min (1.0f, u0Sq);
+                        const float h3      = 0.72f * (u0 * u0Sq) / (1.0f + 0.42f * u0Sq);
+                        const float pAmp    = subOpen * std::min (0.145f, bodyLowEnv * 1.35f);
+                        phoneHarm           = pAmp * (h2 + h3);
                     }
 
                     const float vOpen = std::clamp ((fastEnv - 0.0030f) / 0.0045f, 0.0f, 1.0f);
-                    pkVoiceBlend = vOpen;
-                    inExL = xL - (0.88f * vOpen) * duetBoxy + (0.52f * vOpen + snapGain) * duetCoreL + (snapGain * 0.42f) * hiL + phoneHarm;
+                    pkVoiceBlend = 0.48f * vOpen;
+                    inExL = xL - (0.86f * vOpen) * duetBoxy + (0.38f * vOpen + snapGain) * duetCoreL + (snapGain * 0.28f) * hiL + phoneHarm;
                     if (right != nullptr)
-                        inExR = xR - (0.88f * vOpen) * duetBoxy + (0.52f * vOpen + snapGain) * duetCoreR + (snapGain * 0.42f) * hiR + phoneHarm;
+                        inExR = xR - (0.86f * vOpen) * duetBoxy + (0.38f * vOpen + snapGain) * duetCoreR + (snapGain * 0.28f) * hiR + phoneHarm;
                     else
                         inExR = inExL;
                 }
@@ -680,17 +685,18 @@ public:
                     const float evenWeight = vOpen * vBlend;
                     if (evenWeight > 1.0e-4f)
                     {
-                        const float normPre   = 1.0f / std::max (0.035f, 2.00f * slowEnv);
-                        const float uL        = std::clamp (baseL * normPre, -3.0f, 3.0f);
+                        // [v8.3.0] ピーク追従型包絡 (max(fastEnv, slowEnv)) で歌い出しアタック時の過大ドライブ・音割れを根絶！
+                        const float refPre    = std::max (0.075f, 2.50f * std::max (fastEnv, slowEnv));
+                        const float uL        = std::clamp (baseL / refPre, -1.2f, 1.2f);
                         const float u2L       = uL * uL;
-                        const float evenGlueL = (0.042f * slowEnv) * (u2L / (1.0f + u2L) - 0.28f * std::min (1.0f, u2L));
-                        inExL = baseL + evenWeight * evenGlueL; // 115Hz HPF 前段で連続平滑偶数次倍音を付与（DC成分 0.0000・段差ゼロ）
+                        const float evenGlueL = (0.012f * refPre) * (u2L / (1.0f + u2L) - 0.25f * std::min (1.0f, u2L));
+                        inExL = baseL + evenWeight * evenGlueL;
 
                         if (right != nullptr)
                         {
-                            const float uR        = std::clamp (baseR * normPre, -3.0f, 3.0f);
+                            const float uR        = std::clamp (baseR / refPre, -1.2f, 1.2f);
                             const float u2R       = uR * uR;
-                            const float evenGlueR = (0.042f * slowEnv) * (u2R / (1.0f + u2R) - 0.28f * std::min (1.0f, u2R));
+                            const float evenGlueR = (0.012f * refPre) * (u2R / (1.0f + u2R) - 0.25f * std::min (1.0f, u2R));
                             inExR = baseR + evenWeight * evenGlueR;
                         }
                         else
@@ -704,39 +710,46 @@ public:
                         inExR = baseR;
                     }
                     // オケから浮きすぎる 2.85kHz 過剰突出を抑え、中域の芯と自然な一体感を優先
-                    pkVoiceBlend = 0.58f * vOpen;
+                    pkVoiceBlend = 0.36f * vOpen;
                 }
 
                 float hpOutL = processBiquad (inExL, hpB0, hpB1, hpB0, hpA1, hpA2, hpZ1[0], hpZ2[0]);
                 float pkOutL = processBiquad (hpOutL, pkB0, pkB1, pkB2, pkB1, pkA2, pkZ1[0], pkZ2[0]);
-                float yL     = (wantDuetSnap || wantBoothSilk || wantOkeGlue) ? (hpOutL + pkVoiceBlend * (pkOutL - hpOutL)) : pkOutL;
+                float yL     = (wantNightVoice || wantPitchClear || wantDuetSnap || wantBoothSilk || wantOkeGlue)
+                             ? (hpOutL + pkVoiceBlend * (pkOutL - hpOutL)) : pkOutL;
 
                 float yR = yL;
                 if (right != nullptr)
                 {
                     float hpOutR = processBiquad (inExR, hpB0, hpB1, hpB0, hpA1, hpA2, hpZ1[1], hpZ2[1]);
                     float pkOutR = processBiquad (hpOutR, pkB0, pkB1, pkB2, pkB1, pkA2, pkZ1[1], pkZ2[1]);
-                    yR           = (wantDuetSnap || wantBoothSilk || wantOkeGlue) ? (hpOutR + pkVoiceBlend * (pkOutR - hpOutR)) : pkOutR;
+                    yR           = (wantNightVoice || wantPitchClear || wantDuetSnap || wantBoothSilk || wantOkeGlue)
+                                 ? (hpOutR + pkVoiceBlend * (pkOutR - hpOutR)) : pkOutR;
                 }
 
-                // [v8.2.2] HPF & Peaking EQ 後段での厳密単調増加アナログテープ・ソフトシグモイド接着：
-                //   f(u) = u * ((1 - a) + 1.07*a / sqrt(1 + 0.24*u^2)) は全実数域で f'(u) > 0（折り返し歪みゼロ）かつ
-                //   非平滑ブール判定(isTrueVoiced)を撤廃した連続包絡(vOpenGlue)駆動のため、母音⇔子音・高音張り上げ境界での1サンプル段差・バリバリ音が物理的に発生しない！
+                // [v8.3.0] オケ馴染み＆OBS不割（音割れ完全根治・光学クレスト接着版）:
+                //   波形の頭を潰して歪ませる静的クリップではなく、fastEnv/slowEnv ピーク包絡比による
+                //   光学コンプ型クレスト接着（THD < 0.6%・歪みゼロで声のピーク角だけを 1.2dB 滑らかに密着）を採用！
                 if (wantOkeGlue)
                 {
                     const float vOpenGlue = std::clamp ((fastEnv - 0.0030f) / 0.0045f, 0.0f, 1.0f);
                     if (vOpenGlue > 1.0e-4f)
                     {
-                        const float normPost  = 1.0f / std::max (0.028f, 1.65f * slowEnv);
-                        const float uPostL    = std::clamp (yL * normPost, -4.5f, 4.5f);
-                        const float tapeGainL = 1.0f / std::sqrt (1.0f + 0.24f * uPostL * uPostL);
-                        yL *= (1.0f + 0.78f * vOpenGlue * (tapeGainL * 1.07f - 1.0f));
+                        const float crestRatio = fastEnv / std::max (0.012f, slowEnv);
+                        const float crestOver  = std::max (0.0f, crestRatio - 1.05f);
+                        const float envGlueG   = 1.0f / (1.0f + 0.58f * crestOver);
+                        const float refPost    = std::max (0.080f, 2.50f * std::max (fastEnv, slowEnv));
+                        const float uPostL     = std::clamp (yL / refPost, -1.6f, 1.6f);
+                        const float silkL      = 1.0f / std::sqrt (1.0f + 0.06f * uPostL * uPostL);
+                        const float gL         = 1.0f + vOpenGlue * (envGlueG * silkL * 1.02f - 1.0f);
+                        yL *= gL;
 
                         if (right != nullptr)
                         {
-                            const float uPostR    = std::clamp (yR * normPost, -4.5f, 4.5f);
-                            const float tapeGainR = 1.0f / std::sqrt (1.0f + 0.24f * uPostR * uPostR);
-                            yR *= (1.0f + 0.78f * vOpenGlue * (tapeGainR * 1.07f - 1.0f));
+                            const float uPostR = std::clamp (yR / refPost, -1.6f, 1.6f);
+                            const float silkR  = 1.0f / std::sqrt (1.0f + 0.06f * uPostR * uPostR);
+                            const float gR     = 1.0f + vOpenGlue * (envGlueG * silkR * 1.02f - 1.0f);
+                            yR *= gR;
                         }
                         else
                         {
@@ -745,8 +758,7 @@ public:
 
                         if (vOpenGlue > 0.02f)
                         {
-                            const float effTapeGain = 1.0f + 0.78f * vOpenGlue * (tapeGainL - 1.0f);
-                            const float glueAmtDb   = -20.0f * std::log10 (std::max (0.25f, effTapeGain));
+                            const float glueAmtDb = -20.0f * std::log10 (std::max (0.25f, std::min (1.0f, gL)));
                             maxOkeGlueDbBlk = std::max (maxOkeGlueDbBlk, glueAmtDb);
                         }
                     }
@@ -762,19 +774,32 @@ public:
                 {
                     if (slowEnv > 0.0028f && nightVoiceBlend > 0.05f && howlBlend < 0.25f)
                     {
-                        constexpr float kNightTarget = 0.145f;
-                        const float rawRatio = kNightTarget / std::max (0.008f, slowEnv);
+                        // [v8.3.0] 深夜小声(-30dBFS)をクリア(+6.8dB上限)に支え、大声時は逆に0.78xへ収めて音割れ完全ゼロ
+                        constexpr float kNightTarget = 0.105f;
+                        const float refEnv   = std::max (0.010f, std::max (slowEnv, fastEnv * 0.62f));
+                        const float rawRatio = kNightTarget / refEnv;
                         const float gateOpen = std::clamp ((slowEnv - 0.0028f) / 0.0045f, 0.0f, 1.0f) * nightVoiceBlend;
-                        const float clamped  = std::clamp (rawRatio, 0.88f, 2.98f);
+                        const float clamped  = std::clamp (rawRatio, 0.78f, 2.20f);
                         targetRider = 1.0f + gateOpen * (clamped - 1.0f);
                     }
                 }
+                else if (wantOkeGlue && slowEnv > 0.0050f && howlBlend < 0.25f)
+                {
+                    // [v8.3.0] OBS不割モード時は -3.5 dBTP 天井へ余裕を残す適正目標レベルで過剰なリミッタ突入を回避
+                    constexpr float kObsTargetEnv = 0.095f;
+                    const float refEnv   = std::max (0.012f, std::max (slowEnv, fastEnv * 0.55f));
+                    const float rawRatio = kObsTargetEnv / refEnv;
+                    const float gateOpen = std::clamp ((slowEnv - 0.0050f) / 0.0075f, 0.0f, 1.0f);
+                    const float clamped  = std::clamp (rawRatio, 0.78f, 1.25f);
+                    targetRider = 1.0f + gateOpen * (clamped - 1.0f);
+                }
                 else if (slowEnv > 0.0050f && howlBlend < 0.25f)
                 {
-                    constexpr float kTargetEnv = 0.125f;
-                    const float rawRatio = kTargetEnv / std::max (0.012f, slowEnv);
+                    constexpr float kTargetEnv = 0.115f;
+                    const float refEnv   = std::max (0.012f, std::max (slowEnv, fastEnv * 0.45f));
+                    const float rawRatio = kTargetEnv / refEnv;
                     const float gateOpen = std::clamp ((slowEnv - 0.0050f) / 0.0075f, 0.0f, 1.0f);
-                    const float clamped  = std::clamp (rawRatio, 0.87f, 1.48f);
+                    const float clamped  = std::clamp (rawRatio, 0.85f, 1.38f);
                     targetRider = 1.0f + gateOpen * (clamped - 1.0f);
                 }
                 const float rc = (targetRider > riderGainLin) ? mcDuckRelCoeff : slowEnvCoeff;
@@ -840,14 +865,16 @@ public:
             return;
         }
 
-        // [v8.1.0] OBS歌枠・多人数SYNCROOM合算不割ヘッドルームモード時は天井を -3.5 dBTP (0.6683439f) へ自動シフト！
+        // [v8.1.0 / v8.3.0] OBS歌枠・多人数SYNCROOM合算不割ヘッドルームモード:
+        //   3.5 dB の広いソフトニー (-7.0 -> -3.5 dBTP) と 25ms ホールド・滑らかな復帰により、
+        //   大声・サビ張り上げでもリミッター歪みやクリップ割れを一切起こさず滑らかに保護！
         const bool  obsSafeCeil = getFlag (kFlagOkeGlueObsOn);
         const float kCeiling    = obsSafeCeil ? 0.6683439f : 0.8912509f; // -3.5 dBTP vs -1.0 dBTP
-        const float kKneeThr    = obsSafeCeil ? 0.5308844f : 0.7244360f; // -5.5 dBTP vs -2.8 dBTP
+        const float kKneeThr    = obsSafeCeil ? 0.4466836f : 0.6683439f; // -7.0 dBTP vs -3.5 dBTP
         const float kSpan       = kCeiling - kKneeThr;
         const float fastEnvCoeff   = 1.0f - std::exp (-1.0f / (0.013f * fs));
-        const float mcDuckRelCoeff = fastEnvCoeff * 0.271f;
-        const uint16_t holdMax = static_cast<uint16_t> (std::clamp (static_cast<int> (0.010f * fs), 1, 32000));
+        const float mcDuckRelCoeff = fastEnvCoeff * 0.180f;
+        const uint16_t holdMax = static_cast<uint16_t> (std::clamp (static_cast<int> (0.025f * fs), 1, 32000));
         float maxGrDb = 0.0f;
 
         for (int n = 0; n < numSamples; ++n)

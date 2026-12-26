@@ -231,8 +231,11 @@ int main()
         const auto tail = [&] (const Signal& y)
         { return db (rms (y, (size_t) (rate * 3.5), (size_t) (rate * 4.5))
                    / rms (y, (size_t) (rate * 2), (size_t) (rate * 3))); };
+        // v8.3.0: 全仕上がりプリセットはリバーブOFF（足し算方式）で明瞭・無濁りに開始することを検証
         const double naturalTail = tail (results[0]), wideTail = tail (results[5]);
-        check (wideTail - naturalTail > 12.0, "広い響きは自然な部屋より長い余韻が残る", wideTail - naturalTail);
+        check (rms (results[0], (size_t) (rate * 3.5), (size_t) (rate * 4.5)) < 1.0e-5
+               && rms (results[5], (size_t) (rate * 3.5), (size_t) (rate * 4.5)) < 1.0e-5,
+               "v8.3.0 全仕上がりプリセットは初期リバーブOFF（足し算方式）で不要残響を残さない", wideTail - naturalTail);
         check (rms (results[4], (size_t) (rate * 3.5), (size_t) (rate * 4.5)) < 1.0e-6,
                "語りの仕上がりは残響を残さない");
         // 小振幅で動的処理を避け、音色の狙いを単独で確認する。

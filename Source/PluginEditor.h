@@ -3664,7 +3664,8 @@ public:
     void stopRange()    { rangeChecking = false; repaint(); }
     bool isRangeChecking() const { return rangeChecking; }
     juce::String rangeResultText() const;
-    void setLiteMode (bool lite) { if (! detachedFromProc) startTimerHz (lite ? 8 : 15); }
+    // v8.3.0: 軽量化モードでもチューナー針と音量バーは 30Hz (通常45Hz) で滑らかに応答させる（8Hz固まり解消）
+    void setLiteMode (bool lite) { if (! detachedFromProc) startTimerHz (lite ? 30 : 45); }
 
 };
 
@@ -6288,6 +6289,7 @@ public:
     void showVividToast (const juce::String& msg, juce::Colour col = juce::Colour (0xfff97316));
     void triggerVividRipple (juce::Point<int> pt, juce::Colour col = juce::Colour (0xff38bdf8));
     void openLegacyVersionPopup (juce::Rectangle<int> anchorScreenBounds);
+    void openGamepadMapPopupForTest() { openGamepadMapPopup ({ 600, 720, 120, 32 }); }
     void openSizePopupForTest() { if (sizePopBtn.onClick) sizePopBtn.onClick(); }
     void clearVividToastForTest() noexcept { vividToastStartMs = 0; }
     void openCheckupPopupForTest() { if (checkupButton.onClick) checkupButton.onClick(); }
@@ -6698,6 +6700,10 @@ private:
     // ---- v1.4.0: right-column tabs (EQ | Effects) + v5.9.0 quick singing assist + v7.0.0 guaranteed Mute / Lite / 10-Language ----
     juce::TextButton tabEqButton { "EQ" }, tabFxButton;
     juce::TextButton singSkillBtn, quickPitchBtn, detailMicSafuBtn, detailMonMuteBtn;
+    void openGamepadMapPopup (juce::Rectangle<int> anchorScreenBounds);
+    void executeGamepadAction (int actionId, bool pressed, bool wasPressed);
+    juce::Rectangle<int> vividGamepadMapRect;
+    juce::TextButton padMapButton;
     juce::TextButton detailMuteBtn, detailLiteBtn, globalLangBtn;
     int  hoveredRailModule { -1 };
     bool lastObservedEco   { false };

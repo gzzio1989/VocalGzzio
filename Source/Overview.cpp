@@ -71,7 +71,8 @@ void VocalGzzioContent::setLiteMode (bool on)
     lastObservedEco = on;
     eqGraph.setLiteMode (liteMode);
     tuner.setLiteMode (liteMode);
-    startTimerHz (liteMode ? 8 : 15);
+    // v8.3.0: 軽量化モードでも入出力バー・チューナーを滑らかに描画するため 30Hz (通常45Hz) を維持（重FFTや全画面演出のみ省負荷化）
+    startTimerHz (liteMode ? 30 : 45);
     applyThemeToKnobs();
     detailLiteBtn.setToggleState (liteMode, juce::dontSendNotification);
     detailLiteBtn.setButtonText (liteMode ? language->T ("⚡軽量:ON", "⚡LITE:ON") : language->T ("⚡軽量", "⚡LITE"));
@@ -338,23 +339,24 @@ void VocalGzzioContent::applyArgonVoiceTarget (int idx)
         const char* hintJa;
         const char* hintEn;
     };
+    // v8.3.0: 全声質ターゲットでリバーブ(0%)・立体ハロー(0%)の勝手な強制適用を廃止（足し算方式・声の質感のみを自然に調整）
     static const Target kTargets[4] = {
         // 0: ★ VELVET 歌枠 (王道ベルベットボーカル)
-        { 0.44f, 0.42f, 64.0f, 58.0f, 58.0f, 46.0f, 45.0f, 2.2f, 24.0f, 16.0f, 38.0f,
-          "【歌枠】声の厚みと芯を足す設定です。明るさ・圧縮・リバーブも合わせて変わります。原音と比べ、濁りやサ行が目立つ場合は量を下げてください。",
-          "[VELVET VOCAL] Adds vocal warmth and focus with coordinated tone, compression and reverb. Compare with the original and reduce the effects if mud or sibilance stands out." },
+        { 0.44f, 0.42f, 36.0f, 34.0f, 32.0f, 0.0f, 28.0f, 1.4f, 12.0f, 0.0f, 34.0f,
+          "【歌枠】声の厚みと芯を自然に整える設定です（リバーブOFF・お好みで空間を足せます）。",
+          "[VELVET VOCAL] Adds natural vocal warmth and focus (reverb OFF — add space cleanly to taste)." },
         // 1: ♥ ASMR ささやき (超近接・耳元ブレス)
-        { 0.28f, 0.14f, 76.0f, 44.0f, 72.0f, 18.0f, 58.0f, 1.4f, 28.0f, 5.0f, 20.0f,
-          "【ささやき】残響を抑え、声の厚みと息の明るさを足す設定です。背景ノイズが目立つ場合は空気感を下げ、ノイズ除去は別に調整してください。",
-          "[WHISPER ASMR] Uses less reverb with added body and breath detail. Reduce air if background hiss becomes prominent; noise reduction remains a separate adjustment." },
+        { 0.28f, 0.14f, 44.0f, 26.0f, 40.0f, 0.0f, 34.0f, 0.8f, 14.0f, 0.0f, 20.0f,
+          "【ささやき】リバーブOFFで声の温かみと息の明瞭さを自然に引き出します。",
+          "[WHISPER ASMR] Dry, close-up warmth and clean breath detail with zero forced reverb." },
         // 2: ✦ CRYSTAL ポップス (高抜け・ボカロ/POPS)
-        { 0.80f, 0.34f, 38.0f, 78.0f, 86.0f, 42.0f, 52.0f, 3.6f, 14.0f, 14.0f, 34.0f,
-          "【ポップス】声の芯と高音の明るさを強め、伴奏から聞き取りやすくする設定です。硬く感じたら声芯や空気感を下げてください。",
-          "[CRYSTAL POP] Emphasizes vocal focus and high-frequency air to stand out in accompaniment. Reduce Focus or Air if the voice sounds hard." },
-        // 3: ◆ HALO バラード (3D立体ハロー空間)
-        { 0.54f, 0.84f, 60.0f, 52.0f, 66.0f, 86.0f, 42.0f, 2.0f, 22.0f, 26.0f, 56.0f,
-          "【バラード】左右の広がりとリバーブを多めにした設定です。ステレオで聴き比べ、言葉がぼやける場合は立体や残響を下げてください。",
-          "[HALO BALLAD] Adds stereo width and more reverb. Compare in stereo and reduce Halo or reverb if words become unclear." }
+        { 0.80f, 0.34f, 22.0f, 46.0f, 48.0f, 0.0f, 32.0f, 2.2f, 8.0f, 0.0f, 32.0f,
+          "【ポップス】声の芯と抜けをクリアに引き出し、伴奏から聞き取りやすくします（リバーブOFF）。",
+          "[CRYSTAL POP] Clean vocal focus and presence to stand out clearly in the mix (reverb OFF)." },
+        // 3: ◆ HALO バラード (透明クリア・バラード)
+        { 0.54f, 0.84f, 34.0f, 30.0f, 38.0f, 0.0f, 26.0f, 1.2f, 10.0f, 0.0f, 48.0f,
+          "【バラード】耳あたりの硬さを抑えて伸びやかに整えます。リバーブはお好みで足してください。",
+          "[CLEAR BALLAD] Smooth, expressive vocal tone for ballads. Add reverb cleanly to taste." }
     };
 
     const auto& t = kTargets[idx];
@@ -374,11 +376,12 @@ void VocalGzzioContent::applyArgonVoiceTarget (int idx)
     setParam ("argon_velvet", t.velvet);
     setParam ("argon_focus",  t.focus);
     setParam ("argon_silk",   t.silk);
-    setParam ("argon_halo",   t.halo);
+    setParam ("argon_halo",   0.0f);
     setParam ("comp2",        t.comp2);
     setParam ("presence",     t.pres);
     setParam ("drive",        t.drive);
-    setParam ("revmix",       t.revmix);
+    setParam ("revon",        0.0f);
+    setParam ("revmix",       0.0f);
     setParam ("revsize",      t.revsize);
     overviewHint = language->T (t.hintJa, t.hintEn);
     repaint();
@@ -1400,12 +1403,7 @@ void VocalGzzioContent::initialiseOverview()
         });
         finishPresetIndex = index;
         processor.setUiStateProperty ("finish_preset", index);
-        if (! gz::isTestDataIsolated())
-        {
-            const bool isSpeech = (index == 4);
-            const int polish = (index == 2 || index == 5) ? 2 : (isSpeech ? 0 : 1);
-            processor.applySingingSkillSuite (! isSpeech, polish, ! isSpeech && index != 0);
-        }
+        // v8.3.0: プリセット切替で勝手に「歌うま補正」や「語尾ビブラート」をONにしない（足し算方式）
         syncArgonOrbFromParams();
         syncQuickAssistButtons();
         overviewHint = juce::String::fromUTF8 (language->english ? gzzio::kFinishPresets[index].descEn : gzzio::kFinishPresets[index].desc);
@@ -7796,6 +7794,7 @@ void VocalGzzioContent::resizedVividHeroOverview()
         vividL1BtnRect            = { 280,  720, 74,  54 };
         vividCarouselCardRects[0] = { 364,  710, 206, 74 };
         vividCarouselCardRects[1] = { 582,  700, 418, 94 };
+        vividGamepadMapRect       = { 862,  706, 130, 24 };
         vividCarouselCardRects[2] = { 1012, 710, 206, 74 };
         vividR1BtnRect            = { 1228, 720, 74,  54 };
 
@@ -7878,7 +7877,6 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
             bg.setColour (isYuruNight ? juce::Colour (0xff4c466e) : juce::Colour (0xffe5b8a8));
             bg.drawRoundedRectangle (chassis.reduced (0.6f), 18.0f, 1.5f);
 
-            // v8.0.0: 右下カードと重なっていた旧 drawJuiceServer 呼び出しを廃止し、整然とした4区画ヘッダードックへ統一
             vg_vivid::drawPastelRecessedDock (bg, { 220.0f,  15.0f, 134.0f, 36.0f }, isYuruNight, 10.0f);
             vg_vivid::drawPastelRecessedDock (bg, { 358.0f,  15.0f, 344.0f, 36.0f }, isYuruNight, 10.0f);
             vg_vivid::drawPastelRecessedDock (bg, { 828.0f,  15.0f, 273.0f, 36.0f }, isYuruNight, 10.0f);
@@ -8791,7 +8789,10 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
         sp.spaceNorm    = spaceNorm;
         sp.liveIn01     = juce::jlimit (0.0f, 1.0f, (inDb + 54.0f) / 48.0f);
         sp.liveOut01    = liveLevel01;
-        sp.detectedHz   = processor.getAutoTuneHz();
+        // v8.3.0: 音程補正OFFでも軽量化モードでもライブF0を継続取得し、音響ステージ＆チューナーが固まらないようにする
+        processor.requestVocalTunerF0();
+        const float liveAtHz = processor.getAutoTuneHz();
+        sp.detectedHz   = (liveAtHz > 0.0f) ? liveAtHz : processor.getSharedVocalF0Hz();
         sp.pitchCorrSt  = processor.getAutoTuneCorrection();
         sp.lufsShort    = processor.getCarbonShortTermLufs();
         sp.truePeakDb   = processor.getCarbonTruePeakDbtp();
@@ -8853,11 +8854,11 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
     const juce::Colour k2Start = isCud ? juce::Colour (0xffe69f00) : juce::Colour (0xff0284c7);
     const juce::Colour k2End   = isCud ? juce::Colour (0xfff0e442) : (isYuruDay ? Palette::salmon : juce::Colour (0xff00d8ff));
 
-    // ---- Module 01: クリーン ----
+    // ---- Module 01: クリーン（ゆるふわ時は人気の縦型フルーツジュース・グラススライダー復活！） ----
     if (pastelMode > 0)
-        vg_vivid::drawPastelJuiceKnob (g, { 173.0f, knobCy }, knobR, cleanNorm,
-                                       juce::Colour (0xff52d69c), Palette::green,
-                                       false, "0%", "50%", "100%", isYuruNight);
+        vg_vivid::drawPastelVerticalJuiceGlass (g, { 164.0f, knobCy + 4.0f }, knobR, cleanNorm,
+                                                juce::Colour (0xff52d69c), Palette::green,
+                                                false, "0%", "50%", "100%", isYuruNight);
     else
         vg_vivid::drawPrecisionStudioKnob (g, { 173.0f, knobCy }, knobR, cleanNorm,
                                            k1Start, k1End,
@@ -8884,11 +8885,11 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
     drawCrispText (language->T ("環境ノイズ浄化", "Room Noise Cut"),
                    { 152, oledY, 146, 40 }, 15.0f, juce::Colour (0xffdbe4f0), true, juce::Justification::centredRight);
 
-    // ---- Module 02: 声の抜け ----
+    // ---- Module 02: 声の抜け（ゆるふわ時は縦型ストロベリージュース・グラス！） ----
     if (pastelMode > 0)
-        vg_vivid::drawPastelJuiceKnob (g, { 475.0f, knobCy }, knobR, presNorm,
-                                       juce::Colour (0xfff983a3), Palette::salmon,
-                                       true, "-6dB", "0dB", "+9dB", isYuruNight);
+        vg_vivid::drawPastelVerticalJuiceGlass (g, { 466.0f, knobCy + 4.0f }, knobR, presNorm,
+                                                juce::Colour (0xfff983a3), Palette::salmon,
+                                                true, "-6dB", "0dB", "+9dB", isYuruNight);
     else
         vg_vivid::drawPrecisionStudioKnob (g, { 475.0f, knobCy }, knobR, presNorm,
                                            k2Start, k2End,
@@ -8915,11 +8916,11 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
                        { 822, oledY, 82, 40 }, 15.2f, isCud ? juce::Colour (0xffe69f00) : juce::Colour (0xffff9f43), true, juce::Justification::centredRight);
     }
 
-    // ---- Module 04: ひろがり ----
+    // ---- Module 04: ひろがり（ゆるふわ時は縦型ブルーベリージュース・グラス！） ----
     if (pastelMode > 0)
-        vg_vivid::drawPastelJuiceKnob (g, { 1079.0f, knobCy }, knobR, spaceNorm,
-                                       juce::Colour (0xffb794f4), Palette::blue,
-                                       false, "0%", "30%", "65%", isYuruNight);
+        vg_vivid::drawPastelVerticalJuiceGlass (g, { 1070.0f, knobCy + 4.0f }, knobR, spaceNorm,
+                                                juce::Colour (0xffb794f4), Palette::blue,
+                                                false, "0%", "30%", "65%", isYuruNight);
     else
         vg_vivid::drawSpatialRadarKnob (g, { 1079.0f, knobCy }, knobR, spaceNorm, accessMode);
     {
@@ -9064,6 +9065,18 @@ void VocalGzzioContent::paintVividHeroOverview (juce::Graphics& dstG)
             g.fillEllipse (fxTag.getX() + 6.0f, fxTag.getCentreY() - 3.0f, 6.0f, 6.0f);
             drawCrispText (language->T ("ライブ表現", "LIVE FX"), fxTag.toNearestInt().withTrimmedLeft (14), 12.0f,
                            isYuruDay ? Palette::salmon : juce::Colour (0xffffea80), true, juce::Justification::centredLeft);
+
+            // v8.3.0: ゲームパッドのボタン割当カスタマイズ画面を1クリックで開く専用ピル
+            if (! vividGamepadMapRect.isEmpty())
+            {
+                const auto gmf = vividGamepadMapRect.toFloat();
+                g.setColour ((isYuruDay ? Palette::blue : juce::Colour (0xff38bdf8)).withAlpha (0.20f));
+                g.fillRoundedRectangle (gmf, 5.5f);
+                g.setColour ((isYuruDay ? Palette::blue : juce::Colour (0xff38bdf8)).withAlpha (0.85f));
+                g.drawRoundedRectangle (gmf.reduced (0.5f), 5.5f, 1.1f);
+                drawCrispText (language->T ("ボタン割当編集", "Pad Map"), vividGamepadMapRect, 12.6f,
+                               isYuruDay ? Palette::blue : juce::Colour (0xff7dd3fc), true, juce::Justification::centred);
+            }
 
             juce::String heroTop = language->T (mainTitleJa[slot], mainTitleEn[slot]);
             if (slot == 1 && processor.getPadWahAmount() > 0.02f)
@@ -9706,6 +9719,13 @@ bool VocalGzzioContent::handleVividHeroMouseDown (juce::Point<int> pt)
         }
     }
 
+    if (! vividGamepadMapRect.isEmpty() && vividGamepadMapRect.expanded (3, 3).contains (pt))
+    {
+        triggerVividRipple (pt, juce::Colour (0xff38bdf8));
+        openGamepadMapPopup (localAreaToGlobal (vividGamepadMapRect));
+        return true;
+    }
+
     if (! vividL2ArcRect.isEmpty() && vividL2ArcRect.contains (pt))
     {
         triggerVividRipple (pt, juce::Colour (0xff00d8ff));
@@ -9757,8 +9777,16 @@ bool VocalGzzioContent::handleVividHeroMouseDown (juce::Point<int> pt)
         {
             vividDragging = c;
             vividDragStartPt = pt;
-            if (c == 0)      vividDragStartVal = processor.apvts.getRawParameterValue ("denoise")->load() / 100.0f;
-            else if (c == 1) vividDragStartVal = (processor.apvts.getRawParameterValue ("presence")->load() + 6.0f) / 15.0f;
+            if (c == 0)
+            {
+                vividDragStartVal = processor.apvts.getRawParameterValue ("denoise")->load() / 100.0f;
+                if (themeMode == 1 || themeMode == 8) handleVividHeroMouseDrag (pt);
+            }
+            else if (c == 1)
+            {
+                vividDragStartVal = (processor.apvts.getRawParameterValue ("presence")->load() + 6.0f) / 15.0f;
+                if (themeMode == 1 || themeMode == 8) handleVividHeroMouseDrag (pt);
+            }
             else if (c == 2)
             {
                 vividDragStartVal = vividCoolWarmPos;
@@ -9767,7 +9795,7 @@ bool VocalGzzioContent::handleVividHeroMouseDown (juce::Point<int> pt)
             else if (c == 3)
             {
                 vividDragStartVal = juce::jlimit (0.0f, 1.0f, processor.apvts.getRawParameterValue ("revmix")->load() / 65.0f);
-                if (themeMode == 2) handleVividHeroMouseDrag (pt);
+                if (themeMode == 2 || themeMode == 1 || themeMode == 8) handleVividHeroMouseDrag (pt);
             }
             else if (c == 4)
             {
@@ -9792,15 +9820,28 @@ void VocalGzzioContent::handleVividHeroMouseDrag (juce::Point<int> pt)
 
     const float dyNorm = (float) (vividDragStartPt.y - pt.y) / 180.0f;
 
-    if (vividDragging == 0) // クリーン（denoise 0..100%）
+    const bool isYuruDirectGlass = ((themeMode == 1 || themeMode == 8) && accessMode == 0);
+    auto yuruGlassNorm = [&] (int ctrlIdx) noexcept
     {
-        const float n = juce::jlimit (0.0f, 1.0f, vividDragStartVal + dyNorm);
+        const auto hr = vividControlHitRects[(size_t) ctrlIdx];
+        const float topY = (float) hr.getY() + 26.0f;
+        const float hBar = juce::jmax (60.0f, (float) hr.getHeight() - 52.0f);
+        return juce::jlimit (0.0f, 1.0f, 1.0f - ((float) pt.y - topY) / hBar);
+    };
+
+    if (vividDragging == 0) // クリーン（denoise 0..100%、ゆるふわ縦型グラスは高さへ直接追従！）
+    {
+        const float n = (isYuruDirectGlass && vividControlHitRects[0].contains (vividDragStartPt))
+                        ? yuruGlassNorm (0)
+                        : juce::jlimit (0.0f, 1.0f, vividDragStartVal + dyNorm);
         if (n > 0.01f) { setParamReal ("mod_souji", 1.0f); setParamReal ("dn_on", 1.0f); }
         setParamReal ("denoise", n * 100.0f);
     }
     else if (vividDragging == 1) // 声の抜け（presence -6..+9 dB + argon_focus 連動）
     {
-        const float n = juce::jlimit (0.0f, 1.0f, vividDragStartVal + dyNorm);
+        const float n = (isYuruDirectGlass && vividControlHitRects[1].contains (vividDragStartPt))
+                        ? yuruGlassNorm (1)
+                        : juce::jlimit (0.0f, 1.0f, vividDragStartVal + dyNorm);
         setParamReal ("mod_neiro", 1.0f);
         setParamReal ("presence", -6.0f + n * 15.0f);
         setParamReal ("argon_focus", 20.0f + n * 68.0f);
@@ -9825,16 +9866,19 @@ void VocalGzzioContent::handleVividHeroMouseDrag (juce::Point<int> pt)
         setParamReal ("argon_silk",   84.0f - n * 52.0f);
         setParamReal ("argon_velvet", 22.0f + n * 66.0f);
     }
-    else if (vividDragging == 3) // ひろがり（Vivid時は上下ドラッグ、四季パノラマ時は水平スライダー追従）
+    else if (vividDragging == 3) // ひろがり（ゆるふわ時は縦型グラス直接追従、四季時は水平、通常時は上下ドラッグ）
     {
         float n = 0.0f;
         if (themeMode == 2)
             n = juce::jlimit (0.0f, 1.0f, (float) (pt.x - 716) / 622.0f);
+        else if (isYuruDirectGlass && vividControlHitRects[3].contains (vividDragStartPt))
+            n = yuruGlassNorm (3);
         else
             n = juce::jlimit (0.0f, 1.0f, vividDragStartVal + dyNorm);
         if (n > 0.01f) { setParamReal ("mod_hirogari", 1.0f); setParamReal ("revon", 1.0f); }
+        else           { setParamReal ("revon", 0.0f); }
         setParamReal ("revmix", n * 65.0f);
-        setParamReal ("argon_halo", n * 82.0f);
+        setParamReal ("argon_halo", 0.0f);
     }
     else if (vividDragging == 4) // 声の大きさ（0..160%〜200%、右端100mmフェーダー直接クリック＆ドラッグ対応）
     {

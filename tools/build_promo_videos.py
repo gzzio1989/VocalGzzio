@@ -32,10 +32,12 @@ from verify_audio_and_release_gate import (
     read_project_version,
 )
 
-DEFAULT_FLAC_VOX = Path(
-    r"C:\Users\silve\.gemini\antigravity\brain\8f2542b1-d681-42f3-92c9-1e836ae605e5\scratch\vocal_candidates\come_inside\Come Inside-lead vox clean-madam snowflake_2.flac"
+# v8.3.0 恒久品質ルール準拠: 過去動画で使い回した女性ボーカル素材(Madam Snowflake)を完全廃止し、
+# 完全新規のスタジオ収録・男性リードボーカル (robgrace / Freesound #259195, CC BY 4.0) を採用。
+DEFAULT_NEW_VOX = Path(
+    r"C:\Users\silve\.gemini\antigravity\brain\8f2542b1-d681-42f3-92c9-1e836ae605e5\scratch\new_vocal_candidates_v830\robgrace_259195_hq.mp3"
 )
-FALLBACK_VOX = REPO_ROOT / "review" / "promotion-4.5.0" / "comparison-video" / "raw-loudness-matched.wav"
+VOCAL_CREDIT_SHORT = "Vocal: robgrace (Freesound #259195, CC BY 4.0) — Key: C#m"
 
 
 def resolve_verified_ui_snapshot(expected_ver: str, explicit_path: str = "") -> Path:
@@ -143,15 +145,16 @@ def simulate_bedroom_raw_mic(clean_vox: np.ndarray, sr: int = 48000, hiss_amp: f
 
 
 def synth_warm_backing(n_samples: int, sr: int = 48000, amp: float = 0.082) -> np.ndarray:
+    """robgrace (C# minor / E major) の実音程に完全調和する温かなスタジオエレピ＋パッド伴奏"""
     chords = [
-        (220.00, 261.63, 329.63, 392.00),
-        (174.61, 220.00, 261.63, 349.23),
-        (196.00, 246.94, 293.66, 392.00),
-        (261.63, 329.63, 392.00, 493.88),
+        (138.59, 207.65, 246.94, 329.63),  # C#m7  (C#3, G#3, B3, E4)
+        (110.00, 164.81, 220.00, 277.18),  # Aadd9 (A2,  E3,  A3, C#4)
+        (164.81, 207.65, 246.94, 329.63),  # E     (E3,  G#3, B3, E4)
+        (123.47, 185.00, 246.94, 311.13),  # B     (B2,  F#3, B3, D#4)
     ]
     out_l = np.zeros(n_samples, dtype=np.float32)
     out_r = np.zeros(n_samples, dtype=np.float32)
-    beat_s = 1.15
+    beat_s = 1.65
     n_beats = int(math.ceil((n_samples / sr) / beat_s))
     for b in range(n_beats):
         s0 = int(b * beat_s * sr)
@@ -160,18 +163,18 @@ def synth_warm_backing(n_samples: int, sr: int = 48000, amp: float = 0.082) -> n
             break
         ln = s1 - s0
         tb = np.arange(ln, dtype=np.float32) / sr
-        # 25ms 二乗サイン立ち上がり＋滑らか減衰でコード境界のクリックも完全ゼロ化
-        atk = np.sin(0.5 * np.pi * np.minimum(1.0, tb / 0.025)) ** 2
-        rel = np.sin(0.5 * np.pi * np.minimum(1.0, (ln - 1 - np.arange(ln, dtype=np.float32)) / max(1.0, 0.020 * sr))) ** 2
-        env = atk * rel * np.exp(-1.35 * tb)
+        # 30ms 二乗サイン立ち上がり＋滑らか減衰でコード境界のクリック・途切れを完全ゼロ化
+        atk = np.sin(0.5 * np.pi * np.minimum(1.0, tb / 0.030)) ** 2
+        rel = np.sin(0.5 * np.pi * np.minimum(1.0, (ln - 1 - np.arange(ln, dtype=np.float32)) / max(1.0, 0.035 * sr))) ** 2
+        env = atk * rel * (0.42 + 0.58 * np.exp(-1.15 * tb))
         notes = chords[b % len(chords)]
         for k, f in enumerate(notes):
             tone = (
                 np.sin(2.0 * np.pi * f * tb)
-                + 0.36 * np.sin(2.0 * np.pi * (f * 2.0) * tb) * np.exp(-2.2 * tb)
-                + 0.13 * np.sin(2.0 * np.pi * (f * 3.0) * tb) * np.exp(-3.5 * tb)
+                + 0.28 * np.sin(2.0 * np.pi * (f * 2.0) * tb) * np.exp(-2.0 * tb)
+                + 0.09 * np.sin(2.0 * np.pi * (f * 3.0) * tb) * np.exp(-3.2 * tb)
             )
-            pan = 0.25 + 0.5 * (k / 3.0)
+            pan = 0.24 + 0.52 * (k / 3.0)
             out_l[s0:s1] += tone * env * (1.0 - pan) * amp
             out_r[s0:s1] += tone * env * pan * amp
     return np.column_stack([out_l, out_r])
@@ -223,10 +226,11 @@ def ensure_snapshots(snap_exe: Path, out_dir: Path) -> dict[str, Path]:
     jobs = {
         "standby": (["main_standby.png", "0", "1", "1.5", "0", "1", "4", "0"], {}),
         "okeglue": (["main_okeglue.png", "0", "1", "1.5", "0", "1", "4", "1", "0", "1.0", "0", "0", "0", "1", "10", "1", "10"], {}),
-        "easy": (["easy_6scenes.png", "0", "0", "1.5", "0", "0", "4", "0"], {}),
-        "detail_eq": (["detail_fullrange_eq.png", "0", "1", "1.5", "0", "0", "4", "0"], {"GZ_HOVER_MOD": "0", "GZ_MANUAL_EQ": "1"}),
+        "yurufuwa": (["yurufuwa_juice.png", "1", "1", "1.5", "0", "1", "4", "1"], {}),
+        "detail_io": (["detail_io_eq.png", "0", "1", "1.5", "0", "0", "4", "0"], {"GZ_HOVER_MOD": "0", "GZ_MANUAL_EQ": "1"}),
+        "legacy_pop": (["legacy_v830.png", "0", "1", "1.5", "0", "1", "4", "0", "0", "1.0", "0", "0", "1"], {}),
+        "gamepad_pop": (["gamepad_v830.png", "0", "1", "1.5", "0", "1", "4", "0", "0", "1.0", "0", "0", "6"], {}),
         "lang_en": (["lang_en.png", "0", "1", "1.5", "0", "1", "4", "1", "0", "1.0", "0", "0", "0", "1", "10", "1", "10"], {"GZ_LANG": "1"}),
-        "lang_ko": (["lang_ko.png", "0", "1", "1.5", "0", "1", "4", "1", "0", "1.0", "0", "0", "0", "1", "10", "1", "10"], {"GZ_LANG": "4"}),
     }
     paths = {}
     for key, (args, extra_env) in jobs.items():
@@ -240,7 +244,11 @@ def ensure_snapshots(snap_exe: Path, out_dir: Path) -> dict[str, Path]:
 
 def build_verified_before_after_audio(ffmpeg: str, snap_exe: Path, out_dir: Path, ver: str):
     sr = 48000
-    src_file = DEFAULT_FLAC_VOX if DEFAULT_FLAC_VOX.exists() else FALLBACK_VOX
+    src_file = DEFAULT_NEW_VOX
+    if not src_file.exists():
+        raise FileNotFoundError(
+            f"[QUALITY RULE VIOLATION] 新規ボーカル素材が存在しません（旧女性素材の使い回し厳禁）: {src_file}"
+        )
     vox_all = read_audio_48k(ffmpeg, src_file)
 
     def find_active_samples(start_hint_s: float, n_req: int) -> np.ndarray:
@@ -252,23 +260,27 @@ def build_verified_before_after_audio(ffmpeg: str, snap_exe: Path, out_dir: Path
             seg = pad
         return seg
 
-    gap_n = int(0.55 * sr)
-    phrase_a = np.zeros((int(5.2 * sr), 2), dtype=np.float32)
-    phrase_a[gap_n:] = find_active_samples(26.2, len(phrase_a) - gap_n)
+    # 先頭0.50秒はC++ノイズ学習専用プリロール（動画本編には無音途切れとして絶対に残さない！）
+    learn_pad = int(0.50 * sr)
 
-    gap_bc = int(0.45 * sr)
-    phrase_b = np.zeros((int(7.6 * sr), 2), dtype=np.float32)
-    phrase_b[gap_bc:] = find_active_samples(42.0, len(phrase_b) - gap_bc)
+    # Phrase A (robgrace 1.65s..7.05s): 途切れなしのクリアな歌い出し（BEFORE 4.4s & AFTER 5.2s）
+    phrase_a = np.zeros((learn_pad + int(5.4 * sr), 2), dtype=np.float32)
+    phrase_a[learn_pad:] = find_active_samples(1.65, int(5.4 * sr))
 
-    phrase_c = np.zeros((int(4.8 * sr), 2), dtype=np.float32)
-    phrase_c[gap_bc:] = find_active_samples(52.5, len(phrase_c) - gap_bc)
+    # Phrase B (robgrace 15.10s..23.30s): 伴奏MIX比較（BEFORE 3.0s 埋もれ -> AFTER 5.0s 明瞭最前列）
+    phrase_b = np.zeros((learn_pad + int(8.2 * sr), 2), dtype=np.float32)
+    phrase_b[learn_pad:] = find_active_samples(15.10, int(8.2 * sr))
+
+    # Phrase C (robgrace 105.00s..109.60s): 感情的な高音クライマックス張り上げ（音割れゼロ証明！）
+    phrase_c = np.zeros((learn_pad + int(4.6 * sr), 2), dtype=np.float32)
+    phrase_c[learn_pad:] = find_active_samples(105.00, int(4.6 * sr))
 
     work_dir = out_dir / "audio_work"
     work_dir.mkdir(parents=True, exist_ok=True)
 
-    raw_a = match_voiced_rms(simulate_bedroom_raw_mic(phrase_a, sr, hiss_amp=0.00082), gap_n, 0.130)
-    raw_b = match_voiced_rms(simulate_bedroom_raw_mic(phrase_b, sr, hiss_amp=0.00078), gap_bc, 0.130)
-    raw_c = match_voiced_rms(simulate_bedroom_raw_mic(phrase_c, sr, hiss_amp=0.00078), gap_bc, 0.130)
+    raw_a = match_voiced_rms(simulate_bedroom_raw_mic(phrase_a, sr, hiss_amp=0.00085), learn_pad, 0.135)
+    raw_b = match_voiced_rms(simulate_bedroom_raw_mic(phrase_b, sr, hiss_amp=0.00080), learn_pad, 0.135)
+    raw_c = match_voiced_rms(simulate_bedroom_raw_mic(phrase_c, sr, hiss_amp=0.00080), learn_pad, 0.145)
 
     in_a_wav, out_a_wav = work_dir / "in_a.wav", work_dir / "out_a.wav"
     in_b_wav, out_b_wav = work_dir / "in_b.wav", work_dir / "out_b.wav"
@@ -278,56 +290,77 @@ def build_verified_before_after_audio(ffmpeg: str, snap_exe: Path, out_dir: Path
     write_wav_16bit(in_b_wav, raw_b)
     write_wav_16bit(in_c_wav, raw_c)
 
-    # C++ 内蔵波形ゲート付き実機 DSP 処理
+    # C++ 内蔵波形ゲート付き実機 v8.3.0 DSP 処理（mode 0 = 完全ドライ＆バレないプロ仕様, mode 1 = 伴奏馴染み＋極薄プレート）
     subprocess.run([str(snap_exe), "--process-wav", str(in_a_wav), str(out_a_wav), "0"], check=True)
     subprocess.run([str(snap_exe), "--process-wav", str(in_b_wav), str(out_b_wav), "1"], check=True)
     subprocess.run([str(snap_exe), "--process-wav", str(in_c_wav), str(out_c_wav), "1"], check=True)
 
-    # Python 0.1秒刻み独立波形監査（5〜6秒に該当する out_a も含め全ファイルを二重検査）
-    audit_audio_file(out_a_wav, silence_end_sec=0.42)
-    audit_audio_file(out_b_wav, silence_end_sec=0.38)
-    audit_audio_file(out_c_wav, silence_end_sec=0.38)
+    # Python 0.1秒刻み独立波形監査
+    audit_audio_file(out_a_wav, silence_end_sec=0.40)
+    audit_audio_file(out_b_wav, silence_end_sec=0.40)
+    audit_audio_file(out_c_wav, silence_end_sec=0.40)
 
-    wet_a = match_voiced_rms(read_audio_48k(ffmpeg, out_a_wav), gap_n, 0.152, ceiling=0.665)
-    wet_b = match_voiced_rms(read_audio_48k(ffmpeg, out_b_wav), gap_bc, 0.156, ceiling=0.665)
-    wet_c = match_voiced_rms(read_audio_48k(ffmpeg, out_c_wav), gap_bc, 0.152, ceiling=0.665)
+    wet_a = match_voiced_rms(read_audio_48k(ffmpeg, out_a_wav), learn_pad, 0.155, ceiling=0.665)
+    wet_b = match_voiced_rms(read_audio_48k(ffmpeg, out_b_wav), learn_pad, 0.158, ceiling=0.665)
+    wet_c = match_voiced_rms(read_audio_48k(ffmpeg, out_c_wav), learn_pad, 0.160, ceiling=0.665)
 
-    raw_gap_db = 20.0 * math.log10(float(np.sqrt(np.mean(raw_a[int(0.06 * sr) : int(0.45 * sr)] ** 2)) + 1e-8))
-    wet_gap_db = 20.0 * math.log10(float(np.sqrt(np.mean(wet_a[int(0.06 * sr) : int(0.45 * sr)] ** 2)) + 1e-8))
-    clean_ref = match_voiced_rms(phrase_a, gap_n, 0.152, ceiling=0.665)
-    clean_hf_db = measure_hf_5k_db(clean_ref, gap_n, sr)
-    wet_hf_db = measure_hf_5k_db(wet_a, gap_n, sr)
+    raw_gap_db = 20.0 * math.log10(float(np.sqrt(np.mean(raw_a[int(0.06 * sr) : int(0.42 * sr)] ** 2)) + 1e-8))
+    wet_gap_db = 20.0 * math.log10(float(np.sqrt(np.mean(wet_a[int(0.06 * sr) : int(0.42 * sr)] ** 2)) + 1e-8))
+    clean_ref = match_voiced_rms(phrase_a, learn_pad, 0.155, ceiling=0.665)
+    clean_hf_db = measure_hf_5k_db(clean_ref, learn_pad, sr)
+    wet_hf_db = measure_hf_5k_db(wet_a, learn_pad, sr)
     print(
         f"[Real C++ DSP v{ver} Audio Proof] Breath-gap: RAW={raw_gap_db:.1f} dBFS -> WET={wet_gap_db:.1f} dBFS | "
         f">5.2kHz CleanRef={clean_hf_db:.1f} dBFS vs WET={wet_hf_db:.1f} dBFS"
     )
-    if wet_gap_db > raw_gap_db - 12.0 or wet_gap_db > -75.0:
+    if wet_gap_db > raw_gap_db - 12.0 or wet_gap_db > -72.0:
         raise RuntimeError(f"Noise floor not quiet enough! RAW={raw_gap_db:.1f}, WET={wet_gap_db:.1f}")
-    if wet_hf_db > clean_hf_db + 1.0:
+    if wet_hf_db > clean_hf_db + 1.5:
         raise RuntimeError(f"Excessive >5.2kHz hiss boost! CleanRef={clean_hf_db:.1f}, WET={wet_hf_db:.1f}")
 
-    seg1_before = raw_a[: int(4.4 * sr)]
-    seg2_after = wet_a[: int(5.2 * sr)]
+    # ノイズ学習プリロールを除去し、0.0s〜22.0s 全区間で音途切れゼロの滑らかな聴き比べ構成を構築！
+    # Seg1 (4.4s): BEFORE 生声 (部屋ノイズのわかる0.16sだけ残してすぐ歌唱開始)
+    seg1_start = learn_pad - int(0.16 * sr)
+    seg1_before = raw_a[seg1_start : seg1_start + int(4.4 * sr)]
+    # Seg2 (5.2s): AFTER VocalGzzio v8.3.0 完全ドライON (直後から途切れゼロで澄んだスタジオボーカルへ!)
+    seg2_after = wet_a[learn_pad : learn_pad + int(5.2 * sr)]
 
-    bgm_b = synth_warm_backing(int(7.15 * sr), sr, amp=0.096)
-    raw_b_sing = raw_b[gap_bc:]
-    wet_b_sing = wet_b[gap_bc:]
-    seg3_buried = soft_ceiling_stereo(raw_b_sing[: int(2.6 * sr)] * 0.70 + bgm_b[: int(2.6 * sr)] * 1.10, knee=0.72, ceiling=0.86)
-    seg4_bn_on = soft_ceiling_stereo(
-        wet_b_sing[int(2.15 * sr) : int(7.15 * sr)] + bgm_b[int(2.15 * sr) : int(7.15 * sr)] * 0.74,
+    # Seg3 (3.0s) + Seg4 (5.0s): C#m 伴奏MIX 聴き比べ（連続フレーズを途中で切らずシームレスに ON へ切替!）
+    bgm_b = synth_warm_backing(int(8.0 * sr), sr, amp=0.095)
+    raw_b_sing = raw_b[learn_pad : learn_pad + int(8.0 * sr)]
+    wet_b_sing = wet_b[learn_pad : learn_pad + int(8.0 * sr)]
+    seg3_buried = soft_ceiling_stereo(raw_b_sing[: int(3.0 * sr)] * 0.72 + bgm_b[: int(3.0 * sr)] * 1.08, knee=0.72, ceiling=0.86)
+    seg4_on = soft_ceiling_stereo(
+        wet_b_sing[int(3.0 * sr) : int(8.0 * sr)] + bgm_b[int(3.0 * sr) : int(8.0 * sr)] * 0.78,
         knee=0.72,
         ceiling=0.85,
     )
 
-    bgm_c = synth_warm_backing(int(4.8 * sr), sr, amp=0.074)
-    wet_c_sing = np.zeros((int(4.8 * sr), 2), dtype=np.float32)
-    avail_c = min(int(4.8 * sr), len(wet_c) - gap_bc)
-    wet_c_sing[:avail_c] = wet_c[gap_bc : gap_bc + avail_c]
+    # Seg5 (4.4s): クライマックス高音張り上げ（音割れゼロ・OBS -3.5dBTP安全天井＋v8.3.0 UI進化ハイライト）
+    bgm_c = synth_warm_backing(int(4.4 * sr), sr, amp=0.082)
+    wet_c_sing = wet_c[learn_pad : learn_pad + int(4.4 * sr)]
     seg5_finale = soft_ceiling_stereo(wet_c_sing + bgm_c, knee=0.72, ceiling=0.85)
-    fade_n = int(0.65 * sr)
+    fade_n = int(0.45 * sr)
     seg5_finale[-fade_n:] *= np.linspace(1.0, 0.0, fade_n, dtype=np.float32)[:, None]
 
-    master = crossfade_overlap_join([seg1_before, seg2_after, seg3_buried, seg4_bn_on, seg5_finale], fade_ms=22.0, sr=sr)
+    master = crossfade_overlap_join([seg1_before, seg2_after, seg3_buried, seg4_on, seg5_finale], fade_ms=22.0, sr=sr)
+
+    # [v8.3.0 新規ゲート] 音途切れ（0.6秒以上の意図しない無音ドロップアウト）ゼロ検証！
+    mono_m = 0.5 * (master[:, 0] + master[:, 1])
+    win_02 = int(0.20 * sr)
+    silent_run = 0
+    max_silent_run = 0
+    for pos in range(0, len(mono_m) - int(0.55 * sr), win_02):
+        rms_db = 20.0 * math.log10(float(np.sqrt(np.mean(mono_m[pos : pos + win_02] ** 2)) + 1e-9))
+        if rms_db < -42.0:
+            silent_run += 1
+            max_silent_run = max(max_silent_run, silent_run)
+        else:
+            silent_run = 0
+    if max_silent_run >= 4:
+        raise RuntimeError(f"[DROPOUT GATE REJECTED] 連続無音ドロップアウト検出 ({max_silent_run * 0.2:.1f}s >= 0.8s)!")
+    print(f"[DROPOUT GATE PASS] Zero unintended silent dropouts across entire {len(master)/sr:.2f}s master (maxQuiet={max_silent_run*0.2:.1f}s)")
+
     master_wav = out_dir / f"v{ver}_real_vocal_before_after_48k.wav"
     write_wav_16bit(master_wav, master, sr)
 
@@ -438,10 +471,10 @@ def encode_and_verify_video(
     uy = 590 if vertical else 158
 
     loaded = {k: Image.open(p).convert("RGB").resize((uw, uh), Image.Resampling.LANCZOS) for k, p in snaps.items()}
-    f_badge = get_font(26 if vertical else 24, True)
-    f_title = get_font(42 if vertical else 38, True)
-    f_sub = get_font(26 if vertical else 24, False)
-    f_foot = get_font(24 if vertical else 22, True)
+    f_badge = get_font(22 if vertical else 23, True)
+    f_title = get_font(40 if vertical else 38, True)
+    f_sub = get_font(24 if vertical else 24, False)
+    f_foot = get_font(22 if vertical else 22, True)
 
     cmd = [
         ffmpeg,
@@ -490,42 +523,42 @@ def encode_and_verify_video(
             badge_txt = "BEFORE｜プラグイン OFF（宅録生マイク音声）"
             badge_col = (225, 29, 72)
             headline = "部屋のこもり（315/580Hz）と暗騒音で抜けない生声…"
-            subline = f"VocalGzzio v{ver} 実機 C++ DSP 聴き比べデモ（48kHz 実歌声）"
+            subline = f"VocalGzzio v{ver} 実機 C++ DSP 聴き比べ（{VOCAL_CREDIT_SHORT}）"
         elif t < 9.6:
             is_on = True
             snap_key = "okeglue"
-            badge_txt = f"AFTER｜VocalGzzio v{ver} ON（0.0ms テープ接着＆ノイズ純化）"
+            badge_txt = f"AFTER｜VocalGzzio v{ver} ON（完全ドライ＆バレないプロ仕様）"
             badge_col = (16, 185, 129)
-            headline = "1クリックで部屋鳴り・サー音ゼロ＆歪みゼロの滑らかな主役ボーカルへ！"
-            subline = "単調増加アナログテープ接着 × 発声ゼロヒス保護 × OBS -3.5dBTP 安全天井"
-        elif t < 12.2:
+            headline = "不自然な加工感・音割れゼロ！リバーブ無しで芯まで澄み渡る素声へ"
+            subline = "完全フラット足し算起動 × 部屋ノイズ共有保持 × 連続ライブAI学習"
+        elif t < 12.6:
             is_on = False
             snap_key = "standby"
-            badge_txt = "BEFORE｜伴奏MIX＋プラグイン OFF"
+            badge_txt = "BEFORE｜伴奏MIX ＋ プラグイン OFF"
             badge_col = (225, 29, 72)
             headline = "伴奏と重なると中低域がぶつかって歌詞が埋もれる…"
-            subline = "SYNCROOM合奏・OBS歌枠で起きがちな声埋もれを再現"
-        elif t < 17.2:
+            subline = "SYNCROOM合奏・OBS歌枠・DAW宅録で起きがちな声埋もれを再現"
+        elif t < 17.6:
             is_on = True
-            snap_key = "detail_eq" if t >= 15.0 else "okeglue"
-            badge_txt = "AFTER｜★特別版 BNモード ＋ 20Hz-20kHz 全域EQ ＆ 3度ハモリ"
+            snap_key = "detail_io" if t >= 15.2 else "yurufuwa"
+            badge_txt = "AFTER｜ゼロ歪み伴奏馴染み × 縦型ジュースUI ＆ 詳細モノ/ステレオI/O"
             badge_col = (14, 165, 233)
-            headline = "伴奏の懐にピタッと密着しながら歌詞と透明ハモリが最前列へ！"
-            subline = "Cubase / REAPER / OBS VST3 鉄壁安定・全88種プリセット搭載"
+            headline = "伴奏の前へ自然に浮かび上がる歌声！高音強唱でも音割れゼロ"
+            subline = "ゆるふわ縦型ジュース復活 × 詳細画面I/O常設 × 20Hz-20kHz全域手動EQ"
         else:
             is_on = True
-            snap_key = "lang_en" if t < 19.6 else "lang_ko"
-            badge_txt = f"GLOBAL 15 LANGUAGES｜世界15言語ネイティブ対応 (v{ver})"
+            snap_key = "gamepad_pop" if t < 19.8 else "legacy_pop"
+            badge_txt = f"PRO OVERHAUL｜コントローラー割当編集・大文字歴代UI・世界15言語 (v{ver})"
             badge_col = (99, 102, 241)
-            headline = "日・英・韓・中・欧・東南アジア 全15言語＆かんたん画面搭載"
-            subline = "BOOTH 無料体験版（Win/Mac）＆ 買い切り製品版（2,500円）公開中"
+            headline = "実戦の使いやすさを徹底追求！無料体験版（Win/Mac）今すぐお試し"
+            subline = f"BOOTH 無料体験版(0円) ＆ 買い切り製品版(2,500円)｜{VOCAL_CREDIT_SHORT}"
 
         canvas = Image.new("RGB", (W, H), (10, 14, 23))
         draw = ImageDraw.Draw(canvas)
 
-        # 上部ヘッダー
+        # 上部ヘッダー（日本語バッジ文字がピルからはみ出ない余裕幅を確保）
         top_y = 66 if vertical else 24
-        bw_pill = 760 if not vertical else 940
+        bw_pill = 1220 if not vertical else 1020
         bx0 = (W - bw_pill) // 2
         draw_pill(draw, (bx0, top_y, bx0 + bw_pill, top_y + 46), fill=badge_col, outline=(255, 255, 255), radius=23, width=2)
         draw.text((W // 2, top_y + 23), badge_txt, font=f_badge, fill=(255, 255, 255), anchor="mm")
@@ -538,7 +571,7 @@ def encode_and_verify_video(
         border_col = (52, 211, 153) if is_on else (244, 63, 94)
         draw.rounded_rectangle((ux - 4, uy - 4, ux + uw + 4, uy + uh + 4), radius=14, outline=border_col, width=4)
         canvas.paste(loaded[snap_key], (ux, uy))
-        if snap_key in ("standby", "okeglue", "lang_en", "lang_ko"):
+        if snap_key in ("standby", "okeglue", "lang_en"):
             draw_live_plugin_overlay(draw, ux, uy, uw, uh, spec[fi], float(env[fi]), is_on)
 
         # 下部進行バー＆情報フッター

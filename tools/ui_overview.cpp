@@ -138,7 +138,7 @@ int main()
                 auto* autoLearn = dynamic_cast<juce::TextButton*> (find ("autoLearnNoise"));
                 check (source && source->getItemText (0) == "Vocal", "source modes use English");
                 check (learn && learn->getButtonText() == "Learn noise", "noise learning uses English");
-                check (autoLearn && autoLearn->getButtonText() == "Auto learn", "automatic learning uses English");
+                check (autoLearn && autoLearn->getButtonText() == "AI Learn", "automatic learning uses English");
                 failures += checkBrandLanguage (view);
             }
             auto* details = dynamic_cast<juce::TextButton*> (find ("openDetails"));
@@ -283,7 +283,7 @@ int main()
             check (processor->apvts.getRawParameterValue ("argon_velvet")->load() > 10.0f, "Argon Voice Target sets velvet");
             check (processor->apvts.getRawParameterValue ("argon_focus")->load()  > 10.0f, "Argon Voice Target sets focus");
             check (processor->apvts.getRawParameterValue ("argon_silk")->load()   > 10.0f, "Argon Voice Target sets silk");
-            check (processor->apvts.getRawParameterValue ("argon_halo")->load()   > 10.0f, "Argon Voice Target sets halo");
+            check (processor->apvts.getRawParameterValue ("argon_halo")->load()   <= 0.5f, "Argon Voice Target stays dry without forced halo");
             check (processor->apvts.getRawParameterValue ("denoise")->load() == 0.0f
                 && processor->apvts.getRawParameterValue ("dn_relearn")->load() == 0.0f
                 && processor->apvts.getRawParameterValue ("hum_amt")->load() == 15.0f,
